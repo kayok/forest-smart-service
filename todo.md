@@ -555,5 +555,5 @@
 - [x] All 112 tests passing across 10 test files
 
 ## Phase 67: UI Fixes
-- [ ] Fix history/timeline display overlapping SLA box in ApplicationDetail
-- [ ] Remove "Why use this system" section from Landing Page (Home.tsx)
+- [x] Fix history/timeline display overlapping SLA box in ApplicationDetail
+- [x] Remove "Why use this system" section from Landing Page (Home.tsx)

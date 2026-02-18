@@ -190,12 +190,12 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
             <p className="text-sm">{language === "th" ? "ยังไม่มีประวัติการดำเนินการ" : "No activity history yet"}</p>
           </div>
         ) : (
-          <ScrollArea className="max-h-[500px] pr-4">
-            <div className="relative">
+          <ScrollArea className="max-h-[400px] pr-2">
+            <div className="relative overflow-hidden">
               {/* Timeline line */}
-              <div className="absolute left-[19px] top-2 bottom-2 w-[2px] bg-border" />
+              <div className="absolute left-[15px] top-2 bottom-2 w-[2px] bg-border" />
 
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {timelineEvents.map((event) => {
                   const IconComp = actionIcons[event.action] || Clock;
                   const colorClass = actionColors[event.action] || "bg-slate-500";
@@ -203,44 +203,44 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
                   return (
                     <div
                       key={event.id}
-                      className="relative flex gap-4 pb-6 last:pb-0"
+                      className="relative flex gap-3 pb-4 last:pb-0"
                     >
                       {/* Icon dot */}
-                      <div className={`relative z-10 flex-shrink-0 w-10 h-10 rounded-full ${colorClass} flex items-center justify-center shadow-md`}>
-                        <IconComp className="h-4 w-4 text-white" />
+                      <div className={`relative z-10 flex-shrink-0 w-8 h-8 rounded-full ${colorClass} flex items-center justify-center shadow-sm`}>
+                        <IconComp className="h-3.5 w-3.5 text-white" />
                       </div>
 
                       {/* Content */}
-                      <div className="flex-1 min-w-0 pt-0.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="font-medium text-sm text-foreground">
+                      <div className="flex-1 min-w-0 pt-0.5 overflow-hidden">
+                        <div className="flex items-start justify-between gap-1">
+                          <div className="min-w-0">
+                            <p className="font-medium text-xs text-foreground truncate">
                               {getActionLabel(event.action)}
                             </p>
                             {event.actorName && (
-                              <p className="text-xs text-muted-foreground mt-0.5">
+                              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                                 {language === "th" ? "โดย" : "by"} {event.actorName}
                                 {event.actorRole && (
-                                  <Badge variant="outline" className="ml-1.5 text-[10px] py-0 px-1.5">
+                                  <Badge variant="outline" className="ml-1 text-[9px] py-0 px-1">
                                     {getRoleLabel(event.actorRole)}
                                   </Badge>
                                 )}
                               </p>
                             )}
                           </div>
-                          <span className="text-[11px] text-muted-foreground whitespace-nowrap flex-shrink-0" title={formatDate(event.createdAt)}>
+                          <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0" title={formatDate(event.createdAt)}>
                             {getRelativeTime(event.createdAt)}
                           </span>
                         </div>
 
                         {/* Status change */}
                         {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
-                          <div className="flex items-center gap-1.5 mt-1.5">
-                            <Badge variant="outline" className="text-[10px] py-0">
+                          <div className="flex items-center gap-1 mt-1 flex-wrap">
+                            <Badge variant="outline" className="text-[9px] py-0 px-1">
                               {getStatusLabel(event.fromStatus)}
                             </Badge>
-                            <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                            <Badge variant="secondary" className="text-[10px] py-0">
+                            <ArrowRight className="h-2.5 w-2.5 text-muted-foreground flex-shrink-0" />
+                            <Badge variant="secondary" className="text-[9px] py-0 px-1">
                               {getStatusLabel(event.toStatus)}
                             </Badge>
                           </div>
@@ -248,8 +248,8 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
 
                         {/* Comment */}
                         {event.comment && (
-                          <div className="mt-2 p-2.5 rounded-lg bg-muted/50 border border-border">
-                            <p className="text-xs text-muted-foreground leading-relaxed">{event.comment}</p>
+                          <div className="mt-1.5 p-2 rounded-md bg-muted/50 border border-border">
+                            <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-3">{event.comment}</p>
                           </div>
                         )}
                       </div>

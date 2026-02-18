@@ -7,7 +7,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
-  TreePine, FileText, CreditCard, Search, Shield, Globe2,
+  TreePine, FileText, Search,
   ArrowRight, ChevronRight, Leaf, Mountain,
   Building2, Smartphone, Sun, Moon,
 } from "lucide-react";
@@ -29,13 +29,6 @@ export default function Home() {
     { key: "section_17", icon: Search, color: "from-blue-500 to-cyan-600" },
     { key: "section_18", icon: Leaf, color: "from-lime-500 to-green-600" },
     { key: "section_20", icon: TreePine, color: "from-emerald-600 to-green-700" },
-  ];
-
-  const features = [
-    { icon: Globe2, titleKey: "landing.features.online", descKey: "landing.features.onlineDesc" },
-    { icon: Search, titleKey: "landing.features.track", descKey: "landing.features.trackDesc" },
-    { icon: CreditCard, titleKey: "landing.features.payment", descKey: "landing.features.paymentDesc" },
-    { icon: Shield, titleKey: "landing.features.secure", descKey: "landing.features.secureDesc" },
   ];
 
 
@@ -170,35 +163,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Features Section */}
-      <section className="py-20 bg-muted/30">
-        <div className="container">
-          <div className="text-center mb-14">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3">{t("landing.features.title")}</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {features.map((feat, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-              >
-                <Card className="text-center p-6 border-border hover:shadow-md transition-all h-full bg-card">
-                  <CardContent className="p-0">
-                    <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                      <feat.icon className="h-7 w-7 text-primary" />
-                    </div>
-                    <h3 className="font-semibold text-foreground mb-2">{t(feat.titleKey)}</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{t(feat.descKey)}</p>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
+
 
       {/* Mobile App Section */}
       <section className="py-20 bg-background">
