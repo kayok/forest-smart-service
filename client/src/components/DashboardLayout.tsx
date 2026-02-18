@@ -75,6 +75,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard" },
       { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports" },
+      { icon: LayoutDashboard, labelKey: "nav.executive", path: "/executive" },
     ],
   },
   {

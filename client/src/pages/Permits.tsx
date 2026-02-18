@@ -2,7 +2,7 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink } from "lucide-react";
+import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink, Shield, QrCode } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useState, useRef } from "react";
@@ -100,7 +100,29 @@ export default function Permits() {
                       <span>{language === "th" ? "วันหมดอายุ:" : "Expires:"} {p.expiryDate ? new Date(p.expiryDate).toLocaleDateString(language === "th" ? "th-TH" : "en-US") : "-"}</span>
                     </div>
                   </div>
-                  <div className="flex gap-2 mt-4">
+                  {/* Digital Signature Badge */}
+                  {p.digitalSignatureHash ? (
+                    <div className="flex items-center gap-2 mt-3 p-2 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+                      <Shield className="h-4 w-4 text-green-600 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <span className="text-xs font-medium text-green-700 dark:text-green-400">
+                          {language === "th" ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}
+                        </span>
+                        {p.verificationCode && (
+                          <span className="ml-2 text-xs text-muted-foreground font-mono">{p.verificationCode}</span>
+                        )}
+                      </div>
+                      <QrCode className="h-4 w-4 text-green-600 shrink-0" />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 mt-3 p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                      <Shield className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span className="text-xs text-amber-700 dark:text-amber-400">
+                        {language === "th" ? "ยังไม่ได้ลงนามดิจิทัล" : "Not yet digitally signed"}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex gap-2 mt-3">
                     <Button size="sm" variant="outline" className="flex-1 text-green-700 border-green-300"
                       onClick={() => setPreviewPermit(p)}>
                       <Eye className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "ดูตัวอย่าง" : "Preview"}

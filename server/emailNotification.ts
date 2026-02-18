@@ -1,0 +1,220 @@
+/**
+ * Email Notification Service
+ * Uses the built-in Manus notification API to send owner notifications
+ * and creates in-app notifications for users.
+ */
+import { notifyOwner } from "./_core/notification";
+import { createNotification } from "./db";
+
+// ─── Status Labels ───
+const STATUS_LABELS_TH: Record<string, string> = {
+  draft: "ร่าง",
+  submitted: "ยื่นแล้ว",
+  under_review: "อยู่ระหว่างพิจารณา",
+  additional_docs_required: "ต้องส่งเอกสารเพิ่ม",
+  officer_approved: "เจ้าหน้าที่อนุมัติ",
+  governor_review: "ผู้ว่าฯ พิจารณา",
+  governor_approved: "ผู้ว่าฯ อนุมัติ",
+  committee_review: "คณะกรรมการพิจารณา",
+  committee_approved: "คณะกรรมการอนุมัติ",
+  payment_pending: "รอชำระเงิน",
+  payment_completed: "ชำระเงินแล้ว",
+  permit_issued: "ออกใบอนุญาตแล้ว",
+  rejected: "ปฏิเสธ",
+  cancelled: "ยกเลิก",
+  expired: "หมดอายุ",
+};
+
+const STATUS_LABELS_EN: Record<string, string> = {
+  draft: "Draft",
+  submitted: "Submitted",
+  under_review: "Under Review",
+  additional_docs_required: "Additional Documents Required",
+  officer_approved: "Officer Approved",
+  governor_review: "Governor Review",
+  governor_approved: "Governor Approved",
+  committee_review: "Committee Review",
+  committee_approved: "Committee Approved",
+  payment_pending: "Payment Pending",
+  payment_completed: "Payment Completed",
+  permit_issued: "Permit Issued",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+  expired: "Expired",
+};
+
+// ─── Email Templates ───
+
+export interface StatusChangeEmailParams {
+  userId: number;
+  applicationNumber: string;
+  applicantName: string;
+  oldStatus: string;
+  newStatus: string;
+  comments?: string;
+  applicationId: number;
+}
+
+export interface PaymentConfirmEmailParams {
+  userId: number;
+  applicationNumber: string;
+  applicantName: string;
+  paymentNumber: string;
+  amount: number;
+  applicationId: number;
+}
+
+export interface PermitIssuedEmailParams {
+  userId: number;
+  applicationNumber: string;
+  applicantName: string;
+  permitNumber: string;
+  serviceType: string;
+  applicationId: number;
+}
+
+/**
+ * Send notification when application status changes
+ */
+export async function sendStatusChangeNotification(params: StatusChangeEmailParams): Promise<boolean> {
+  const { userId, applicationNumber, applicantName, oldStatus, newStatus, comments, applicationId } = params;
+
+  const statusTh = STATUS_LABELS_TH[newStatus] || newStatus;
+  const statusEn = STATUS_LABELS_EN[newStatus] || newStatus;
+
+  // Create in-app notification
+  await createNotification({
+    userId,
+    type: "status_change",
+    titleTh: `สถานะคำขอ ${applicationNumber} เปลี่ยนแปลง`,
+    titleEn: `Application ${applicationNumber} Status Changed`,
+    messageTh: `คำขอ ${applicationNumber} ของคุณ${applicantName ? ` (${applicantName})` : ""} ได้เปลี่ยนสถานะเป็น "${statusTh}"${comments ? ` หมายเหตุ: ${comments}` : ""}`,
+    messageEn: `Your application ${applicationNumber}${applicantName ? ` (${applicantName})` : ""} status has been changed to "${statusEn}"${comments ? `. Note: ${comments}` : ""}`,
+    relatedApplicationId: applicationId,
+  });
+
+  // Send owner notification for important status changes
+  const importantStatuses = ["submitted", "officer_approved", "governor_approved", "committee_approved", "rejected", "permit_issued"];
+  if (importantStatuses.includes(newStatus)) {
+    try {
+      await notifyOwner({
+        title: `[Forest Smart] คำขอ ${applicationNumber} - ${statusTh}`,
+        content: `คำขอ: ${applicationNumber}\nผู้ยื่น: ${applicantName || "-"}\nสถานะใหม่: ${statusTh} (${statusEn})\n${comments ? `หมายเหตุ: ${comments}` : ""}`,
+      });
+    } catch (e) {
+      console.warn("[EmailNotification] Failed to notify owner for status change:", e);
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Send notification when payment is confirmed
+ */
+export async function sendPaymentConfirmNotification(params: PaymentConfirmEmailParams): Promise<boolean> {
+  const { userId, applicationNumber, applicantName, paymentNumber, amount, applicationId } = params;
+
+  const formattedAmount = new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(amount);
+
+  // Create in-app notification
+  await createNotification({
+    userId,
+    type: "payment_due",
+    titleTh: `ยืนยันการชำระเงิน ${paymentNumber}`,
+    titleEn: `Payment Confirmed ${paymentNumber}`,
+    messageTh: `การชำระเงินสำหรับคำขอ ${applicationNumber} จำนวน ${formattedAmount} ได้รับการยืนยันแล้ว`,
+    messageEn: `Payment for application ${applicationNumber} of ${formattedAmount} has been confirmed`,
+    relatedApplicationId: applicationId,
+  });
+
+  // Notify owner
+  try {
+    await notifyOwner({
+      title: `[Forest Smart] ชำระเงินสำเร็จ - ${paymentNumber}`,
+      content: `คำขอ: ${applicationNumber}\nผู้ชำระ: ${applicantName || "-"}\nเลขที่ใบเสร็จ: ${paymentNumber}\nจำนวนเงิน: ${formattedAmount}`,
+    });
+  } catch (e) {
+    console.warn("[EmailNotification] Failed to notify owner for payment:", e);
+  }
+
+  return true;
+}
+
+/**
+ * Send notification when permit is issued
+ */
+export async function sendPermitIssuedNotification(params: PermitIssuedEmailParams): Promise<boolean> {
+  const { userId, applicationNumber, applicantName, permitNumber, serviceType, applicationId } = params;
+
+  // Create in-app notification
+  await createNotification({
+    userId,
+    type: "status_change",
+    titleTh: `ใบอนุญาต ${permitNumber} ออกแล้ว`,
+    titleEn: `Permit ${permitNumber} Issued`,
+    messageTh: `ใบอนุญาตเลขที่ ${permitNumber} สำหรับคำขอ ${applicationNumber} ได้ออกเรียบร้อยแล้ว กรุณาดาวน์โหลดใบอนุญาตในระบบ`,
+    messageEn: `Permit ${permitNumber} for application ${applicationNumber} has been issued. Please download your permit from the system.`,
+    relatedApplicationId: applicationId,
+  });
+
+  // Notify owner
+  try {
+    await notifyOwner({
+      title: `[Forest Smart] ออกใบอนุญาต - ${permitNumber}`,
+      content: `คำขอ: ${applicationNumber}\nผู้ถือใบอนุญาต: ${applicantName || "-"}\nเลขที่ใบอนุญาต: ${permitNumber}\nประเภทบริการ: ${serviceType}`,
+    });
+  } catch (e) {
+    console.warn("[EmailNotification] Failed to notify owner for permit:", e);
+  }
+
+  return true;
+}
+
+/**
+ * Send SLA warning notification
+ */
+export async function sendSLAWarningNotification(params: {
+  userId: number;
+  applicationNumber: string;
+  daysRemaining: number;
+  applicationId: number;
+}): Promise<boolean> {
+  const { userId, applicationNumber, daysRemaining, applicationId } = params;
+
+  await createNotification({
+    userId,
+    type: "sla_warning",
+    titleTh: `แจ้งเตือน SLA - คำขอ ${applicationNumber}`,
+    titleEn: `SLA Warning - Application ${applicationNumber}`,
+    messageTh: `คำขอ ${applicationNumber} เหลือเวลาดำเนินการอีก ${daysRemaining} วัน กรุณาเร่งดำเนินการ`,
+    messageEn: `Application ${applicationNumber} has ${daysRemaining} days remaining. Please expedite processing.`,
+    relatedApplicationId: applicationId,
+  });
+
+  return true;
+}
+
+/**
+ * Send permit expiry reminder
+ */
+export async function sendPermitExpiryReminder(params: {
+  userId: number;
+  permitNumber: string;
+  daysUntilExpiry: number;
+  applicationId: number;
+}): Promise<boolean> {
+  const { userId, permitNumber, daysUntilExpiry, applicationId } = params;
+
+  await createNotification({
+    userId,
+    type: "permit_expiry",
+    titleTh: `ใบอนุญาต ${permitNumber} ใกล้หมดอายุ`,
+    titleEn: `Permit ${permitNumber} Expiring Soon`,
+    messageTh: `ใบอนุญาตเลขที่ ${permitNumber} จะหมดอายุในอีก ${daysUntilExpiry} วัน กรุณาดำเนินการต่ออายุ`,
+    messageEn: `Permit ${permitNumber} will expire in ${daysUntilExpiry} days. Please renew your permit.`,
+    relatedApplicationId: applicationId,
+  });
+
+  return true;
+}

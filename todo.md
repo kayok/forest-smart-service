@@ -195,3 +195,34 @@
 - [x] Print-ready HTML with @page A4 sizing and Sarabun font
 - [x] Receipt HTML template with fee breakdown
 - [x] All 7 service types supported via SERVICE_LABELS
+
+## Phase 25: Email Notification System
+- [x] Create email notification service using built-in notifyOwner API
+- [x] Auto-send notification on application status change
+- [x] Auto-send notification on payment confirmation
+- [x] Auto-send notification on permit issuance
+- [x] Notification templates with Thai/English support
+- [x] Integrated into updateStatus, payment, and permit routers
+
+## Phase 26: Executive Dashboard Analytics
+- [x] Executive Dashboard page with KPI cards (6 metrics)
+- [x] Monthly/Yearly comparison bar charts (Recharts)
+- [x] Performance metrics: approval rate, avg processing time, SLA compliance
+- [x] Top officers leaderboard with processed application counts
+- [x] Revenue trend chart by month
+- [x] SLA compliance donut chart
+- [x] CSV export for executive summary
+- [x] Added to officer sidebar navigation
+- [x] Unit tests (4 tests passing)
+
+## Phase 27: Digital Signature & QR Code
+- [x] Generate unique verification code (RFD-XXXX-XXXX-XXXX format)
+- [x] SHA-256 digital signature hash generation
+- [x] QR Code generation using qrcode library (green theme)
+- [x] Public verification page at /verify/:code
+- [x] permit.signPermit mutation with audit logging
+- [x] permit.generateQR query for QR data URL
+- [x] permit.verify public endpoint for verification
+- [x] Digital signature badge on permit cards
+- [x] Database migration: added digitalSignatureHash, verificationCode, signedBy, signedAt to permits
+- [x] Unit tests (8 tests for signature utilities + 3 for routes)

@@ -3,6 +3,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { eq } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import {
   createApplication, getApplicationsByUser, getApplicationById, getAllApplications,
@@ -18,8 +20,12 @@ import {
   getApplicationTimeline,
   getReportsByProvince, getReportsByStatus, getReportsByMonth,
   getReportsByServiceAndProvince, getRevenueByMonth, getReportSummary,
+  getExecutiveKPIs, getTopOfficers, getYearlyComparison, getSLACompliance,
 } from "./db";
 import { storagePut } from "./storage";
+import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
+import { generateVerificationCode, generateSignatureHash, getVerificationUrl, verifySignature } from "./digitalSignature";
+import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
@@ -121,17 +127,20 @@ export const appRouter = router({
       comments: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
       const role = (ctx.user as any).role || "officer";
+      const app = await getApplicationById(input.id);
+      const oldStatus = app?.status || "unknown";
       const result = await updateApplicationStatus(
         input.id, input.status as any, ctx.user.id, role, input.status, input.comments
       );
-      const app = await getApplicationById(input.id);
       if (app) {
-        await createNotification({
-          userId: app.applicantId, type: "status_change",
-          titleTh: "สถานะคำขอเปลี่ยนแปลง", titleEn: "Application Status Changed",
-          messageTh: `คำขอ ${app.applicationNumber} มีการเปลี่ยนสถานะ`,
-          messageEn: `Application ${app.applicationNumber} status has been updated`,
-          relatedApplicationId: app.id,
+        await sendStatusChangeNotification({
+          userId: app.applicantId,
+          applicationNumber: app.applicationNumber,
+          applicantName: app.applicantName || "",
+          oldStatus,
+          newStatus: input.status,
+          comments: input.comments,
+          applicationId: app.id,
         });
       }
       await createAuditLog({
@@ -374,6 +383,96 @@ export const appRouter = router({
     list: protectedProcedure.query(async () => {
       return getAllPermits();
     }),
+    signPermit: protectedProcedure.input(z.object({
+      permitId: z.number(),
+      signerName: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      const db = (await import("./db")).getDb;
+      const dbInstance = await db();
+      if (!dbInstance) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
+      const { permits } = await import("../drizzle/schema");
+      const [permit] = await dbInstance.select().from(permits).where(eq(permits.id, input.permitId)).limit(1);
+      if (!permit) throw new TRPCError({ code: "NOT_FOUND", message: "Permit not found" });
+      if (permit.digitalSignatureHash) throw new TRPCError({ code: "BAD_REQUEST", message: "Permit already signed" });
+
+      const verificationCode = generateVerificationCode();
+      const signatureHash = generateSignatureHash({
+        permitNumber: permit.permitNumber,
+        holderName: permit.holderName,
+        serviceType: permit.serviceType,
+        issuedDate: permit.issuedDate,
+        applicationNumber: permit.permitNumber,
+      });
+
+      await dbInstance.update(permits).set({
+        digitalSignatureHash: signatureHash,
+        verificationCode,
+        signedBy: input.signerName,
+        signedAt: new Date(),
+      }).where(eq(permits.id, input.permitId));
+
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "sign_permit", resource: "permit", resourceId: input.permitId.toString(),
+        details: { verificationCode, signedBy: input.signerName },
+      });
+
+      return { success: true, verificationCode, signatureHash };
+    }),
+    generateQR: protectedProcedure.input(z.object({
+      permitId: z.number(),
+      baseUrl: z.string(),
+    })).query(async ({ input }) => {
+      const db = (await import("./db")).getDb;
+      const dbInstance = await db();
+      if (!dbInstance) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const { permits } = await import("../drizzle/schema");
+      const [permit] = await dbInstance.select().from(permits).where(eq(permits.id, input.permitId)).limit(1);
+      if (!permit) throw new TRPCError({ code: "NOT_FOUND" });
+      if (!permit.verificationCode) throw new TRPCError({ code: "BAD_REQUEST", message: "Permit not signed yet" });
+
+      const verifyUrl = getVerificationUrl(permit.verificationCode, input.baseUrl);
+      const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
+        width: 200,
+        margin: 2,
+        color: { dark: "#1a5632", light: "#ffffff" },
+      });
+
+      return {
+        qrDataUrl,
+        verifyUrl,
+        verificationCode: permit.verificationCode,
+        signatureHash: permit.digitalSignatureHash,
+        signedBy: permit.signedBy,
+        signedAt: permit.signedAt,
+      };
+    }),
+    verify: publicProcedure.input(z.object({
+      code: z.string(),
+    })).query(async ({ input }) => {
+      const db = (await import("./db")).getDb;
+      const dbInstance = await db();
+      if (!dbInstance) return { valid: false, permit: null };
+      const { permits } = await import("../drizzle/schema");
+      const [permit] = await dbInstance.select().from(permits).where(eq(permits.verificationCode, input.code)).limit(1);
+      if (!permit) return { valid: false, permit: null };
+
+      const verification = verifySignature(permit.digitalSignatureHash || "", permit.verificationCode || "");
+      return {
+        valid: verification.valid,
+        permit: {
+          permitNumber: permit.permitNumber,
+          holderName: permit.holderName,
+          serviceType: permit.serviceType,
+          issuedDate: permit.issuedDate,
+          expiryDate: permit.expiryDate,
+          status: permit.status,
+          signedBy: permit.signedBy,
+          signedAt: permit.signedAt,
+          verificationCode: permit.verificationCode,
+        },
+      };
+    }),
   }),
 
   dashboard: router({
@@ -457,6 +556,22 @@ export const appRouter = router({
       endDate: z.string().optional(),
     }).optional()).query(async ({ input }) => {
       return getRevenueByMonth(input?.startDate, input?.endDate);
+    }),
+  }),
+
+  // ─── Executive Analytics ───
+  executive: router({
+    kpis: protectedProcedure.query(async () => {
+      return getExecutiveKPIs();
+    }),
+    topOfficers: protectedProcedure.query(async () => {
+      return getTopOfficers();
+    }),
+    yearlyComparison: protectedProcedure.query(async () => {
+      return getYearlyComparison();
+    }),
+    slaCompliance: protectedProcedure.query(async () => {
+      return getSLACompliance();
     }),
   }),
 

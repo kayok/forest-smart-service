@@ -18,6 +18,8 @@ import Permits from "./pages/Permits";
 import ApplicationForm from "./pages/ApplicationForm";
 import ForestAI from "./pages/ForestAI";
 import Reports from "./pages/Reports";
+import Executive from "./pages/Executive";
+import VerifyPermit from "./pages/VerifyPermit";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -48,6 +50,10 @@ function Router() {
       {/* Public */}
       <Route path={"/"} component={Home} />
 
+      {/* Public - Permit Verification */}
+      <Route path="/verify/:code" component={VerifyPermit} />
+      <Route path="/verify" component={VerifyPermit} />
+
       {/* Citizen Portal */}
       <Route path={"/apply"}>{() => <CitizenRoute component={Apply} />}</Route>
       <Route path={"/apply/:serviceType"}>{() => <CitizenRoute component={ApplicationForm} />}</Route>
@@ -63,6 +69,7 @@ function Router() {
       <Route path={"/dashboard"}>{() => <OfficerRoute component={Dashboard} />}</Route>
       <Route path={"/permits"}>{() => <OfficerRoute component={Permits} />}</Route>
       <Route path={"/reports"}>{() => <OfficerRoute component={Reports} />}</Route>
+      <Route path={"/executive"}>{() => <OfficerRoute component={Executive} />}</Route>
       <Route path={"/admin"}>{() => <OfficerRoute component={Admin} />}</Route>
 
       <Route path={"/404"} component={NotFound} />

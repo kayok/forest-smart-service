@@ -268,6 +268,7 @@ const translations: TranslationMap = {
 
   // Reports Center
   "nav.reportsCenter": { th: "ศูนย์รายงาน", en: "Reports Center" },
+  "nav.executive": { th: "แดชบอร์ดผู้บริหาร", en: "Executive Dashboard" },
   "reports.title": { th: "ศูนย์รายงาน", en: "Reports Center" },
   "reports.subtitle": { th: "รายงานสรุปข้อมูลคำขอ ใบอนุญาต และรายได้ สำหรับผู้บริหาร", en: "Comprehensive reports on applications, permits, and revenue for executives" },
   "reports.overview": { th: "ภาพรวม", en: "Overview" },
