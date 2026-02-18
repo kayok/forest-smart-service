@@ -31,6 +31,7 @@ import {
   createSiteInspection, getSiteInspectionsByApplication, getSiteInspectionsByInspector,
   getSiteInspectionsByApplicant, getAllSiteInspections, updateSiteInspection,
   getSiteInspectionById, getUpcomingInspections, getInspectionStats,
+  getInspectionsForExport, getInspectionsNeedingReminder,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
@@ -998,6 +999,74 @@ export const appRouter = router({
     }),
     stats: protectedProcedure.query(async () => {
       return getInspectionStats();
+    }),
+    export: protectedProcedure.input(z.object({
+      status: z.string().optional(),
+      province: z.string().optional(),
+      result: z.string().optional(),
+      startDate: z.date().optional(),
+      endDate: z.date().optional(),
+      format: z.enum(["csv", "json"]).default("csv"),
+    })).query(async ({ input }) => {
+      const { format, ...filters } = input;
+      const data = await getInspectionsForExport(filters);
+      if (format === "csv") {
+        const headers = ["ID","Application No.","Inspector","Applicant","Scheduled Date","Location","Province","District","Status","Result","Result Notes","Created At"];
+        const rows = data.map(r => [
+          r.id, r.applicationNumber, r.inspectorName || "", r.applicantName || "",
+          r.scheduledDate ? new Date(r.scheduledDate).toISOString() : "",
+          r.location || "", r.locationProvince || "", r.locationDistrict || "",
+          r.status, r.result || "", (r.resultNotes || "").replace(/[\n\r,]/g, " "),
+          r.createdAt ? new Date(r.createdAt).toISOString() : "",
+        ]);
+        const csvContent = [headers.join(","), ...rows.map(r => r.map(c => `"${c}"`).join(","))].join("\n");
+        return { data: csvContent, format: "csv", count: data.length };
+      }
+      return { data: JSON.stringify(data, null, 2), format: "json", count: data.length };
+    }),
+    sendReminders: protectedProcedure.mutation(async ({ ctx }) => {
+      // Send reminders for inspections within next 24 hours
+      const upcoming = await getInspectionsNeedingReminder(24);
+      let sent = 0;
+      for (const insp of upcoming) {
+        const dateStr = new Date(insp.scheduledDate).toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+        // Notify inspector
+        await createNotification({
+          userId: insp.inspectorId,
+          titleTh: "\u0e41\u0e08\u0e49\u0e07\u0e40\u0e15\u0e37\u0e2d\u0e19: \u0e19\u0e31\u0e14\u0e2b\u0e21\u0e32\u0e22\u0e15\u0e23\u0e27\u0e08\u0e1e\u0e37\u0e49\u0e19\u0e17\u0e35\u0e48\u0e1e\u0e23\u0e38\u0e48\u0e07\u0e19\u0e35\u0e49",
+          titleEn: "Reminder: Upcoming Site Inspection",
+          messageTh: `\u0e04\u0e38\u0e13\u0e21\u0e35\u0e19\u0e31\u0e14\u0e2b\u0e21\u0e32\u0e22\u0e15\u0e23\u0e27\u0e08\u0e1e\u0e37\u0e49\u0e19\u0e17\u0e35\u0e48 ${insp.applicationNumber} \u0e27\u0e31\u0e19\u0e17\u0e35\u0e48 ${dateStr}${insp.location ? ` \u0e2a\u0e16\u0e32\u0e19\u0e17\u0e35\u0e48: ${insp.location}` : ""}`,
+          messageEn: `You have a site inspection for ${insp.applicationNumber} on ${new Date(insp.scheduledDate).toLocaleDateString("en-US")}${insp.location ? ` at ${insp.location}` : ""}`,
+          type: "inspection_reminder",
+        });
+        // Notify applicant
+        if (insp.applicantId) {
+          await createNotification({
+            userId: insp.applicantId,
+            titleTh: "\u0e41\u0e08\u0e49\u0e07\u0e40\u0e15\u0e37\u0e2d\u0e19: \u0e40\u0e08\u0e49\u0e32\u0e2b\u0e19\u0e49\u0e32\u0e17\u0e35\u0e48\u0e08\u0e30\u0e21\u0e32\u0e15\u0e23\u0e27\u0e08\u0e1e\u0e37\u0e49\u0e19\u0e17\u0e35\u0e48\u0e1e\u0e23\u0e38\u0e48\u0e07\u0e19\u0e35\u0e49",
+            titleEn: "Reminder: Upcoming Site Inspection",
+            messageTh: `\u0e40\u0e08\u0e49\u0e32\u0e2b\u0e19\u0e49\u0e32\u0e17\u0e35\u0e48\u0e08\u0e30\u0e21\u0e32\u0e15\u0e23\u0e27\u0e08\u0e1e\u0e37\u0e49\u0e19\u0e17\u0e35\u0e48\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e04\u0e33\u0e02\u0e2d ${insp.applicationNumber} \u0e27\u0e31\u0e19\u0e17\u0e35\u0e48 ${dateStr}`,
+            messageEn: `An officer will visit for site inspection of application ${insp.applicationNumber} on ${new Date(insp.scheduledDate).toLocaleDateString("en-US")}`,
+            type: "inspection_reminder",
+          });
+        }
+        // Try push notification to inspector
+        try {
+          await sendPushNotification(insp.inspectorId, {
+            title: "\u0e41\u0e08\u0e49\u0e07\u0e40\u0e15\u0e37\u0e2d\u0e19\u0e15\u0e23\u0e27\u0e08\u0e1e\u0e37\u0e49\u0e19\u0e17\u0e35\u0e48",
+            body: `\u0e19\u0e31\u0e14\u0e2b\u0e21\u0e32\u0e22 ${insp.applicationNumber} ${dateStr}`,
+            url: "/officer/inspections",
+            tag: `inspection-reminder-${insp.id}`,
+          });
+        } catch (_) { /* push may not be available */ }
+        sent++;
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "send_reminders", resource: "inspection",
+        details: { count: sent },
+      });
+      return { success: true, sent, total: upcoming.length };
     }),
   }),
 });

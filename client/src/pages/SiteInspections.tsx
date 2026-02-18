@@ -15,7 +15,7 @@ import { MapView } from "@/components/Map";
 import {
   MapPin, Calendar, Search, Plus, Clock, CheckCircle2, XCircle,
   AlertTriangle, Eye, ChevronLeft, ChevronRight, User, FileText, Filter,
-  Map as MapIcon, List, BarChart3,
+  Map as MapIcon, List, BarChart3, CalendarDays, Bell, Loader2,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<string, { label: string; labelEn: string; color: string; icon: any }> = {
@@ -55,6 +55,10 @@ export default function SiteInspections() {
   const [selectedInspection, setSelectedInspection] = useState<any>(null);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [activeTab, setActiveTab] = useState("list");
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
 
   // Create form state
   const [createForm, setCreateForm] = useState({
@@ -82,6 +86,13 @@ export default function SiteInspections() {
   });
 
   const upcomingQuery = trpc.inspection.upcoming.useQuery({ days: 7 });
+
+  const reminderMutation = trpc.inspection.sendReminders.useMutation({
+    onSuccess: (data) => {
+      toast.success(isTh ? `ส่งแจ้งเตือนสำเร็จ ${data.sent} รายการ` : `Sent ${data.sent} reminders successfully`);
+    },
+    onError: (err) => toast.error(isTh ? "เกิดข้อผิดพลาด" : "Error", { description: err.message }),
+  });
 
   const createMutation = trpc.inspection.create.useMutation({
     onSuccess: () => {
@@ -248,6 +259,11 @@ export default function SiteInspections() {
             {isTh ? "จัดการนัดหมายและบันทึกผลการตรวจพื้นที่" : "Manage inspection schedules and record results"}
           </p>
         </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => reminderMutation.mutate()} disabled={reminderMutation.isPending}>
+            {reminderMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+            {isTh ? "ส่งแจ้งเตือน" : "Reminders"}
+          </Button>
         <Dialog open={showCreateDialog} onOpenChange={(open) => {
           setShowCreateDialog(open);
           if (!open) {
@@ -346,6 +362,7 @@ export default function SiteInspections() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {/* Upcoming Inspections */}
@@ -410,6 +427,10 @@ export default function SiteInspections() {
           <TabsTrigger value="map" className="gap-2">
             <MapIcon className="h-4 w-4" />
             {isTh ? "แผนที่" : "Map"}
+          </TabsTrigger>
+          <TabsTrigger value="calendar" className="gap-2">
+            <CalendarDays className="h-4 w-4" />
+            {isTh ? "ปฏิทิน" : "Calendar"}
           </TabsTrigger>
         </TabsList>
 
@@ -517,6 +538,136 @@ export default function SiteInspections() {
                   </div>
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Calendar View */}
+        <TabsContent value="calendar">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <CalendarDays className="h-5 w-5 text-green-600" />
+                  {isTh ? "ปฏิทินนัดหมาย" : "Inspection Calendar"}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => {
+                    setCalendarMonth(p => {
+                      const d = new Date(p.year, p.month - 1, 1);
+                      return { year: d.getFullYear(), month: d.getMonth() };
+                    });
+                  }}>
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="text-sm font-medium min-w-[140px] text-center">
+                    {new Date(calendarMonth.year, calendarMonth.month, 1).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long" })}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={() => {
+                    setCalendarMonth(p => {
+                      const d = new Date(p.year, p.month + 1, 1);
+                      return { year: d.getFullYear(), month: d.getMonth() };
+                    });
+                  }}>
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => {
+                    const now = new Date();
+                    setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+                  }}>
+                    {isTh ? "วันนี้" : "Today"}
+                  </Button>
+                </div>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {(() => {
+                const year = calendarMonth.year;
+                const month = calendarMonth.month;
+                const firstDay = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const today = new Date();
+                const isToday = (d: number) => today.getFullYear() === year && today.getMonth() === month && today.getDate() === d;
+
+                // Group inspections by day
+                const inspByDay: Record<number, any[]> = {};
+                inspections.forEach((insp: any) => {
+                  const d = new Date(insp.scheduledDate);
+                  if (d.getFullYear() === year && d.getMonth() === month) {
+                    const day = d.getDate();
+                    if (!inspByDay[day]) inspByDay[day] = [];
+                    inspByDay[day].push(insp);
+                  }
+                });
+
+                const dayNames = isTh
+                  ? ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"]
+                  : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+                const cells: React.ReactNode[] = [];
+                // Empty cells for days before first day
+                for (let i = 0; i < firstDay; i++) {
+                  cells.push(<div key={`empty-${i}`} className="min-h-[80px] sm:min-h-[100px] border border-transparent" />);
+                }
+                // Day cells
+                for (let d = 1; d <= daysInMonth; d++) {
+                  const dayInsps = inspByDay[d] || [];
+                  const isTodayCell = isToday(d);
+                  cells.push(
+                    <div key={d} className={`min-h-[80px] sm:min-h-[100px] border rounded-lg p-1.5 transition-colors ${
+                      isTodayCell ? "bg-green-50 dark:bg-green-950/30 border-green-300 dark:border-green-700" : "border-border hover:bg-muted/30"
+                    }`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className={`text-sm font-medium ${isTodayCell ? "text-green-700 dark:text-green-300" : ""}`}>{d}</span>
+                        {dayInsps.length > 0 && (
+                          <Badge variant="secondary" className="text-[10px] h-5 px-1.5">{dayInsps.length}</Badge>
+                        )}
+                      </div>
+                      <div className="space-y-0.5">
+                        {dayInsps.slice(0, 3).map((insp: any) => {
+                          const cfg = STATUS_CONFIG[insp.status] || STATUS_CONFIG.scheduled;
+                          return (
+                            <div key={insp.id}
+                              className="text-[10px] sm:text-xs px-1.5 py-0.5 rounded cursor-pointer truncate hover:opacity-80 transition-opacity"
+                              style={{ backgroundColor: `${MARKER_COLORS[insp.status]}20`, color: MARKER_COLORS[insp.status] }}
+                              onClick={() => { setSelectedInspection(insp); setShowDetailDialog(true); }}
+                              title={`${insp.applicationNumber} - ${isTh ? cfg.label : cfg.labelEn}`}
+                            >
+                              {insp.applicationNumber?.slice(-6)}
+                            </div>
+                          );
+                        })}
+                        {dayInsps.length > 3 && (
+                          <span className="text-[10px] text-muted-foreground pl-1">+{dayInsps.length - 3} {isTh ? "อีก" : "more"}</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div>
+                    <div className="grid grid-cols-7 gap-1 mb-2">
+                      {dayNames.map(name => (
+                        <div key={name} className="text-center text-xs font-medium text-muted-foreground py-2">{name}</div>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {cells}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Calendar Legend */}
+              <div className="flex flex-wrap gap-3 mt-4 pt-4 border-t">
+                {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                  <div key={key} className="flex items-center gap-1.5 text-xs">
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: `${MARKER_COLORS[key]}40`, border: `1px solid ${MARKER_COLORS[key]}` }} />
+                    <span className="text-muted-foreground">{isTh ? cfg.label : cfg.labelEn}</span>
+                  </div>
+                ))}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

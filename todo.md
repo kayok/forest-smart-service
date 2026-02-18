@@ -650,3 +650,27 @@
 - [x] Donut chart for result distribution
 - [x] Added to officer sidebar navigation (nav.inspectionDashboard)
 - [x] 143 tests passing across 12 test files
+
+## Phase 81: Calendar View for Inspection Appointments
+- [x] Create monthly calendar component showing inspection dates
+- [x] Color-code days by inspection status (scheduled, completed, cancelled)
+- [x] Click on date to see inspections for that day (opens detail dialog)
+- [x] Navigate between months (prev/next/today buttons)
+- [x] Add Calendar tab in SiteInspections page (3rd tab: List/Map/Calendar)
+- [x] Show inspection count badge on each date
+
+## Phase 82: Export Inspection Reports (CSV/JSON)
+- [x] Create tRPC route for inspection report data export (inspection.export)
+- [x] Generate CSV export with inspection details (12 columns)
+- [x] Generate JSON export with full inspection data
+- [x] Add export section in InspectionDashboard page with filter controls
+- [x] Include filters (date range, status, result) in export
+- [x] Download as file with proper filename and content type
+
+## Phase 83: Auto-reminder Notifications Before Inspection
+- [x] Create tRPC route to check upcoming inspections (within 24 hours)
+- [x] Send push notification to assigned officer before inspection
+- [x] Send in-app notification to both officer and applicant
+- [x] Create inspection.sendReminders mutation endpoint
+- [x] Add "Send Reminders" button in both SiteInspections and InspectionDashboard
+- [x] 150 tests passing across 12 test files (7 new tests added)

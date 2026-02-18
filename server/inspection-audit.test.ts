@@ -201,6 +201,71 @@ describe("inspection routes", () => {
       expect(e.message).not.toContain("Expected number");
     }
   });
+
+  // Export tests
+  it("inspection.export requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.inspection.export({ format: "csv" })).rejects.toThrow();
+  });
+
+  it("inspection.export returns CSV data for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.export({ format: "csv" });
+    expect(result).toHaveProperty("data");
+    expect(result).toHaveProperty("format", "csv");
+    expect(result).toHaveProperty("count");
+    expect(typeof result.data).toBe("string");
+    expect(typeof result.count).toBe("number");
+  });
+
+  it("inspection.export returns JSON data for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.export({ format: "json" });
+    expect(result).toHaveProperty("data");
+    expect(result).toHaveProperty("format", "json");
+    expect(typeof result.data).toBe("string");
+  });
+
+  it("inspection.export supports status filter", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.export({ format: "csv", status: "completed" });
+    expect(result).toHaveProperty("data");
+    expect(result).toHaveProperty("count");
+  });
+
+  it("inspection.export supports date range filter", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.export({
+      format: "csv",
+      startDate: new Date("2025-01-01"),
+      endDate: new Date("2026-12-31"),
+    });
+    expect(result).toHaveProperty("data");
+    expect(result).toHaveProperty("count");
+  });
+
+  // Reminder tests
+  it("inspection.sendReminders requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.inspection.sendReminders()).rejects.toThrow();
+  });
+
+  it("inspection.sendReminders returns success for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.sendReminders();
+    expect(result).toHaveProperty("success", true);
+    expect(result).toHaveProperty("sent");
+    expect(result).toHaveProperty("total");
+    expect(typeof result.sent).toBe("number");
+    expect(typeof result.total).toBe("number");
+  });
 });
 
 // ===== Audit Log Tests =====

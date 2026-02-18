@@ -965,3 +965,33 @@ export async function getInspectionStats() {
     })),
   };
 }
+
+// ─── Inspection Export ───
+export async function getInspectionsForExport(filters?: {
+  status?: string; province?: string; result?: string;
+  startDate?: Date; endDate?: Date;
+}) {
+  const db = await getDb(); if (!db) return [];
+  const conditions: any[] = [];
+  if (filters?.status) conditions.push(eq(siteInspections.status, filters.status as any));
+  if (filters?.province) conditions.push(eq(siteInspections.locationProvince, filters.province));
+  if (filters?.result) conditions.push(eq(siteInspections.result, filters.result as any));
+  if (filters?.startDate) conditions.push(gte(siteInspections.scheduledDate, filters.startDate));
+  if (filters?.endDate) conditions.push(lte(siteInspections.scheduledDate, filters.endDate));
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  return db.select().from(siteInspections).where(whereClause).orderBy(desc(siteInspections.scheduledDate));
+}
+
+// ─── Inspection Reminder ───
+export async function getInspectionsNeedingReminder(hoursAhead = 24) {
+  const db = await getDb(); if (!db) return [];
+  const now = new Date();
+  const future = new Date(now.getTime() + hoursAhead * 60 * 60 * 1000);
+  return db.select().from(siteInspections)
+    .where(and(
+      gte(siteInspections.scheduledDate, now),
+      lte(siteInspections.scheduledDate, future),
+      or(eq(siteInspections.status, "scheduled"), eq(siteInspections.status, "confirmed")),
+    ))
+    .orderBy(siteInspections.scheduledDate);
+}

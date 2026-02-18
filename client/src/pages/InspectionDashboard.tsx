@@ -1,11 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 import {
   MapPin, CheckCircle2, XCircle, AlertTriangle, Clock,
-  BarChart3, TrendingUp, Calendar, Building2,
+  BarChart3, TrendingUp, Calendar, Building2, Download, FileSpreadsheet,
+  Bell, Loader2,
 } from "lucide-react";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -44,7 +50,50 @@ export default function InspectionDashboard() {
   const { language } = useI18n();
   const isTh = language === "th";
 
+  const [exportFormat, setExportFormat] = useState<"csv" | "json">("csv");
+  const [exportStatus, setExportStatus] = useState<string>("all");
+  const [exportResult, setExportResult] = useState<string>("all");
+  const [exportStartDate, setExportStartDate] = useState("");
+  const [exportEndDate, setExportEndDate] = useState("");
+
   const { data: stats, isLoading } = trpc.inspection.stats.useQuery();
+
+  const exportQuery = trpc.inspection.export.useQuery({
+    format: exportFormat,
+    status: exportStatus !== "all" ? exportStatus : undefined,
+    result: exportResult !== "all" ? exportResult : undefined,
+    startDate: exportStartDate ? new Date(exportStartDate) : undefined,
+    endDate: exportEndDate ? new Date(exportEndDate) : undefined,
+  }, { enabled: false });
+
+  const reminderMutation = trpc.inspection.sendReminders.useMutation({
+    onSuccess: (data) => {
+      toast.success(isTh ? `ส่งแจ้งเตือนสำเร็จ ${data.sent} รายการ` : `Sent ${data.sent} reminders successfully`);
+    },
+    onError: (err) => toast.error(isTh ? "เกิดข้อผิดพลาด" : "Error", { description: err.message }),
+  });
+
+  const handleExport = async () => {
+    try {
+      const result = await exportQuery.refetch();
+      if (result.data) {
+        const blob = new Blob([result.data.data], {
+          type: result.data.format === "csv" ? "text/csv;charset=utf-8;" : "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `inspection-report-${new Date().toISOString().slice(0,10)}.${result.data.format}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        toast.success(isTh ? `ส่งออก ${result.data.count} รายการสำเร็จ` : `Exported ${result.data.count} records`);
+      }
+    } catch (err: any) {
+      toast.error(isTh ? "เกิดข้อผิดพลาดในการส่งออก" : "Export failed", { description: err.message });
+    }
+  };
 
   const totalCompleted = useMemo(() => {
     if (!stats) return 0;
@@ -91,14 +140,22 @@ export default function InspectionDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <BarChart3 className="h-6 w-6 text-green-600" />
-          {isTh ? "สรุปผลการตรวจพื้นที่" : "Inspection Results Dashboard"}
-        </h1>
-        <p className="text-muted-foreground mt-1">
-          {isTh ? "ภาพรวมสถิติการตรวจพื้นที่ แยกตามสถานะ ผลการตรวจ จังหวัด และช่วงเวลา" : "Overview of inspection statistics by status, result, province, and time period"}
-        </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+            <BarChart3 className="h-6 w-6 text-green-600" />
+            {isTh ? "สรุปผลการตรวจพื้นที่" : "Inspection Results Dashboard"}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {isTh ? "ภาพรวมสถิติการตรวจพื้นที่ แยกตามสถานะ ผลการตรวจ จังหวัด และช่วงเวลา" : "Overview of inspection statistics by status, result, province, and time period"}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => reminderMutation.mutate()} disabled={reminderMutation.isPending}>
+            {reminderMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+            {isTh ? "ส่งแจ้งเตือน" : "Send Reminders"}
+          </Button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -351,6 +408,76 @@ export default function InspectionDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Export Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Download className="h-4 w-4 text-blue-600" />
+            {isTh ? "ส่งออกรายงาน" : "Export Report"}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
+            <div>
+              <Label className="text-xs text-muted-foreground">{isTh ? "รูปแบบ" : "Format"}</Label>
+              <Select value={exportFormat} onValueChange={(v: any) => setExportFormat(v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="csv">CSV</SelectItem>
+                  <SelectItem value="json">JSON</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">{isTh ? "สถานะ" : "Status"}</Label>
+              <Select value={exportStatus} onValueChange={setExportStatus}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{isTh ? "ทั้งหมด" : "All"}</SelectItem>
+                  {Object.entries(STATUS_LABELS).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>{isTh ? label.th : label.en}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">{isTh ? "ผลการตรวจ" : "Result"}</Label>
+              <Select value={exportResult} onValueChange={setExportResult}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{isTh ? "ทั้งหมด" : "All"}</SelectItem>
+                  {Object.entries(RESULT_LABELS).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>{isTh ? label.th : label.en}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">{isTh ? "ตั้งแต่" : "From"}</Label>
+              <Input type="date" value={exportStartDate} onChange={e => setExportStartDate(e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">{isTh ? "ถึง" : "To"}</Label>
+              <Input type="date" value={exportEndDate} onChange={e => setExportEndDate(e.target.value)} />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={handleExport} className="gap-2" disabled={exportQuery.isFetching}>
+              {exportQuery.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
+              {isTh ? `ดาวน์โหลด ${exportFormat.toUpperCase()}` : `Download ${exportFormat.toUpperCase()}`}
+            </Button>
+            {(exportStartDate || exportEndDate || exportStatus !== "all" || exportResult !== "all") && (
+              <Button variant="ghost" size="sm" onClick={() => {
+                setExportStatus("all"); setExportResult("all");
+                setExportStartDate(""); setExportEndDate("");
+              }}>
+                {isTh ? "ล้างตัวกรอง" : "Clear Filters"}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
