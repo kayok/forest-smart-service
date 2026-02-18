@@ -311,3 +311,70 @@
 - [x] Remove step wizard from Apply page - now direct click to /apply/:serviceType
 - [x] Simplified Apply.tsx to service selector only
 - [x] Preselected service via query param redirects directly to form
+
+## Phase 38: S3 Document Upload System
+- [ ] Create documents table with S3 storage references
+- [ ] Document upload tRPC endpoint with S3 storagePut
+- [ ] File type validation (PDF, JPG, PNG, DOC) and 10MB size limit
+- [ ] Document list per application with download links
+- [ ] Document delete functionality with audit logging
+- [ ] Document upload UI component in ApplicationDetail
+- [ ] Document preview/download in application detail
+
+## Phase 39: Real-time Notification Center
+- [x] NotificationBell component with unread badge count
+- [x] Notification dropdown/popover with recent notifications
+- [x] Mark as read / Mark all as read functionality
+- [x] Notification types with icons (status change, payment, permit, system)
+- [x] Auto-refresh notification count (polling every 30s)
+- [x] Link notifications to relevant pages
+- [x] Integrated in both CitizenLayout and DashboardLayout
+
+## Phase 40: Province-based Tenant System
+- [x] Add isCentralOfficer field to users table (migration applied)
+- [x] Province field already exists in applications table
+- [x] Province-based filtering for officers (getApplicationsFiltered)
+- [x] Central officer role that can CRUD across all provinces
+- [x] Province filter dropdown in OfficerPending for central officers
+- [x] Province-scoped queries for applications, dashboard stats
+
+## Phase 41: Role & Permission Management
+- [x] Roles: admin, officer, governor, committee, user + isCentralOfficer flag
+- [x] PermissionManagement page for admin (/admin/permissions)
+- [x] Assign/change user roles via admin.updateRole
+- [x] Assign province to officers via admin.updateProvince
+- [x] Central officer toggle via admin.updateCentralOfficer
+- [x] Provincial officer restricted to assigned province
+- [x] Role-based menu visibility in DashboardLayout sidebar
+
+## Phase 42: User Profile Page
+- [x] Profile page with user info display
+- [x] Edit profile form (name, email, phone, citizen ID)
+- [x] Language preference setting
+- [x] Province assignment display (for officers)
+- [x] Role display with badge
+- [x] Activity stats (applications, permits, payments)
+- [x] Account info (joined, last login, status, 2FA)
+- [x] Profile accessible from both citizen and officer portals
+
+## Phase 43: Enhanced Dashboard Report Views
+- [x] Add Dashboard tabs: ภาพรวม, ตามประเภทคำขอ, ตามสถานะ, ตามจังหวัด
+- [x] Overview tab: summary stats cards + trend/service charts
+- [x] By Service Type tab: pie chart + bar chart + detail table
+- [x] By Status tab: horizontal bar chart + detail table
+- [x] By Province tab: bar chart + pie chart + cross-tab table + detail table
+- [x] Export: CSV, Excel, PDF for all dashboard data
+
+## Phase 44: Fix Juristic Person Application Form
+- [x] Add juristic type selector (บริษัทจำกัด, มหาชน, ห้างหุ้นส่วน, สหกรณ์, มูลนิธิ, สมาคม, อื่นๆ)
+- [x] Add Tax ID (เลขประจำตัวผู้เสียภาษี) field with 13-digit validation
+- [x] Add Registration Number and Registration Date fields
+- [x] Add Authorized Signatory section (name, position, citizen ID)
+- [x] Add Contact Person section (name, phone, email)
+- [x] Add Company Address field
+- [x] Update required documents list for juristic persons (6 items vs 3 for individual)
+- [x] Section 13/1 government agency specific form (agency name, type, contact)
+- [x] Section 17 research-specific fields (topic, duration)
+- [x] Section 20 plantation-specific fields (tree species, area)
+- [x] Add i18n translations for all new fields (10 new keys)
+- [x] Conditional form rendering based on applicant type

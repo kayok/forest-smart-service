@@ -26,11 +26,15 @@ export default function OfficerPending() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkActionDialog, setBulkActionDialog] = useState<string | null>(null);
   const [bulkComments, setBulkComments] = useState("");
+  const [provinceFilter, setProvinceFilter] = useState("all");
+
+  const { data: provinces } = trpc.province.list.useQuery();
 
   const { data: apps, isLoading, refetch } = trpc.application.list.useQuery({
     status: statusFilter !== "all" ? statusFilter : undefined,
     serviceType: serviceFilter !== "all" ? serviceFilter : undefined,
     search: search || undefined,
+    province: provinceFilter !== "all" ? provinceFilter : undefined,
   });
 
   const updateStatus = trpc.application.updateStatus.useMutation({
@@ -170,6 +174,17 @@ export default function OfficerPending() {
             <SelectItem value="committee_review">{t("status.committee_review")}</SelectItem>
           </SelectContent>
         </Select>
+        {provinces && provinces.length > 0 && (
+          <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setSelectedIds(new Set()); }}>
+            <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{language === "th" ? "ทุกจังหวัด" : "All Provinces"}</SelectItem>
+              {provinces.map((p: string) => (
+                <SelectItem key={p} value={p}>{p}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {/* Bulk Action Bar */}

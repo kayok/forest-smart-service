@@ -22,6 +22,10 @@ import {
   getReportsByServiceAndProvince, getRevenueByMonth, getReportSummary,
   getExecutiveKPIs, getTopOfficers, getYearlyComparison, getSLACompliance,
   getUserProfile, updateUserProfile, getUserLoginHistory, getUserActivityStats,
+  getAllApplicationsFiltered, getDistinctProvinces,
+  updateUserCentralOfficer, updateUserProvince, getDashboardStatsFiltered,
+  getApplicationsByServiceTypeFiltered, getMonthlyTrendFiltered,
+  getReportsByStatusFiltered, getReportsByProvinceFiltered, getServiceByProvinceFiltered,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
@@ -45,7 +49,7 @@ export const appRouter = router({
   application: router({
     create: protectedProcedure.input(z.object({
       serviceType: z.enum(SERVICE_TYPES),
-      applicantType: z.string().optional(),
+      applicantType: z.enum(["individual", "juristic"]).default("individual"),
       applicantName: z.string().min(1, "Applicant name is required").max(200),
       companyName: z.string().max(200).optional(),
       purpose: z.string().min(1, "Purpose is required").max(2000),
@@ -84,7 +88,18 @@ export const appRouter = router({
       status: z.string().optional(),
       serviceType: z.string().optional(),
       search: z.string().optional(),
-    }).optional()).query(async ({ input }) => {
+      province: z.string().optional(),
+    }).optional()).query(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
+      if (isOfficerRole) {
+        return getAllApplicationsFiltered({
+          ...input,
+          province: input?.province,
+          userProvince: user.province,
+          isCentralOfficer: user.isCentralOfficer || user.role === "admin",
+        });
+      }
       return getAllApplications(input);
     }),
 
@@ -511,14 +526,56 @@ export const appRouter = router({
   }),
 
   dashboard: router({
-    stats: protectedProcedure.query(async () => {
+    stats: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
+      if (isOfficerRole) {
+        return getDashboardStatsFiltered(
+          user.province,
+          user.isCentralOfficer || user.role === "admin"
+        );
+      }
       return getDashboardStats();
     }),
-    byServiceType: protectedProcedure.query(async () => {
+    byServiceType: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
+      if (isOfficerRole) {
+        return getApplicationsByServiceTypeFiltered(user.province, user.isCentralOfficer || user.role === "admin");
+      }
       return getApplicationsByServiceType();
     }),
-    monthlyTrend: protectedProcedure.query(async () => {
+    monthlyTrend: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
+      if (isOfficerRole) {
+        return getMonthlyTrendFiltered(user.province, user.isCentralOfficer || user.role === "admin");
+      }
       return getMonthlyApplicationTrend();
+    }),
+    byStatus: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
+      if (isOfficerRole) {
+        return getReportsByStatusFiltered(user.province, user.isCentralOfficer || user.role === "admin");
+      }
+      return getReportsByStatus();
+    }),
+    byProvince: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
+      if (isOfficerRole) {
+        return getReportsByProvinceFiltered(user.province, user.isCentralOfficer || user.role === "admin");
+      }
+      return getReportsByProvince();
+    }),
+    serviceByProvince: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
+      if (isOfficerRole) {
+        return getServiceByProvinceFiltered(user.province, user.isCentralOfficer || user.role === "admin");
+      }
+      return getServiceByProvinceFiltered(null, true);
     }),
   }),
 
@@ -610,6 +667,13 @@ export const appRouter = router({
     }),
   }),
 
+  // ─── Province Tenant ───
+  province: router({
+    list: protectedProcedure.query(async () => {
+      return getDistinctProvinces();
+    }),
+  }),
+
   admin: router({
     users: adminProcedure.query(async () => {
       return getAllUsers();
@@ -633,6 +697,28 @@ export const appRouter = router({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
         action: "update_status", resource: "user", resourceId: input.userId.toString(),
         details: { isActive: input.isActive },
+      });
+      return { success: true };
+    }),
+    updateCentralOfficer: adminProcedure.input(z.object({
+      userId: z.number(), isCentralOfficer: z.boolean(),
+    })).mutation(async ({ ctx, input }) => {
+      await updateUserCentralOfficer(input.userId, input.isCentralOfficer);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_central_officer", resource: "user", resourceId: input.userId.toString(),
+        details: { isCentralOfficer: input.isCentralOfficer },
+      });
+      return { success: true };
+    }),
+    updateProvince: adminProcedure.input(z.object({
+      userId: z.number(), province: z.string().nullable(),
+    })).mutation(async ({ ctx, input }) => {
+      await updateUserProvince(input.userId, input.province);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_province", resource: "user", resourceId: input.userId.toString(),
+        details: { province: input.province },
       });
       return { success: true };
     }),

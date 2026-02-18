@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `isCentralOfficer` boolean DEFAULT false NOT NULL;

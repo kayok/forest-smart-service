@@ -12,6 +12,7 @@ export const users = mysqlTable("users", {
   department: varchar("department", { length: 255 }),
   position: varchar("position", { length: 255 }),
   province: varchar("province", { length: 100 }),
+  isCentralOfficer: boolean("isCentralOfficer").default(false).notNull(),
   isActive: boolean("isActive").default(true).notNull(),
   twoFactorEnabled: boolean("twoFactorEnabled").default(false),
   lastPasswordChange: timestamp("lastPasswordChange"),

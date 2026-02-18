@@ -84,6 +84,7 @@ const menuGroups: MenuGroup[] = [
     labelKey: "nav.admin",
     items: [
       { icon: Users, labelKey: "nav.admin", path: "/admin", roles: ["admin"] },
+      { icon: Shield, labelKey: "nav.permissions", path: "/admin/permissions", roles: ["admin"] },
     ],
   },
 ];

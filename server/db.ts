@@ -547,6 +547,128 @@ export async function getSLACompliance() {
   };
 }
 
+// ===== Province-based Tenant Helpers =====
+export async function getAllApplicationsFiltered(filters?: {
+  status?: string;
+  serviceType?: string;
+  search?: string;
+  province?: string;
+  userProvince?: string | null;
+  isCentralOfficer?: boolean;
+}) {
+  const db = await getDb(); if (!db) return [];
+  const conditions = [];
+  if (filters?.status && filters.status !== "all") conditions.push(eq(applications.status, filters.status as any));
+  if (filters?.serviceType && filters.serviceType !== "all") conditions.push(eq(applications.serviceType, filters.serviceType as any));
+  if (filters?.search) conditions.push(or(like(applications.applicationNumber, `%${filters.search}%`), like(applications.applicantName, `%${filters.search}%`)));
+  // Province-based tenant filtering
+  if (filters?.province && filters.province !== "all") {
+    conditions.push(eq(applications.locationProvince, filters.province));
+  } else if (!filters?.isCentralOfficer && filters?.userProvince) {
+    // Non-central officers can only see their province
+    conditions.push(eq(applications.locationProvince, filters.userProvince));
+  }
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  return db.select().from(applications).where(where).orderBy(desc(applications.createdAt)).limit(200);
+}
+
+export async function getDistinctProvinces() {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT DISTINCT locationProvince FROM applications WHERE locationProvince IS NOT NULL AND locationProvince != '' ORDER BY locationProvince`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []).map((r: any) => r.locationProvince) as string[];
+}
+
+export async function updateUserCentralOfficer(userId: number, isCentralOfficer: boolean) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(users).set({ isCentralOfficer }).where(eq(users.id, userId));
+}
+
+export async function updateUserProvince(userId: number, province: string | null) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(users).set({ province }).where(eq(users.id, userId));
+}
+
+export async function getDashboardStatsFiltered(province?: string | null, isCentralOfficer?: boolean) {
+  const db = await getDb(); if (!db) return { total: 0, pending: 0, approved: 0, permits: 0, revenue: 0 };
+  const provFilter = (!isCentralOfficer && province) ? sql` AND ${applications.locationProvince} = ${province}` : sql``;
+  const [totalResult] = await db.select({ count: count() }).from(applications).where(
+    (!isCentralOfficer && province) ? eq(applications.locationProvince, province) : undefined
+  );
+  const pendingConditions = [inArray(applications.status, ["submitted", "under_review", "governor_review", "committee_review"])];
+  if (!isCentralOfficer && province) pendingConditions.push(eq(applications.locationProvince, province));
+  const [pendingResult] = await db.select({ count: count() }).from(applications).where(and(...pendingConditions));
+  const approvedConditions = [inArray(applications.status, ["permit_issued", "payment_completed", "committee_approved", "governor_approved", "officer_approved"])];
+  if (!isCentralOfficer && province) approvedConditions.push(eq(applications.locationProvince, province));
+  const [approvedResult] = await db.select({ count: count() }).from(applications).where(and(...approvedConditions));
+  const [permitResult] = await db.select({ count: count() }).from(permits);
+  const [revenueResult] = await db.select({ total: sql<number>`COALESCE(SUM(totalAmount), 0)` }).from(payments).where(eq(payments.status, "completed"));
+  return {
+    total: totalResult?.count || 0,
+    pending: pendingResult?.count || 0,
+    approved: approvedResult?.count || 0,
+    permits: permitResult?.count || 0,
+    revenue: Number(revenueResult?.total) || 0,
+  };
+}
+
+// ===== Dashboard Report Filtered =====
+export async function getApplicationsByServiceTypeFiltered(province?: string | null, isCentral?: boolean) {
+  const db = await getDb(); if (!db) return [];
+  const conditions: any[] = [];
+  if (!isCentral && province) conditions.push(eq(applications.locationProvince, province));
+  return db.select({ serviceType: applications.serviceType, count: count() })
+    .from(applications)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .groupBy(applications.serviceType);
+}
+
+export async function getMonthlyTrendFiltered(province?: string | null, isCentral?: boolean) {
+  const db = await getDb(); if (!db) return [];
+  const provWhere = (!isCentral && province) ? `AND locationProvince = '${province}'` : '';
+  const rows = await db.execute(sql.raw(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m') as month, COUNT(*) as count FROM applications WHERE 1=1 ${provWhere} GROUP BY DATE_FORMAT(createdAt, '%Y-%m') ORDER BY month DESC LIMIT 12`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { month: string; count: number }[];
+}
+
+export async function getReportsByStatusFiltered(province?: string | null, isCentral?: boolean) {
+  const db = await getDb(); if (!db) return [];
+  const conditions: any[] = [];
+  if (!isCentral && province) conditions.push(eq(applications.locationProvince, province));
+  return db.select({ status: applications.status, count: count() })
+    .from(applications)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .groupBy(applications.status);
+}
+
+export async function getReportsByProvinceFiltered(province?: string | null, isCentral?: boolean) {
+  const db = await getDb(); if (!db) return [];
+  const conditions: any[] = [sql`${applications.locationProvince} IS NOT NULL AND ${applications.locationProvince} != ''`];
+  if (!isCentral && province) conditions.push(eq(applications.locationProvince, province));
+  return db.select({ province: applications.locationProvince, count: count() })
+    .from(applications)
+    .where(and(...conditions))
+    .groupBy(applications.locationProvince)
+    .orderBy(desc(count()));
+}
+
+export async function getServiceByProvinceFiltered(province?: string | null, isCentral?: boolean) {
+  const db = await getDb(); if (!db) return [];
+  const conditions: any[] = [];
+  if (!isCentral && province) conditions.push(eq(applications.locationProvince, province));
+  return db.select({
+    serviceType: applications.serviceType,
+    province: applications.locationProvince,
+    status: applications.status,
+    count: count(),
+  }).from(applications)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .groupBy(applications.serviceType, applications.locationProvince, applications.status)
+    .orderBy(desc(count()));
+}
+
 // ===== User Profile =====
 export async function getUserProfile(userId: number) {
   const db = await getDb();

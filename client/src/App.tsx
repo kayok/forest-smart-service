@@ -21,6 +21,7 @@ import Reports from "./pages/Reports";
 import Executive from "./pages/Executive";
 import VerifyPermit from "./pages/VerifyPermit";
 import UserProfile from "./pages/UserProfile";
+import PermissionManagement from "./pages/PermissionManagement";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -73,6 +74,7 @@ function Router() {
       <Route path={"/reports"}>{() => <OfficerRoute component={Reports} />}</Route>
       <Route path={"/executive"}>{() => <OfficerRoute component={Executive} />}</Route>
       <Route path={"/admin"}>{() => <OfficerRoute component={Admin} />}</Route>
+      <Route path={"/admin/permissions"}>{() => <OfficerRoute component={PermissionManagement} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
