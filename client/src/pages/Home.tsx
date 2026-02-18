@@ -65,9 +65,16 @@ export default function Home() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             {user ? (
-              <Button size="sm" onClick={() => setLocation("/applications")} className="bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white shadow-md">
-                {t("nav.myApplications")} <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
+              <div className="flex items-center gap-2">
+                {["officer", "governor", "committee", "admin"].includes((user as any)?.role || "citizen") && (
+                  <Button size="sm" variant="outline" onClick={() => setLocation("/officer")} className="border-primary/30 text-primary hover:bg-primary/5">
+                    {t("nav.officerPortal")} <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => setLocation("/applications")} className="bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white shadow-md">
+                  {t("nav.myApplications")} <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
             ) : (
               <Button size="sm" onClick={() => { window.location.href = getLoginUrl(); }} className="bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white shadow-md">
                 {t("auth.signIn")}

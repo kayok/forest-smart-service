@@ -2,12 +2,25 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Award, Download, Loader2, FileText, Calendar, Printer } from "lucide-react";
+import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useState, useRef } from "react";
+
+const SERVICE_LABELS: Record<string, Record<string, string>> = {
+  section_4: { th: "มาตรา 4 - ใช้ประโยชน์ที่ดินในเขตป่าสงวน", en: "Section 4 - Land Use in Forest Reserve" },
+  section_6: { th: "มาตรา 6 - เข้าทำประโยชน์ในเขตป่าสงวน", en: "Section 6 - Utilization in Forest Reserve" },
+  section_9: { th: "มาตรา 9 - สำรวจและศึกษาวิจัย", en: "Section 9 - Survey and Research" },
+  section_13_1: { th: "มาตรา 13/1 - หน่วยงานรัฐใช้ประโยชน์", en: "Section 13/1 - Government Agency Use" },
+  section_16: { th: "มาตรา 16 - เก็บหาของป่า", en: "Section 16 - Forest Product Collection" },
+  section_17: { th: "มาตรา 17 - ศึกษาวิจัยทางวิชาการ", en: "Section 17 - Academic Research" },
+  section_20: { th: "มาตรา 20 - สวนป่า", en: "Section 20 - Forest Plantation" },
+};
 
 export default function Permits() {
   const { t, language } = useI18n();
   const { data: permits, isLoading } = trpc.permit.myPermits.useQuery();
+  const [previewPermit, setPreviewPermit] = useState<any>(null);
 
   const handlePrintPermit = (permit: any) => {
     const html = generatePermitHTML(permit, language);
@@ -41,7 +54,7 @@ export default function Permits() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">{t("nav.permits")}</h1>
         <p className="text-sm text-gray-500 mt-1">
-          {language === "th" ? "ใบอนุญาตทั้งหมดของคุณ" : "All your permits"}
+          {language === "th" ? "ใบอนุญาตทั้งหมด" : "All permits"}
         </p>
       </div>
 
@@ -68,7 +81,9 @@ export default function Permits() {
                       </div>
                       <div>
                         <h3 className="font-semibold text-sm">{p.permitNumber}</h3>
-                        <p className="text-xs text-gray-500">{t(`service.${p.serviceType}.short`)}</p>
+                        <p className="text-xs text-gray-500">
+                          {SERVICE_LABELS[p.serviceType]?.[language] || p.serviceType}
+                        </p>
                       </div>
                     </div>
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isExpired ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
@@ -86,13 +101,17 @@ export default function Permits() {
                     </div>
                   </div>
                   <div className="flex gap-2 mt-4">
-                    <Button size="sm" variant="outline" className="flex-1 border-green-300 text-green-700"
-                      onClick={() => handleDownloadReceipt(p)}>
-                      <Download className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "ใบเสร็จ" : "Receipt"}
+                    <Button size="sm" variant="outline" className="flex-1 text-green-700 border-green-300"
+                      onClick={() => setPreviewPermit(p)}>
+                      <Eye className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "ดูตัวอย่าง" : "Preview"}
                     </Button>
                     <Button size="sm" variant="outline" className="flex-1"
                       onClick={() => handlePrintPermit(p)}>
-                      <Printer className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "พิมพ์ใบอนุญาต" : "Print Permit"}
+                      <Printer className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "พิมพ์" : "Print"}
+                    </Button>
+                    <Button size="sm" variant="outline" className="flex-1 text-blue-700 border-blue-300"
+                      onClick={() => handleDownloadReceipt(p)}>
+                      <Download className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "ใบเสร็จ" : "Receipt"}
                     </Button>
                   </div>
                 </CardContent>
@@ -101,6 +120,133 @@ export default function Permits() {
           })}
         </div>
       )}
+
+      {/* Permit Preview Dialog */}
+      <Dialog open={!!previewPermit} onOpenChange={() => setPreviewPermit(null)}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-green-600" />
+              {language === "th" ? "ตัวอย่างใบอนุญาต" : "Permit Preview"}
+            </DialogTitle>
+          </DialogHeader>
+          {previewPermit && <PermitPreview permit={previewPermit} language={language} />}
+          <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" onClick={() => setPreviewPermit(null)}>
+              {language === "th" ? "ปิด" : "Close"}
+            </Button>
+            <Button onClick={() => { handlePrintPermit(previewPermit); }} className="bg-green-600 hover:bg-green-700 text-white">
+              <Printer className="h-4 w-4 mr-2" /> {language === "th" ? "พิมพ์ใบอนุญาต" : "Print Permit"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function PermitPreview({ permit, language }: { permit: any; language: string }) {
+  const isTh = language === "th";
+  const issueDate = permit.issueDate ? new Date(permit.issueDate).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" }) : "-";
+  const expiryDate = permit.expiryDate ? new Date(permit.expiryDate).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" }) : "-";
+  const serviceLabel = SERVICE_LABELS[permit.serviceType]?.[language as string] || permit.serviceType;
+
+  return (
+    <div className="bg-white border-2 border-green-200 rounded-xl p-8 space-y-6 relative overflow-hidden">
+      {/* Watermark */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03] select-none">
+        <span className="text-[120px] font-bold text-green-800 rotate-[-30deg]">
+          {isTh ? "กรมป่าไม้" : "RFD"}
+        </span>
+      </div>
+
+      {/* Header */}
+      <div className="text-center border-b-4 border-double border-green-600 pb-5 relative">
+        <div className="flex items-center justify-center gap-3 mb-2">
+          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-lg">
+            <Award className="h-7 w-7 text-white" />
+          </div>
+        </div>
+        <p className="text-sm font-semibold text-green-700 tracking-wide">
+          {isTh ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Royal Forest Department, Ministry of Natural Resources and Environment"}
+        </p>
+        <h2 className="text-2xl font-bold text-green-800 mt-2 tracking-wider">
+          {isTh ? "ใบอนุญาต" : "PERMIT"}
+        </h2>
+        <p className="text-xs text-gray-500 mt-1">
+          {isTh ? "ตามพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. 2507" : "Under the National Reserved Forest Act B.E. 2507"}
+        </p>
+      </div>
+
+      {/* Permit Number */}
+      <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
+        <p className="text-xs text-green-600 font-medium uppercase tracking-wider mb-1">
+          {isTh ? "เลขที่ใบอนุญาต" : "Permit Number"}
+        </p>
+        <p className="text-xl font-bold text-green-900 tracking-wide">{permit.permitNumber}</p>
+      </div>
+
+      {/* Details */}
+      <div className="space-y-4">
+        <h3 className="text-sm font-semibold text-green-700 border-b border-green-200 pb-2">
+          {isTh ? "รายละเอียดใบอนุญาต" : "Permit Details"}
+        </h3>
+        <div className="grid grid-cols-2 gap-y-3 text-sm">
+          <div>
+            <p className="text-xs text-gray-500">{isTh ? "ประเภทบริการ" : "Service Type"}</p>
+            <p className="font-medium text-gray-900">{serviceLabel}</p>
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">{isTh ? "สถานะ" : "Status"}</p>
+            <p className="font-medium text-green-700">{isTh ? "ใช้งานได้" : "Active"}</p>
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">{isTh ? "วันที่ออกใบอนุญาต" : "Issue Date"}</p>
+            <p className="font-medium text-gray-900">{issueDate}</p>
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">{isTh ? "วันหมดอายุ" : "Expiry Date"}</p>
+            <p className="font-medium text-gray-900">{expiryDate}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Conditions */}
+      <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+        <h3 className="text-sm font-semibold text-amber-800 mb-3">
+          {isTh ? "เงื่อนไขการอนุญาต" : "Permit Conditions"}
+        </h3>
+        <ol className="list-decimal list-inside space-y-1.5 text-xs text-amber-900">
+          <li>{isTh ? "ผู้ได้รับอนุญาตต้องปฏิบัติตามเงื่อนไขที่กำหนดอย่างเคร่งครัด" : "The permit holder must strictly comply with all conditions"}</li>
+          <li>{isTh ? "ห้ามโอนสิทธิ์การอนุญาตให้ผู้อื่นโดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษร" : "Transfer of permit rights is prohibited without written authorization"}</li>
+          <li>{isTh ? "ต้องรายงานผลการดำเนินงานตามกำหนดเวลาที่ระบุ" : "Progress reports must be submitted on schedule as specified"}</li>
+          <li>{isTh ? "ต้องดำเนินการฟื้นฟูสภาพป่าหลังสิ้นสุดระยะเวลาอนุญาต" : "Forest rehabilitation must be conducted after the permit period ends"}</li>
+          <li>{isTh ? "หากฝ่าฝืนเงื่อนไข อาจถูกเพิกถอนใบอนุญาตและดำเนินคดีตามกฎหมาย" : "Violation of conditions may result in permit revocation and legal action"}</li>
+        </ol>
+      </div>
+
+      {/* Signatures */}
+      <div className="flex justify-between pt-8">
+        <div className="text-center w-48">
+          <div className="border-t border-gray-400 mt-16 pt-2">
+            <p className="text-xs text-gray-600">{isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</p>
+            <p className="text-[10px] text-gray-400 mt-1">{isTh ? "วันที่ .................." : "Date .................."}</p>
+          </div>
+        </div>
+        <div className="text-center w-48">
+          <div className="border-t border-gray-400 mt-16 pt-2">
+            <p className="text-xs text-gray-600">{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
+            <p className="text-[10px] text-gray-400 mt-1">{isTh ? "วันที่ .................." : "Date .................."}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="text-center border-t border-gray-200 pt-3">
+        <p className="text-[10px] text-gray-400">
+          {isTh ? "เอกสารนี้ออกโดยระบบบริการอัจฉริยะ กรมป่าไม้" : "This document is issued by Forest Smart Service Platform"} | {new Date().toLocaleDateString(isTh ? "th-TH" : "en-US")}
+        </p>
+      </div>
     </div>
   );
 }
@@ -109,70 +255,109 @@ function generatePermitHTML(permit: any, language: string): string {
   const isTh = language === "th";
   const issueDate = permit.issueDate ? new Date(permit.issueDate).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" }) : "-";
   const expiryDate = permit.expiryDate ? new Date(permit.expiryDate).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" }) : "-";
+  const serviceLabel = SERVICE_LABELS[permit.serviceType]?.[language as string] || permit.serviceType;
 
   return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>${isTh ? "ใบอนุญาต" : "Permit"} - ${permit.permitNumber}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
+  @page { size: A4; margin: 25mm; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Sarabun', sans-serif; padding: 60px; color: #1a1a1a; max-width: 800px; margin: 0 auto; }
-  .header { text-align: center; margin-bottom: 40px; border-bottom: 3px double #059669; padding-bottom: 20px; }
-  .logo { font-size: 16px; color: #059669; font-weight: 600; margin-bottom: 4px; }
-  .title { font-size: 24px; font-weight: 700; color: #059669; margin: 8px 0; }
-  .subtitle { font-size: 14px; color: #666; }
-  .permit-no { font-size: 18px; font-weight: 700; color: #1a1a1a; text-align: center; margin: 20px 0; background: #f0fdf4; padding: 12px; border-radius: 8px; border: 1px solid #bbf7d0; }
-  .section { margin: 20px 0; }
-  .section-title { font-size: 14px; font-weight: 600; color: #059669; margin-bottom: 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }
-  .field { display: flex; margin: 6px 0; }
-  .field-label { width: 200px; color: #666; font-size: 13px; }
-  .field-value { flex: 1; font-weight: 500; font-size: 13px; }
-  .conditions { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 16px; margin: 20px 0; }
-  .conditions h3 { font-size: 13px; color: #92400e; margin-bottom: 8px; }
-  .conditions li { font-size: 12px; color: #78350f; margin: 4px 0; }
-  .signature { margin-top: 60px; display: flex; justify-content: space-between; }
-  .sig-block { text-align: center; width: 200px; }
-  .sig-line { border-top: 1px solid #333; margin-top: 60px; padding-top: 4px; font-size: 12px; }
-  .footer { text-align: center; margin-top: 40px; font-size: 10px; color: #999; border-top: 1px solid #e5e7eb; padding-top: 10px; }
-  .watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 80px; color: rgba(5, 150, 105, 0.05); font-weight: 700; pointer-events: none; z-index: -1; }
-  @media print { body { padding: 40px; } .watermark { display: block; } }
+  body { font-family: 'Sarabun', sans-serif; padding: 50px; color: #1a1a1a; max-width: 800px; margin: 0 auto; line-height: 1.6; }
+  .border-frame { border: 3px solid #059669; padding: 40px; position: relative; }
+  .border-frame::before { content: ''; position: absolute; top: 4px; left: 4px; right: 4px; bottom: 4px; border: 1px solid #059669; pointer-events: none; }
+  .header { text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 3px double #059669; }
+  .emblem { width: 80px; height: 80px; margin: 0 auto 12px; background: linear-gradient(135deg, #059669, #047857); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(5,150,105,0.3); }
+  .emblem-text { color: white; font-size: 28px; font-weight: 700; }
+  .org-name { font-size: 14px; color: #059669; font-weight: 600; letter-spacing: 2px; }
+  .title { font-size: 28px; font-weight: 700; color: #059669; margin: 10px 0 4px; letter-spacing: 4px; }
+  .subtitle { font-size: 12px; color: #666; }
+  .permit-no-box { text-align: center; margin: 24px 0; background: linear-gradient(135deg, #f0fdf4, #dcfce7); padding: 16px; border-radius: 8px; border: 2px solid #86efac; }
+  .permit-no-label { font-size: 11px; color: #059669; font-weight: 600; text-transform: uppercase; letter-spacing: 3px; }
+  .permit-no { font-size: 22px; font-weight: 700; color: #065f46; margin-top: 4px; letter-spacing: 2px; }
+  .section { margin: 24px 0; }
+  .section-title { font-size: 13px; font-weight: 700; color: #059669; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px solid #d1fae5; text-transform: uppercase; letter-spacing: 1px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .detail-item { }
+  .detail-label { font-size: 10px; color: #6b7280; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; }
+  .detail-value { font-size: 13px; font-weight: 600; color: #111827; }
+  .conditions { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 20px; margin: 24px 0; }
+  .conditions h3 { font-size: 12px; color: #92400e; margin-bottom: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .conditions ol { padding-left: 20px; }
+  .conditions li { font-size: 11px; color: #78350f; margin: 6px 0; line-height: 1.5; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 50px; padding-top: 20px; }
+  .sig-block { text-align: center; width: 220px; }
+  .sig-line { border-top: 1px solid #374151; margin-top: 80px; padding-top: 8px; }
+  .sig-name { font-size: 12px; font-weight: 600; color: #374151; }
+  .sig-date { font-size: 10px; color: #9ca3af; margin-top: 4px; }
+  .footer { text-align: center; margin-top: 30px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 9px; color: #9ca3af; }
+  .watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 100px; color: rgba(5,150,105,0.04); font-weight: 700; pointer-events: none; z-index: -1; white-space: nowrap; }
+  @media print { body { padding: 0; } .border-frame { border-width: 2px; padding: 30px; } }
 </style></head><body>
-<div class="watermark">${isTh ? "กรมป่าไม้" : "RFD"}</div>
-
+<div class="watermark">${isTh ? "กรมป่าไม้" : "ROYAL FOREST DEPT"}</div>
+<div class="border-frame">
 <div class="header">
-  <div class="logo">${isTh ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Royal Forest Department, Ministry of Natural Resources and Environment"}</div>
+  <div class="emblem"><span class="emblem-text">🌲</span></div>
+  <div class="org-name">${isTh ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "ROYAL FOREST DEPARTMENT"}</div>
   <div class="title">${isTh ? "ใบอนุญาต" : "PERMIT"}</div>
   <div class="subtitle">${isTh ? "ตามพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. 2507" : "Under the National Reserved Forest Act B.E. 2507"}</div>
 </div>
 
-<div class="permit-no">${isTh ? "เลขที่ใบอนุญาต" : "Permit No."}: ${permit.permitNumber}</div>
+<div class="permit-no-box">
+  <div class="permit-no-label">${isTh ? "เลขที่ใบอนุญาต" : "Permit Number"}</div>
+  <div class="permit-no">${permit.permitNumber}</div>
+</div>
 
 <div class="section">
   <div class="section-title">${isTh ? "รายละเอียดใบอนุญาต" : "Permit Details"}</div>
-  <div class="field"><span class="field-label">${isTh ? "ประเภทบริการ" : "Service Type"}</span><span class="field-value">${permit.serviceType}</span></div>
-  <div class="field"><span class="field-label">${isTh ? "วันที่ออกใบอนุญาต" : "Issue Date"}</span><span class="field-value">${issueDate}</span></div>
-  <div class="field"><span class="field-label">${isTh ? "วันหมดอายุ" : "Expiry Date"}</span><span class="field-value">${expiryDate}</span></div>
+  <div class="detail-grid">
+    <div class="detail-item">
+      <div class="detail-label">${isTh ? "ประเภทบริการ" : "Service Type"}</div>
+      <div class="detail-value">${serviceLabel}</div>
+    </div>
+    <div class="detail-item">
+      <div class="detail-label">${isTh ? "สถานะ" : "Status"}</div>
+      <div class="detail-value" style="color:#059669">${isTh ? "ใช้งานได้" : "Active"}</div>
+    </div>
+    <div class="detail-item">
+      <div class="detail-label">${isTh ? "วันที่ออกใบอนุญาต" : "Issue Date"}</div>
+      <div class="detail-value">${issueDate}</div>
+    </div>
+    <div class="detail-item">
+      <div class="detail-label">${isTh ? "วันหมดอายุ" : "Expiry Date"}</div>
+      <div class="detail-value">${expiryDate}</div>
+    </div>
+  </div>
 </div>
 
 <div class="conditions">
   <h3>${isTh ? "เงื่อนไขการอนุญาต" : "Permit Conditions"}</h3>
   <ol>
     <li>${isTh ? "ผู้ได้รับอนุญาตต้องปฏิบัติตามเงื่อนไขที่กำหนดอย่างเคร่งครัด" : "The permit holder must strictly comply with all conditions"}</li>
-    <li>${isTh ? "ห้ามโอนสิทธิ์การอนุญาตให้ผู้อื่นโดยไม่ได้รับอนุญาต" : "Transfer of permit rights is prohibited without authorization"}</li>
-    <li>${isTh ? "ต้องรายงานผลการดำเนินงานตามกำหนดเวลา" : "Progress reports must be submitted on schedule"}</li>
-    <li>${isTh ? "หากฝ่าฝืนเงื่อนไข อาจถูกเพิกถอนใบอนุญาต" : "Violation of conditions may result in permit revocation"}</li>
+    <li>${isTh ? "ห้ามโอนสิทธิ์การอนุญาตให้ผู้อื่นโดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษร" : "Transfer of permit rights is prohibited without written authorization"}</li>
+    <li>${isTh ? "ต้องรายงานผลการดำเนินงานตามกำหนดเวลาที่ระบุ" : "Progress reports must be submitted on schedule as specified"}</li>
+    <li>${isTh ? "ต้องดำเนินการฟื้นฟูสภาพป่าหลังสิ้นสุดระยะเวลาอนุญาต" : "Forest rehabilitation must be conducted after the permit period ends"}</li>
+    <li>${isTh ? "หากฝ่าฝืนเงื่อนไข อาจถูกเพิกถอนใบอนุญาตและดำเนินคดีตามกฎหมาย" : "Violation of conditions may result in permit revocation and legal action"}</li>
   </ol>
 </div>
 
-<div class="signature">
+<div class="signatures">
   <div class="sig-block">
-    <div class="sig-line">${isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</div>
+    <div class="sig-line">
+      <div class="sig-name">${isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</div>
+      <div class="sig-date">${isTh ? "วันที่ .................." : "Date .................."}</div>
+    </div>
   </div>
   <div class="sig-block">
-    <div class="sig-line">${isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</div>
+    <div class="sig-line">
+      <div class="sig-name">${isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</div>
+      <div class="sig-date">${isTh ? "วันที่ .................." : "Date .................."}</div>
+    </div>
   </div>
 </div>
 
-<div class="footer">${isTh ? "เอกสารนี้ออกโดยระบบบริการอัจฉริยะ กรมป่าไม้" : "This document is issued by Forest Smart Service Platform"} | ${new Date().toLocaleDateString(isTh ? "th-TH" : "en-US")}</div>
+<div class="footer">${isTh ? "เอกสารนี้ออกโดยระบบบริการอัจฉริยะ กรมป่าไม้" : "This document is issued by Forest Smart Service Platform"} | ${isTh ? "พิมพ์เมื่อ" : "Printed on"} ${new Date().toLocaleDateString(isTh ? "th-TH" : "en-US")}</div>
+</div>
 </body></html>`;
 }
 
@@ -185,6 +370,7 @@ function generateReceiptHTML(permit: any, language: string): string {
 <title>${isTh ? "ใบเสร็จรับเงิน" : "Receipt"}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
+  @page { size: A4; margin: 25mm; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: 'Sarabun', sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; }
   .header { text-align: center; border-bottom: 2px solid #059669; padding-bottom: 16px; margin-bottom: 20px; }

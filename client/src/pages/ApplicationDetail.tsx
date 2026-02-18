@@ -14,9 +14,11 @@ import { toast } from "sonner";
 
 export default function ApplicationDetail() {
   const { t, language } = useI18n();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const params = useParams<{ id: string }>();
   const appId = parseInt(params.id || "0");
+  const isOfficerView = location.startsWith("/officer/");
+  const backPath = isOfficerView ? "/officer" : "/applications";
 
   const { data: app, isLoading } = trpc.application.getById.useQuery({ id: appId }, { enabled: appId > 0 });
   const { data: workflow } = trpc.application.workflow.useQuery({ applicationId: appId }, { enabled: appId > 0 });
@@ -100,7 +102,7 @@ export default function ApplicationDetail() {
       <div className="text-center py-20">
         <FileText className="h-12 w-12 text-gray-300 mx-auto mb-4" />
         <p className="text-gray-500">{t("common.noData")}</p>
-        <Button variant="outline" onClick={() => setLocation("/applications")} className="mt-4">
+        <Button variant="outline" onClick={() => setLocation(backPath)} className="mt-4">
           <ArrowLeft className="h-4 w-4 mr-2" /> {t("common.back")}
         </Button>
       </div>
@@ -111,7 +113,7 @@ export default function ApplicationDetail() {
 
   return (
     <div className="max-w-5xl mx-auto">
-      <Button variant="ghost" onClick={() => setLocation("/applications")} className="mb-4 text-gray-600">
+      <Button variant="ghost" onClick={() => setLocation(backPath)} className="mb-4 text-gray-600">
         <ArrowLeft className="h-4 w-4 mr-2" /> {t("common.back")}
       </Button>
 

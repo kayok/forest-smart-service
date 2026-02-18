@@ -19,11 +19,25 @@ import ApplicationForm from "./pages/ApplicationForm";
 import ForestAI from "./pages/ForestAI";
 import Reports from "./pages/Reports";
 import DashboardLayout from "./components/DashboardLayout";
+import CitizenLayout from "./components/CitizenLayout";
+import OfficerGuard from "./components/OfficerGuard";
 
-function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+/** Citizen pages: top-nav layout, no sidebar */
+function CitizenRoute({ component: Component }: { component: React.ComponentType }) {
+  return (
+    <CitizenLayout>
+      <Component />
+    </CitizenLayout>
+  );
+}
+
+/** Officer pages: sidebar dashboard layout + role guard */
+function OfficerRoute({ component: Component }: { component: React.ComponentType }) {
   return (
     <DashboardLayout>
-      <Component />
+      <OfficerGuard>
+        <Component />
+      </OfficerGuard>
     </DashboardLayout>
   );
 }
@@ -31,19 +45,26 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
 function Router() {
   return (
     <Switch>
+      {/* Public */}
       <Route path={"/"} component={Home} />
-      <Route path={"/apply"}>{() => <ProtectedRoute component={Apply} />}</Route>
-      <Route path={"/applications"}>{() => <ProtectedRoute component={Applications} />}</Route>
-      <Route path={"/apply/:serviceType"}>{() => <ProtectedRoute component={ApplicationForm} />}</Route>
-      <Route path={"/applications/:id"}>{() => <ProtectedRoute component={ApplicationDetail} />}</Route>
-      <Route path={"/officer"}>{() => <ProtectedRoute component={OfficerPending} />}</Route>
-      <Route path={"/dashboard"}>{() => <ProtectedRoute component={Dashboard} />}</Route>
-      <Route path={"/payments"}>{() => <ProtectedRoute component={Payments} />}</Route>
-      <Route path={"/notifications"}>{() => <ProtectedRoute component={Notifications} />}</Route>
-      <Route path={"/admin"}>{() => <ProtectedRoute component={Admin} />}</Route>
-      <Route path={"/permits"}>{() => <ProtectedRoute component={Permits} />}</Route>
-      <Route path={"/forest-ai"}>{() => <ProtectedRoute component={ForestAI} />}</Route>
-      <Route path={"/reports"}>{() => <ProtectedRoute component={Reports} />}</Route>
+
+      {/* Citizen Portal */}
+      <Route path={"/apply"}>{() => <CitizenRoute component={Apply} />}</Route>
+      <Route path={"/apply/:serviceType"}>{() => <CitizenRoute component={ApplicationForm} />}</Route>
+      <Route path={"/applications"}>{() => <CitizenRoute component={Applications} />}</Route>
+      <Route path={"/applications/:id"}>{() => <CitizenRoute component={ApplicationDetail} />}</Route>
+      <Route path={"/payments"}>{() => <CitizenRoute component={Payments} />}</Route>
+      <Route path={"/notifications"}>{() => <CitizenRoute component={Notifications} />}</Route>
+      <Route path={"/forest-ai"}>{() => <CitizenRoute component={ForestAI} />}</Route>
+
+      {/* Officer Portal (requires officer/governor/committee/admin role) */}
+      <Route path={"/officer"}>{() => <OfficerRoute component={OfficerPending} />}</Route>
+      <Route path={"/officer/applications/:id"}>{() => <OfficerRoute component={ApplicationDetail} />}</Route>
+      <Route path={"/dashboard"}>{() => <OfficerRoute component={Dashboard} />}</Route>
+      <Route path={"/permits"}>{() => <OfficerRoute component={Permits} />}</Route>
+      <Route path={"/reports"}>{() => <OfficerRoute component={Reports} />}</Route>
+      <Route path={"/admin"}>{() => <OfficerRoute component={Admin} />}</Route>
+
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
     </Switch>

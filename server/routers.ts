@@ -81,6 +81,40 @@ export const appRouter = router({
       return getAllApplications(input);
     }),
 
+    bulkUpdateStatus: protectedProcedure.input(z.object({
+      ids: z.array(z.number()).min(1).max(50),
+      status: z.string(),
+      comments: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const role = (ctx.user as any).role || "officer";
+      const results = [];
+      for (const id of input.ids) {
+        try {
+          await updateApplicationStatus(id, input.status as any, ctx.user.id, role, input.status, input.comments);
+          const app = await getApplicationById(id);
+          if (app) {
+            await createNotification({
+              userId: app.applicantId, type: "status_change",
+              titleTh: "สถานะคำขอเปลี่ยนแปลง", titleEn: "Application Status Changed",
+              messageTh: `คำขอ ${app.applicationNumber} มีการเปลี่ยนสถานะ`,
+              messageEn: `Application ${app.applicationNumber} status has been updated`,
+              relatedApplicationId: app.id,
+            });
+          }
+          results.push({ id, success: true });
+        } catch (err: any) {
+          results.push({ id, success: false, error: err.message });
+        }
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "bulk_update_status", resource: "application",
+        resourceId: input.ids.join(","),
+        details: { status: input.status, count: input.ids.length },
+      });
+      return { results, total: input.ids.length, succeeded: results.filter(r => r.success).length };
+    }),
+
     updateStatus: protectedProcedure.input(z.object({
       id: z.number(),
       status: z.string(),

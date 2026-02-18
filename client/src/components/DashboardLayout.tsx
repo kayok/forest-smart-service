@@ -29,7 +29,7 @@ import { useI18n } from "@/lib/i18n";
 import { useTheme } from "@/contexts/ThemeContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import {
-  LayoutDashboard, FileText, FilePlus, CreditCard, Bell, Users, Shield,
+  LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map,
 } from "lucide-react";
@@ -55,6 +55,7 @@ type MenuGroup = {
   items: MenuItem[];
 };
 
+// Officer-only navigation - no citizen items
 const menuGroups: MenuGroup[] = [
   {
     labelKey: "",
@@ -63,32 +64,17 @@ const menuGroups: MenuGroup[] = [
     ],
   },
   {
-    labelKey: "nav.services",
-    items: [
-      { icon: FilePlus, labelKey: "nav.newApplication", path: "/apply" },
-      { icon: FileText, labelKey: "nav.myApplications", path: "/applications" },
-      { icon: CreditCard, labelKey: "nav.payments", path: "/payments" },
-      { icon: Bell, labelKey: "nav.notifications", path: "/notifications" },
-    ],
-  },
-  {
-    labelKey: "nav.tools",
-    items: [
-      { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
-    ],
-  },
-  {
     labelKey: "nav.officerPanel",
     items: [
-      { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer", roles: ["officer", "governor", "committee", "admin"] },
-      { icon: ScrollText, labelKey: "nav.permits", path: "/permits", roles: ["officer", "governor", "committee", "admin"] },
+      { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer" },
+      { icon: ScrollText, labelKey: "nav.permits", path: "/permits" },
     ],
   },
   {
     labelKey: "nav.dashboard",
     items: [
-      { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard", roles: ["officer", "governor", "committee", "admin"] },
-      { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports", roles: ["officer", "governor", "committee", "admin"] },
+      { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard" },
+      { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports" },
     ],
   },
   {
@@ -142,10 +128,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
           <div className="flex flex-col items-center gap-3 text-center">
             <h1 className="text-2xl font-bold tracking-tight">
-              {t("auth.signInTitle")}
+              {language === "th" ? "เข้าสู่ระบบเจ้าหน้าที่" : "Officer Sign In"}
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              {t("auth.signInDesc")}
+              {language === "th" ? "กรุณาเข้าสู่ระบบเพื่อเข้าถึงระบบเจ้าหน้าที่กรมป่าไม้" : "Please sign in to access the officer portal"}
             </p>
           </div>
           <Button
@@ -305,7 +291,7 @@ function DashboardLayoutContent({
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-sidebar-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <button className="flex items-center gap-3 w-full rounded-lg p-2 hover:bg-sidebar-accent transition-colors text-left">
                   <Avatar className="h-8 w-8 border border-primary/20 shrink-0">
                     <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
                       {user?.name?.charAt(0).toUpperCase() || "U"}

@@ -7,9 +7,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { StatusBadge } from "@/components/StatusBadge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useLocation } from "wouter";
-import { Search, Eye, CheckCircle, XCircle, ArrowUpRight, Loader2, ClipboardCheck } from "lucide-react";
-import { useState } from "react";
+import { Search, Eye, CheckCircle, XCircle, ArrowUpRight, Loader2, ClipboardCheck, ListChecks, X } from "lucide-react";
+import { useState, useMemo } from "react";
 import { toast } from "sonner";
 
 export default function OfficerPending() {
@@ -20,6 +21,11 @@ export default function OfficerPending() {
   const [serviceFilter, setServiceFilter] = useState("all");
   const [actionDialog, setActionDialog] = useState<{ app: any; action: string } | null>(null);
   const [comments, setComments] = useState("");
+
+  // Bulk action state
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkActionDialog, setBulkActionDialog] = useState<string | null>(null);
+  const [bulkComments, setBulkComments] = useState("");
 
   const { data: apps, isLoading, refetch } = trpc.application.list.useQuery({
     status: statusFilter !== "all" ? statusFilter : undefined,
@@ -37,6 +43,21 @@ export default function OfficerPending() {
     onError: (err) => toast.error(err.message),
   });
 
+  const bulkUpdateStatus = trpc.application.bulkUpdateStatus.useMutation({
+    onSuccess: (result) => {
+      toast.success(
+        language === "th"
+          ? `ดำเนินการสำเร็จ ${result.succeeded}/${result.total} รายการ`
+          : `Processed ${result.succeeded}/${result.total} applications`
+      );
+      setBulkActionDialog(null);
+      setBulkComments("");
+      setSelectedIds(new Set());
+      refetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const handleAction = () => {
     if (!actionDialog) return;
     updateStatus.mutate({
@@ -45,6 +66,68 @@ export default function OfficerPending() {
       comments,
     });
   };
+
+  const handleBulkAction = () => {
+    if (!bulkActionDialog || selectedIds.size === 0) return;
+    bulkUpdateStatus.mutate({
+      ids: Array.from(selectedIds),
+      status: bulkActionDialog,
+      comments: bulkComments || undefined,
+    });
+  };
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (!apps) return;
+    if (selectedIds.size === apps.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(apps.map((a: any) => a.id)));
+    }
+  };
+
+  // Determine which bulk actions are available based on selected items
+  const availableBulkActions = useMemo(() => {
+    if (!apps || selectedIds.size === 0) return [];
+    const selectedApps = apps.filter((a: any) => selectedIds.has(a.id));
+    const statuses = new Set(selectedApps.map((a: any) => a.status));
+
+    const actions: { key: string; label: { th: string; en: string }; color: string }[] = [];
+
+    if (statuses.size === 1) {
+      const status = Array.from(statuses)[0];
+      if (status === "submitted") {
+        actions.push({ key: "under_review", label: { th: "รับเรื่องทั้งหมด", en: "Accept All" }, color: "bg-green-600 hover:bg-green-700" });
+      }
+      if (status === "under_review") {
+        actions.push({ key: "officer_approved", label: { th: "อนุมัติทั้งหมด", en: "Approve All" }, color: "bg-green-600 hover:bg-green-700" });
+        actions.push({ key: "rejected", label: { th: "ปฏิเสธทั้งหมด", en: "Reject All" }, color: "bg-red-600 hover:bg-red-700" });
+        actions.push({ key: "additional_docs_required", label: { th: "ขอเอกสารเพิ่มทั้งหมด", en: "Request Docs All" }, color: "bg-amber-600 hover:bg-amber-700" });
+      }
+      if (status === "governor_review") {
+        actions.push({ key: "governor_approved", label: { th: "ผู้ว่าฯ อนุมัติทั้งหมด", en: "Governor Approve All" }, color: "bg-purple-600 hover:bg-purple-700" });
+      }
+      if (status === "committee_review") {
+        actions.push({ key: "committee_approved", label: { th: "คณะกรรมการอนุมัติทั้งหมด", en: "Committee Approve All" }, color: "bg-indigo-600 hover:bg-indigo-700" });
+      }
+      if (["officer_approved", "governor_approved", "committee_approved"].includes(status)) {
+        actions.push({ key: "payment_pending", label: { th: "แจ้งชำระเงินทั้งหมด", en: "Request Payment All" }, color: "bg-amber-600 hover:bg-amber-700" });
+      }
+      if (status === "payment_completed") {
+        actions.push({ key: "permit_issued", label: { th: "ออกใบอนุญาตทั้งหมด", en: "Issue Permit All" }, color: "bg-green-600 hover:bg-green-700" });
+      }
+    }
+
+    return actions;
+  }, [apps, selectedIds]);
 
   const getActionLabel = (action: string) => {
     const labels: Record<string, { th: string; en: string }> = {
@@ -76,7 +159,7 @@ export default function OfficerPending() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <Input placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
+        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setSelectedIds(new Set()); }}>
           <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("common.all")} {t("common.status")}</SelectItem>
@@ -88,6 +171,43 @@ export default function OfficerPending() {
           </SelectContent>
         </Select>
       </div>
+
+      {/* Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ListChecks className="h-4 w-4 text-primary" />
+            <span className="text-sm font-medium text-primary">
+              {language === "th"
+                ? `เลือกแล้ว ${selectedIds.size} รายการ`
+                : `${selectedIds.size} selected`}
+            </span>
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSelectedIds(new Set())}>
+              <X className="h-3 w-3 mr-1" /> {language === "th" ? "ยกเลิก" : "Clear"}
+            </Button>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {availableBulkActions.length > 0 ? (
+              availableBulkActions.map((action) => (
+                <Button
+                  key={action.key}
+                  size="sm"
+                  className={`h-8 text-xs text-white ${action.color}`}
+                  onClick={() => setBulkActionDialog(action.key)}
+                >
+                  {action.label[language]}
+                </Button>
+              ))
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                {language === "th"
+                  ? "เลือกรายการที่มีสถานะเดียวกันเพื่อดำเนินการพร้อมกัน"
+                  : "Select items with the same status for bulk actions"}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
@@ -102,10 +222,29 @@ export default function OfficerPending() {
         </Card>
       ) : (
         <div className="space-y-3">
+          {/* Select All */}
+          <div className="flex items-center gap-2 px-1">
+            <Checkbox
+              checked={selectedIds.size === apps.length && apps.length > 0}
+              onCheckedChange={toggleSelectAll}
+              className="data-[state=checked]:bg-primary"
+            />
+            <span className="text-xs text-muted-foreground">
+              {language === "th" ? "เลือกทั้งหมด" : "Select All"} ({apps.length})
+            </span>
+          </div>
+
           {apps.map((app: any) => (
-            <Card key={app.id} className="hover:shadow-md transition-all">
+            <Card key={app.id} className={`hover:shadow-md transition-all ${selectedIds.has(app.id) ? "ring-2 ring-primary/30 bg-primary/5" : ""}`}>
               <CardContent className="p-4">
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  {/* Checkbox */}
+                  <Checkbox
+                    checked={selectedIds.has(app.id)}
+                    onCheckedChange={() => toggleSelect(app.id)}
+                    className="data-[state=checked]:bg-primary shrink-0"
+                  />
+
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <span className="font-semibold text-sm">{app.applicationNumber}</span>
@@ -116,7 +255,7 @@ export default function OfficerPending() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <Button size="sm" variant="ghost" onClick={() => setLocation(`/applications/${app.id}`)}>
+                    <Button size="sm" variant="ghost" onClick={() => setLocation(`/officer/applications/${app.id}`)}>
                       <Eye className="h-4 w-4" />
                     </Button>
                     {app.status === "submitted" && (
@@ -165,6 +304,7 @@ export default function OfficerPending() {
         </div>
       )}
 
+      {/* Single Action Dialog */}
       <Dialog open={!!actionDialog} onOpenChange={() => setActionDialog(null)}>
         <DialogContent>
           <DialogHeader>
@@ -183,6 +323,39 @@ export default function OfficerPending() {
               className={actionDialog?.action === "rejected" ? "bg-red-600 hover:bg-red-700 text-white" : "bg-green-600 hover:bg-green-700 text-white"}>
               {updateStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               {actionDialog ? getActionLabel(actionDialog.action) : ""}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Action Dialog */}
+      <Dialog open={!!bulkActionDialog} onOpenChange={() => setBulkActionDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {bulkActionDialog ? getActionLabel(bulkActionDialog) : ""} ({selectedIds.size} {language === "th" ? "รายการ" : "items"})
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+              <p className="text-sm text-amber-800">
+                {language === "th"
+                  ? `คุณกำลังจะดำเนินการ "${bulkActionDialog ? getActionLabel(bulkActionDialog) : ""}" กับคำขอจำนวน ${selectedIds.size} รายการพร้อมกัน`
+                  : `You are about to "${bulkActionDialog ? getActionLabel(bulkActionDialog) : ""}" ${selectedIds.size} applications at once`}
+              </p>
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-2 block">{t("officer.comment")}</label>
+              <Textarea value={bulkComments} onChange={(e) => setBulkComments(e.target.value)} rows={3}
+                placeholder={language === "th" ? "ระบุความเห็น (ถ้ามี)" : "Enter comments (optional)"} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkActionDialog(null)}>{t("common.cancel")}</Button>
+            <Button onClick={handleBulkAction} disabled={bulkUpdateStatus.isPending}
+              className={bulkActionDialog === "rejected" ? "bg-red-600 hover:bg-red-700 text-white" : "bg-green-600 hover:bg-green-700 text-white"}>
+              {bulkUpdateStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              {language === "th" ? "ยืนยัน" : "Confirm"} ({selectedIds.size})
             </Button>
           </DialogFooter>
         </DialogContent>

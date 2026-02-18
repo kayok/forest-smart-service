@@ -28,6 +28,9 @@ const translations: TranslationMap = {
   "nav.auditLog": { th: "บันทึกการใช้งาน", en: "Audit Log" },
   "nav.settings": { th: "ตั้งค่าระบบ", en: "System Settings" },
   "nav.reports": { th: "รายงาน", en: "Reports" },
+  "nav.citizenPortal": { th: "ระบบประชาชน", en: "Citizen Portal" },
+  "nav.officerPortal": { th: "ระบบเจ้าหน้าที่", en: "Officer Portal" },
+  "nav.backToHome": { th: "กลับหน้าหลัก", en: "Back to Home" },
 
   // Auth
   "auth.signIn": { th: "เข้าสู่ระบบ", en: "Sign In" },

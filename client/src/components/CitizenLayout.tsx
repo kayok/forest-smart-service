@@ -1,0 +1,205 @@
+import { useAuth } from "@/_core/hooks/useAuth";
+import { useI18n } from "@/lib/i18n";
+import { useTheme } from "@/contexts/ThemeContext";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { Button } from "./ui/button";
+import { Avatar, AvatarFallback } from "./ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { getLoginUrl } from "@/const";
+import { useLocation } from "wouter";
+import {
+  TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
+  Sun, Moon, LogOut, ChevronDown, Menu, X, Home,
+} from "lucide-react";
+import { useState } from "react";
+
+type NavItem = {
+  icon: React.ComponentType<{ className?: string }>;
+  labelKey: string;
+  path: string;
+};
+
+const citizenNavItems: NavItem[] = [
+  { icon: Home, labelKey: "nav.home", path: "/" },
+  { icon: FilePlus, labelKey: "nav.newApplication", path: "/apply" },
+  { icon: FileText, labelKey: "nav.myApplications", path: "/applications" },
+  { icon: CreditCard, labelKey: "nav.payments", path: "/payments" },
+  { icon: Bell, labelKey: "nav.notifications", path: "/notifications" },
+  { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
+];
+
+export default function CitizenLayout({ children }: { children: React.ReactNode }) {
+  const { user, loading, logout } = useAuth();
+  const { t, language } = useI18n();
+  const { theme, toggleTheme } = useTheme();
+  const [location, setLocation] = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center animate-pulse">
+            <TreePine className="h-6 w-6 text-white" />
+          </div>
+          <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className={`flex items-center justify-center min-h-screen ${theme === 'dark' ? 'bg-background' : 'bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50'}`}>
+        <div className="flex flex-col items-center gap-8 p-10 max-w-md w-full bg-card text-card-foreground rounded-2xl shadow-xl border">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-lg">
+            <TreePine className="h-8 w-8 text-white" />
+          </div>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <h1 className="text-2xl font-bold tracking-tight">{t("auth.signInTitle")}</h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">{t("auth.signInDesc")}</p>
+          </div>
+          <Button
+            onClick={() => { window.location.href = getLoginUrl(); }}
+            size="lg"
+            className="w-full bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 shadow-lg hover:shadow-xl transition-all text-white"
+          >
+            {t("auth.signIn")}
+          </Button>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9">
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Top Navigation Bar */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-xl border-b border-border">
+        <div className="container flex items-center justify-between h-16">
+          {/* Logo */}
+          <div
+            className="flex items-center gap-3 cursor-pointer"
+            onClick={() => setLocation("/")}
+          >
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-md shrink-0">
+              <TreePine className="h-5 w-5 text-white" />
+            </div>
+            <div className="hidden sm:block">
+              <p className="font-bold text-sm text-foreground leading-tight">{t("app.title")}</p>
+              <p className="text-[10px] text-muted-foreground">{t("app.subtitle")}</p>
+            </div>
+          </div>
+
+          {/* Desktop Nav */}
+          <nav className="hidden lg:flex items-center gap-1">
+            {citizenNavItems.map((item) => {
+              const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+              return (
+                <Button
+                  key={item.path}
+                  variant={isActive ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setLocation(item.path)}
+                  className={`gap-2 text-xs font-medium ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {t(item.labelKey)}
+                </Button>
+              );
+            })}
+          </nav>
+
+          {/* Right side */}
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher compact />
+            <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9 text-muted-foreground">
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+
+            {/* User Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-2 h-9">
+                  <Avatar className="h-7 w-7 border border-primary/20">
+                    <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
+                      {user?.name?.charAt(0).toUpperCase() || "U"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="hidden sm:inline text-sm font-medium">{user?.name}</span>
+                  <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <div className="px-3 py-2 border-b">
+                  <p className="text-sm font-medium">{user?.name}</p>
+                  <p className="text-xs text-muted-foreground">{user?.email}</p>
+                  <p className="text-xs text-primary mt-1">{t("role.citizen")}</p>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={logout}
+                  className="cursor-pointer text-destructive focus:text-destructive"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>{t("auth.signOut")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Mobile menu toggle */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden h-9 w-9"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+          </div>
+        </div>
+
+        {/* Mobile Nav */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-border bg-background/95 backdrop-blur-xl">
+            <nav className="container py-3 flex flex-col gap-1">
+              {citizenNavItems.map((item) => {
+                const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+                return (
+                  <Button
+                    key={item.path}
+                    variant={isActive ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => { setLocation(item.path); setMobileMenuOpen(false); }}
+                    className={`justify-start gap-3 h-10 ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+                  >
+                    <item.icon className="h-4 w-4" />
+                    {t(item.labelKey)}
+                  </Button>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="pt-16 min-h-screen">
+        <div className="container py-6">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}

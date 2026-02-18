@@ -150,3 +150,48 @@
 - [x] Bilingual report labels (Thai/English)
 - [x] Reports Center added to sidebar navigation
 - [x] Unit tests for all report endpoints (9 tests passing)
+
+## Phase 20: Separate Citizen/Officer Portals
+- [x] Create CitizenLayout (top nav, public-facing, no sidebar)
+- [x] Create OfficerGuard route protection component
+- [x] Separate user roles: citizen (user) vs officer/admin
+- [x] Citizen sees: services, application form, status tracking, payments, permits, AI chatbot, map, notifications
+- [x] Officer sees: dashboard, pending applications, all permits, reports, admin tools
+- [x] Route protection: /officer/* routes blocked for non-officer users
+- [x] Officer portal entry via landing page button
+- [x] DashboardLayout sidebar shows only officer menu items
+
+## Phase 21: Fix Broken Links
+- [x] Audit all navigation links and routes
+- [x] Fix OfficerPending links (/applications/:id → /officer/applications/:id)
+- [x] Fix ApplicationDetail back button to work from both citizen/officer portals
+- [x] All sidebar items navigate correctly
+- [x] All CTA buttons verified working
+
+## Phase 22: GIS Map Overlay
+- [x] ForestMapOverlay component with 8 national forest reserve boundaries
+- [x] Polygon overlays with color coding and labels
+- [x] Click-to-select location with coordinate display
+- [x] Forest zone overlap detection (containsLocation)
+- [x] Toggle boundary visibility
+- [x] Integrated in ApplicationForm after location fields
+- [x] Bilingual labels (Thai/English)
+
+## Phase 23: Bulk Action for Officers
+- [x] Checkbox selection for multiple applications
+- [x] Select All / Clear selection
+- [x] Bulk action bar with available actions based on selected status
+- [x] Bulk approve, reject, accept, request docs, forward actions
+- [x] Confirmation dialog with warning and comments field
+- [x] bulkUpdateStatus tRPC mutation with audit logging
+- [x] Unit tests (6 tests passing)
+
+## Phase 24: Print-ready Permit Template
+- [x] Official permit template with double border frame and watermark
+- [x] RFD emblem, organization header, and legal reference
+- [x] Permit number box, detail grid, conditions section
+- [x] Signature blocks (permit holder + Director-General)
+- [x] In-app preview dialog with full template rendering
+- [x] Print-ready HTML with @page A4 sizing and Sarabun font
+- [x] Receipt HTML template with fee breakdown
+- [x] All 7 service types supported via SERVICE_LABELS

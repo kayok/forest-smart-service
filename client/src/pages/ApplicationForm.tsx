@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image } from "lucide-react";
+import { ForestMapOverlay } from "@/components/ForestMapOverlay";
 import { useState, useRef, useCallback } from "react";
 import { toast } from "sonner";
 import type { ServiceType } from "../../../shared/services";
@@ -39,6 +40,7 @@ export default function ApplicationForm() {
 
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [selectedMapLocation, setSelectedMapLocation] = useState<{ lat: number; lng: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createApp = trpc.application.create.useMutation({
@@ -250,6 +252,14 @@ export default function ApplicationForm() {
                 <Input type="number" value={formData.areaSize} onChange={e => update("areaSize", e.target.value)} />
               </div>
             </div>
+
+            {/* GIS Map Overlay */}
+            <ForestMapOverlay
+              province={formData.province}
+              selectedLocation={selectedMapLocation}
+              onLocationSelect={(lat, lng) => setSelectedMapLocation({ lat, lng })}
+              compact
+            />
 
             {serviceType === "section_17" && (
               <div className="space-y-4 pt-4 border-t">
