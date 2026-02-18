@@ -190,7 +190,7 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
             <p className="text-sm">{language === "th" ? "ยังไม่มีประวัติการดำเนินการ" : "No activity history yet"}</p>
           </div>
         ) : (
-          <ScrollArea className="max-h-[350px] pr-2">
+          <ScrollArea className="max-h-[280px] sm:max-h-[350px] pr-1 sm:pr-2">
             <div className="relative overflow-hidden">
               {/* Timeline line */}
               <div className="absolute left-[15px] top-2 bottom-2 w-[2px] bg-border" />
@@ -213,8 +213,8 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
                       {/* Content */}
                       <div className="flex-1 min-w-0 pt-0.5 overflow-hidden">
                         <div className="flex items-start justify-between gap-1">
-                          <div className="min-w-0">
-                            <p className="font-medium text-xs text-foreground truncate">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-xs text-foreground truncate max-w-[calc(100%-4rem)] sm:max-w-none">
                               {getActionLabel(event.action)}
                             </p>
                             {event.actorName && (
@@ -228,7 +228,7 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
                               </p>
                             )}
                           </div>
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0" title={formatDate(event.createdAt)}>
+                          <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0 hidden xs:inline sm:inline" title={formatDate(event.createdAt)}>
                             {getRelativeTime(event.createdAt)}
                           </span>
                         </div>

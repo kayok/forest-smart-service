@@ -27,6 +27,7 @@ import FAQ from "./pages/FAQ";
 import Feedback from "./pages/Feedback";
 import AuditLog from "./pages/AuditLog";
 import SiteInspections from "./pages/SiteInspections";
+import InspectionDashboard from "./pages/InspectionDashboard";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -85,6 +86,7 @@ function Router() {
       <Route path={"/admin/permissions"}>{() => <OfficerRoute component={PermissionManagement} />}</Route>
       <Route path={"/admin/audit-log"}>{() => <OfficerRoute component={AuditLog} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
+      <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={InspectionDashboard} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

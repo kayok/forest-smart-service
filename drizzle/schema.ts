@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, boolean, decimal, json } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, boolean, decimal, json, double } from "drizzle-orm/mysql-core";
 
 export const users = mysqlTable("users", {
   id: int("id").autoincrement().primaryKey(),
@@ -262,6 +262,8 @@ export const siteInspections = mysqlTable("site_inspections", {
   location: text("location"),
   locationProvince: varchar("locationProvince", { length: 100 }),
   locationDistrict: varchar("locationDistrict", { length: 100 }),
+  locationLat: double("locationLat"),
+  locationLng: double("locationLng"),
   notes: text("notes"),
   status: mysqlEnum("status", ["scheduled", "confirmed", "in_progress", "completed", "cancelled", "rescheduled"]).default("scheduled").notNull(),
   result: mysqlEnum("result", ["passed", "failed", "conditional", "pending"]).default("pending"),

@@ -30,7 +30,7 @@ import {
   createFeedback, getFeedbackByApplication, getFeedbackByUser, getAllFeedback, getFeedbackStats,
   createSiteInspection, getSiteInspectionsByApplication, getSiteInspectionsByInspector,
   getSiteInspectionsByApplicant, getAllSiteInspections, updateSiteInspection,
-  getSiteInspectionById, getUpcomingInspections,
+  getSiteInspectionById, getUpcomingInspections, getInspectionStats,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
@@ -903,6 +903,8 @@ export const appRouter = router({
       location: z.string().optional(),
       locationProvince: z.string().optional(),
       locationDistrict: z.string().optional(),
+      locationLat: z.number().optional(),
+      locationLng: z.number().optional(),
       notes: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
       const id = await createSiteInspection({
@@ -960,6 +962,8 @@ export const appRouter = router({
       scheduledEndDate: z.date().optional(),
       notes: z.string().optional(),
       location: z.string().optional(),
+      locationLat: z.number().optional(),
+      locationLng: z.number().optional(),
     })).mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
       await updateSiteInspection(id, data);
@@ -991,6 +995,9 @@ export const appRouter = router({
     }),
     getById: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
       return getSiteInspectionById(input.id);
+    }),
+    stats: protectedProcedure.query(async () => {
+      return getInspectionStats();
     }),
   }),
 });

@@ -895,6 +895,7 @@ export async function updateSiteInspection(id: number, data: {
   resultPhotos?: any; completedAt?: Date;
   scheduledDate?: Date; scheduledEndDate?: Date;
   notes?: string; location?: string;
+  locationLat?: number; locationLng?: number;
 }) {
   const db = await getDb(); if (!db) return;
   const updateData: any = { ...data };
@@ -918,4 +919,49 @@ export async function getUpcomingInspections(days = 7) {
       or(eq(siteInspections.status, "scheduled"), eq(siteInspections.status, "confirmed")),
     ))
     .orderBy(siteInspections.scheduledDate);
+}
+
+// ─── Inspection Statistics ───
+export async function getInspectionStats() {
+  const db = await getDb(); if (!db) return { total: 0, byStatus: [], byResult: [], byProvince: [], monthlyTrend: [] };
+  const [totalResult, byStatus, byResult, byProvince, monthlyTrend] = await Promise.all([
+    db.select({ count: sql<number>`count(*)` }).from(siteInspections),
+    db.select({
+      status: siteInspections.status,
+      count: sql<number>`count(*)`,
+    }).from(siteInspections).groupBy(siteInspections.status),
+    db.select({
+      result: siteInspections.result,
+      count: sql<number>`count(*)`,
+    }).from(siteInspections).where(eq(siteInspections.status, "completed")).groupBy(siteInspections.result),
+    db.select({
+      province: siteInspections.locationProvince,
+      count: sql<number>`count(*)`,
+      passed: sql<number>`SUM(CASE WHEN result = 'passed' THEN 1 ELSE 0 END)`,
+      failed: sql<number>`SUM(CASE WHEN result = 'failed' THEN 1 ELSE 0 END)`,
+      conditional: sql<number>`SUM(CASE WHEN result = 'conditional' THEN 1 ELSE 0 END)`,
+    }).from(siteInspections).where(eq(siteInspections.status, "completed")).groupBy(siteInspections.locationProvince),
+    db.select({
+      month: sql<string>`DATE_FORMAT(scheduledDate, '%Y-%m')`,
+      count: sql<number>`count(*)`,
+      completed: sql<number>`SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)`,
+    }).from(siteInspections).groupBy(sql`DATE_FORMAT(scheduledDate, '%Y-%m')`).orderBy(sql`DATE_FORMAT(scheduledDate, '%Y-%m')`),
+  ]);
+  return {
+    total: Number(totalResult[0]?.count || 0),
+    byStatus: byStatus.map(r => ({ status: r.status, count: Number(r.count) })),
+    byResult: byResult.map(r => ({ result: r.result, count: Number(r.count) })),
+    byProvince: byProvince.map(r => ({
+      province: r.province || "ไม่ระบุ",
+      count: Number(r.count),
+      passed: Number(r.passed || 0),
+      failed: Number(r.failed || 0),
+      conditional: Number(r.conditional || 0),
+    })),
+    monthlyTrend: monthlyTrend.map(r => ({
+      month: r.month,
+      count: Number(r.count),
+      completed: Number(r.completed || 0),
+    })),
+  };
 }

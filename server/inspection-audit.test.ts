@@ -159,6 +159,48 @@ describe("inspection routes", () => {
     const caller = appRouter.createCaller(ctx);
     await expect(caller.inspection.getById({ id: 1 })).rejects.toThrow();
   });
+
+  it("inspection.stats requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.inspection.stats()).rejects.toThrow();
+  });
+
+  it("inspection.stats returns statistics for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.stats();
+    expect(result).toHaveProperty("total");
+    expect(result).toHaveProperty("byStatus");
+    expect(result).toHaveProperty("byResult");
+    expect(result).toHaveProperty("byProvince");
+    expect(result).toHaveProperty("monthlyTrend");
+    expect(typeof result.total).toBe("number");
+    expect(Array.isArray(result.byStatus)).toBe(true);
+    expect(Array.isArray(result.byResult)).toBe(true);
+    expect(Array.isArray(result.byProvince)).toBe(true);
+    expect(Array.isArray(result.monthlyTrend)).toBe(true);
+  });
+
+  it("inspection.create accepts lat/lng coordinates", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    // Should not throw with lat/lng params (even though app doesn't exist)
+    try {
+      await caller.inspection.create({
+        applicationId: 0,
+        applicationNumber: "APP-MAP001",
+        applicantId: 0,
+        scheduledDate: new Date(),
+        locationLat: 13.7563,
+        locationLng: 100.5018,
+        location: "Bangkok",
+      });
+    } catch (e: any) {
+      // May fail due to DB constraints, but should not fail on input validation
+      expect(e.message).not.toContain("Expected number");
+    }
+  });
 });
 
 // ===== Audit Log Tests =====

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,10 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { MapView } from "@/components/Map";
 import {
   MapPin, Calendar, Search, Plus, Clock, CheckCircle2, XCircle,
   AlertTriangle, Eye, ChevronLeft, ChevronRight, User, FileText, Filter,
+  Map as MapIcon, List, BarChart3,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<string, { label: string; labelEn: string; color: string; icon: any }> = {
@@ -31,8 +34,18 @@ const RESULT_CONFIG: Record<string, { label: string; labelEn: string; color: str
   pending: { label: "รอผล", labelEn: "Pending", color: "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200" },
 };
 
+const MARKER_COLORS: Record<string, string> = {
+  scheduled: "#3b82f6",
+  confirmed: "#6366f1",
+  in_progress: "#eab308",
+  completed: "#22c55e",
+  cancelled: "#ef4444",
+  rescheduled: "#f97316",
+};
+
 export default function SiteInspections() {
   const { t, language } = useI18n();
+  const isTh = language === "th";
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -41,18 +54,26 @@ export default function SiteInspections() {
   const [showDetailDialog, setShowDetailDialog] = useState(false);
   const [selectedInspection, setSelectedInspection] = useState<any>(null);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
+  const [activeTab, setActiveTab] = useState("list");
 
   // Create form state
   const [createForm, setCreateForm] = useState({
     applicationNumber: "", applicationId: 0, applicantId: 0, applicantName: "",
     scheduledDate: "", scheduledEndDate: "", location: "",
     locationProvince: "", locationDistrict: "", notes: "",
+    locationLat: 0, locationLng: 0,
   });
 
   // Update form state
   const [updateForm, setUpdateForm] = useState({
     status: "", result: "", resultNotes: "", notes: "",
   });
+
+  // Map refs
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const markersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
+  const createMapRef = useRef<google.maps.Map | null>(null);
+  const createMarkerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
 
   const { data, isLoading, refetch } = trpc.inspection.list.useQuery({
     status: statusFilter !== "all" ? statusFilter : undefined,
@@ -64,21 +85,21 @@ export default function SiteInspections() {
 
   const createMutation = trpc.inspection.create.useMutation({
     onSuccess: () => {
-      toast.success(language === "th" ? "สร้างนัดหมายสำเร็จ" : "Inspection scheduled successfully");
+      toast.success(isTh ? "สร้างนัดหมายสำเร็จ" : "Inspection scheduled successfully");
       setShowCreateDialog(false);
-      setCreateForm({ applicationNumber: "", applicationId: 0, applicantId: 0, applicantName: "", scheduledDate: "", scheduledEndDate: "", location: "", locationProvince: "", locationDistrict: "", notes: "" });
+      setCreateForm({ applicationNumber: "", applicationId: 0, applicantId: 0, applicantName: "", scheduledDate: "", scheduledEndDate: "", location: "", locationProvince: "", locationDistrict: "", notes: "", locationLat: 0, locationLng: 0 });
       refetch();
     },
-    onError: (err) => toast.error(language === "th" ? "เกิดข้อผิดพลาด" : "Error", { description: err.message }),
+    onError: (err) => toast.error(isTh ? "เกิดข้อผิดพลาด" : "Error", { description: err.message }),
   });
 
   const updateMutation = trpc.inspection.update.useMutation({
     onSuccess: () => {
-      toast.success(language === "th" ? "อัปเดตสำเร็จ" : "Updated successfully");
+      toast.success(isTh ? "อัปเดตสำเร็จ" : "Updated successfully");
       setShowUpdateDialog(false);
       refetch();
     },
-    onError: (err) => toast.error(language === "th" ? "เกิดข้อผิดพลาด" : "Error", { description: err.message }),
+    onError: (err) => toast.error(isTh ? "เกิดข้อผิดพลาด" : "Error", { description: err.message }),
   });
 
   const inspections = data?.inspections || [];
@@ -88,7 +109,7 @@ export default function SiteInspections() {
 
   const handleCreate = () => {
     if (!createForm.applicationNumber || !createForm.scheduledDate) {
-      toast.error(language === "th" ? "กรุณากรอกข้อมูลให้ครบ" : "Please fill required fields");
+      toast.error(isTh ? "กรุณากรอกข้อมูลให้ครบ" : "Please fill required fields");
       return;
     }
     createMutation.mutate({
@@ -101,6 +122,8 @@ export default function SiteInspections() {
       location: createForm.location || undefined,
       locationProvince: createForm.locationProvince || undefined,
       locationDistrict: createForm.locationDistrict || undefined,
+      locationLat: createForm.locationLat || undefined,
+      locationLng: createForm.locationLng || undefined,
       notes: createForm.notes || undefined,
     });
   };
@@ -118,10 +141,100 @@ export default function SiteInspections() {
   const formatDate = (d: any) => {
     if (!d) return "-";
     const date = new Date(d);
-    return date.toLocaleDateString(language === "th" ? "th-TH" : "en-US", {
+    return date.toLocaleDateString(isTh ? "th-TH" : "en-US", {
       year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
     });
   };
+
+  // Map: add markers for inspections with coordinates
+  const handleMainMapReady = useCallback((map: google.maps.Map) => {
+    mapRef.current = map;
+    updateMapMarkers();
+  }, []);
+
+  const updateMapMarkers = useCallback(() => {
+    if (!mapRef.current) return;
+    // Clear existing markers
+    markersRef.current.forEach(m => (m.map = null));
+    markersRef.current = [];
+
+    const inspWithCoords = inspections.filter((i: any) => i.locationLat && i.locationLng);
+    if (inspWithCoords.length === 0) return;
+
+    const bounds = new google.maps.LatLngBounds();
+    inspWithCoords.forEach((insp: any) => {
+      const position = { lat: Number(insp.locationLat), lng: Number(insp.locationLng) };
+      bounds.extend(position);
+
+      // Create custom marker pin
+      const pinEl = document.createElement("div");
+      pinEl.style.cssText = `width:32px;height:32px;border-radius:50%;background:${MARKER_COLORS[insp.status] || "#6b7280"};border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;`;
+      pinEl.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`;
+
+      const marker = new google.maps.marker.AdvancedMarkerElement({
+        map: mapRef.current!,
+        position,
+        title: insp.applicationNumber,
+        content: pinEl,
+      });
+
+      marker.addListener("click", () => {
+        setSelectedInspection(insp);
+        setShowDetailDialog(true);
+      });
+
+      markersRef.current.push(marker);
+    });
+
+    if (inspWithCoords.length > 1) {
+      mapRef.current.fitBounds(bounds, 50);
+    } else {
+      mapRef.current.setCenter(bounds.getCenter());
+      mapRef.current.setZoom(14);
+    }
+  }, [inspections]);
+
+  // Update markers when data changes
+  useMemo(() => {
+    if (mapRef.current && inspections.length > 0) {
+      updateMapMarkers();
+    }
+  }, [inspections, updateMapMarkers]);
+
+  // Create dialog map: click to set location
+  const handleCreateMapReady = useCallback((map: google.maps.Map) => {
+    createMapRef.current = map;
+    map.addListener("click", (e: google.maps.MapMouseEvent) => {
+      if (!e.latLng) return;
+      const lat = e.latLng.lat();
+      const lng = e.latLng.lng();
+      setCreateForm(p => ({ ...p, locationLat: lat, locationLng: lng }));
+
+      // Update or create marker
+      if (createMarkerRef.current) {
+        createMarkerRef.current.position = { lat, lng };
+      } else {
+        createMarkerRef.current = new google.maps.marker.AdvancedMarkerElement({
+          map,
+          position: { lat, lng },
+        });
+      }
+
+      // Reverse geocode to get address
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode({ location: { lat, lng } }, (results, status) => {
+        if (status === "OK" && results?.[0]) {
+          const addr = results[0];
+          setCreateForm(p => ({ ...p, location: addr.formatted_address }));
+          // Try to extract province/district
+          const components = addr.address_components;
+          const province = components.find(c => c.types.includes("administrative_area_level_1"))?.long_name || "";
+          const district = components.find(c => c.types.includes("administrative_area_level_2"))?.long_name || "";
+          setCreateForm(p => ({ ...p, locationProvince: province, locationDistrict: district }));
+        }
+      });
+    });
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -129,77 +242,106 @@ export default function SiteInspections() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">
-            {language === "th" ? "นัดหมายตรวจพื้นที่" : "Site Inspections"}
+            {isTh ? "นัดหมายตรวจพื้นที่" : "Site Inspections"}
           </h1>
           <p className="text-muted-foreground mt-1">
-            {language === "th" ? "จัดการนัดหมายและบันทึกผลการตรวจพื้นที่" : "Manage inspection schedules and record results"}
+            {isTh ? "จัดการนัดหมายและบันทึกผลการตรวจพื้นที่" : "Manage inspection schedules and record results"}
           </p>
         </div>
-        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+        <Dialog open={showCreateDialog} onOpenChange={(open) => {
+          setShowCreateDialog(open);
+          if (!open) {
+            createMarkerRef.current = null;
+            createMapRef.current = null;
+          }
+        }}>
           <DialogTrigger asChild>
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
-              {language === "th" ? "สร้างนัดหมาย" : "Schedule Inspection"}
+              {isTh ? "สร้างนัดหมาย" : "Schedule Inspection"}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{language === "th" ? "สร้างนัดหมายตรวจพื้นที่" : "Schedule Site Inspection"}</DialogTitle>
+              <DialogTitle>{isTh ? "สร้างนัดหมายตรวจพื้นที่" : "Schedule Site Inspection"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>{language === "th" ? "เลขคำขอ *" : "Application No. *"}</Label>
+                  <Label>{isTh ? "เลขคำขอ *" : "Application No. *"}</Label>
                   <Input value={createForm.applicationNumber} onChange={e => setCreateForm(p => ({ ...p, applicationNumber: e.target.value }))} placeholder="APP-XXXXXXXX" />
                 </div>
                 <div>
-                  <Label>{language === "th" ? "รหัสคำขอ" : "Application ID"}</Label>
+                  <Label>{isTh ? "รหัสคำขอ" : "Application ID"}</Label>
                   <Input type="number" value={createForm.applicationId || ""} onChange={e => setCreateForm(p => ({ ...p, applicationId: Number(e.target.value) }))} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>{language === "th" ? "รหัสผู้ยื่นคำขอ" : "Applicant ID"}</Label>
+                  <Label>{isTh ? "รหัสผู้ยื่นคำขอ" : "Applicant ID"}</Label>
                   <Input type="number" value={createForm.applicantId || ""} onChange={e => setCreateForm(p => ({ ...p, applicantId: Number(e.target.value) }))} />
                 </div>
                 <div>
-                  <Label>{language === "th" ? "ชื่อผู้ยื่นคำขอ" : "Applicant Name"}</Label>
+                  <Label>{isTh ? "ชื่อผู้ยื่นคำขอ" : "Applicant Name"}</Label>
                   <Input value={createForm.applicantName} onChange={e => setCreateForm(p => ({ ...p, applicantName: e.target.value }))} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>{language === "th" ? "วันเวลานัด *" : "Scheduled Date *"}</Label>
+                  <Label>{isTh ? "วันเวลานัด *" : "Scheduled Date *"}</Label>
                   <Input type="datetime-local" value={createForm.scheduledDate} onChange={e => setCreateForm(p => ({ ...p, scheduledDate: e.target.value }))} />
                 </div>
                 <div>
-                  <Label>{language === "th" ? "วันเวลาสิ้นสุด" : "End Date"}</Label>
+                  <Label>{isTh ? "วันเวลาสิ้นสุด" : "End Date"}</Label>
                   <Input type="datetime-local" value={createForm.scheduledEndDate} onChange={e => setCreateForm(p => ({ ...p, scheduledEndDate: e.target.value }))} />
                 </div>
               </div>
+
+              {/* Map for picking location */}
               <div>
-                <Label>{language === "th" ? "สถานที่" : "Location"}</Label>
-                <Input value={createForm.location} onChange={e => setCreateForm(p => ({ ...p, location: e.target.value }))} placeholder={language === "th" ? "ระบุสถานที่ตรวจ" : "Inspection location"} />
+                <Label className="flex items-center gap-2 mb-2">
+                  <MapPin className="h-4 w-4 text-green-600" />
+                  {isTh ? "เลือกตำแหน่งบนแผนที่ (คลิกเพื่อปักหมุด)" : "Select location on map (click to pin)"}
+                </Label>
+                <div className="rounded-lg overflow-hidden border">
+                  <MapView
+                    className="h-[250px]"
+                    initialCenter={{ lat: 13.7563, lng: 100.5018 }}
+                    initialZoom={6}
+                    onMapReady={handleCreateMapReady}
+                  />
+                </div>
+                {createForm.locationLat !== 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    📍 {createForm.locationLat.toFixed(6)}, {createForm.locationLng.toFixed(6)}
+                    {createForm.location && ` — ${createForm.location}`}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label>{isTh ? "สถานที่" : "Location"}</Label>
+                <Input value={createForm.location} onChange={e => setCreateForm(p => ({ ...p, location: e.target.value }))} placeholder={isTh ? "ระบุสถานที่ตรวจ" : "Inspection location"} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>{language === "th" ? "จังหวัด" : "Province"}</Label>
+                  <Label>{isTh ? "จังหวัด" : "Province"}</Label>
                   <Input value={createForm.locationProvince} onChange={e => setCreateForm(p => ({ ...p, locationProvince: e.target.value }))} />
                 </div>
                 <div>
-                  <Label>{language === "th" ? "อำเภอ" : "District"}</Label>
+                  <Label>{isTh ? "อำเภอ" : "District"}</Label>
                   <Input value={createForm.locationDistrict} onChange={e => setCreateForm(p => ({ ...p, locationDistrict: e.target.value }))} />
                 </div>
               </div>
               <div>
-                <Label>{language === "th" ? "หมายเหตุ" : "Notes"}</Label>
+                <Label>{isTh ? "หมายเหตุ" : "Notes"}</Label>
                 <Textarea value={createForm.notes} onChange={e => setCreateForm(p => ({ ...p, notes: e.target.value }))} rows={3} />
               </div>
             </div>
             <DialogFooter>
-              <DialogClose asChild><Button variant="outline">{language === "th" ? "ยกเลิก" : "Cancel"}</Button></DialogClose>
+              <DialogClose asChild><Button variant="outline">{isTh ? "ยกเลิก" : "Cancel"}</Button></DialogClose>
               <Button onClick={handleCreate} disabled={createMutation.isPending}>
-                {createMutation.isPending ? (language === "th" ? "กำลังสร้าง..." : "Creating...") : (language === "th" ? "สร้างนัดหมาย" : "Schedule")}
+                {createMutation.isPending ? (isTh ? "กำลังสร้าง..." : "Creating...") : (isTh ? "สร้างนัดหมาย" : "Schedule")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -212,14 +354,15 @@ export default function SiteInspections() {
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2 text-amber-800 dark:text-amber-200">
               <Clock className="h-5 w-5" />
-              {language === "th" ? `นัดหมายใน 7 วันข้างหน้า (${upcoming.length})` : `Upcoming in 7 days (${upcoming.length})`}
+              {isTh ? `นัดหมายใน 7 วันข้างหน้า (${upcoming.length})` : `Upcoming in 7 days (${upcoming.length})`}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {upcoming.slice(0, 6).map((insp: any) => (
-                <div key={insp.id} className="flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-lg border">
-                  <div className="h-10 w-10 rounded-full bg-amber-100 dark:bg-amber-900 flex items-center justify-center">
+                <div key={insp.id} className="flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-lg border cursor-pointer hover:border-amber-400 transition-colors"
+                  onClick={() => { setSelectedInspection(insp); setShowDetailDialog(true); }}>
+                  <div className="h-10 w-10 rounded-full bg-amber-100 dark:bg-amber-900 flex items-center justify-center shrink-0">
                     <Calendar className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -239,7 +382,7 @@ export default function SiteInspections() {
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder={language === "th" ? "ค้นหาเลขคำขอ / ชื่อ..." : "Search application no. / name..."} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="pl-10" />
+              <Input placeholder={isTh ? "ค้นหาเลขคำขอ / ชื่อ..." : "Search application no. / name..."} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="pl-10" />
             </div>
             <Select value={statusFilter} onValueChange={v => { setStatusFilter(v); setPage(1); }}>
               <SelectTrigger className="w-full sm:w-48">
@@ -247,9 +390,9 @@ export default function SiteInspections() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{language === "th" ? "ทุกสถานะ" : "All Status"}</SelectItem>
+                <SelectItem value="all">{isTh ? "ทุกสถานะ" : "All Status"}</SelectItem>
                 {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-                  <SelectItem key={key} value={key}>{language === "th" ? cfg.label : cfg.labelEn}</SelectItem>
+                  <SelectItem key={key} value={key}>{isTh ? cfg.label : cfg.labelEn}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -257,151 +400,229 @@ export default function SiteInspections() {
         </CardContent>
       </Card>
 
-      {/* Inspections List */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span>{language === "th" ? "รายการนัดหมาย" : "Inspections"}</span>
-            <Badge variant="secondary">{total} {language === "th" ? "รายการ" : "items"}</Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1,2,3].map(i => <div key={i} className="h-20 bg-muted animate-pulse rounded-lg" />)}
-            </div>
-          ) : inspections.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <MapPin className="h-12 w-12 mx-auto mb-3 opacity-30" />
-              <p>{language === "th" ? "ไม่พบนัดหมาย" : "No inspections found"}</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {inspections.map((insp: any) => {
-                const statusCfg = STATUS_CONFIG[insp.status] || STATUS_CONFIG.scheduled;
-                const resultCfg = insp.result ? RESULT_CONFIG[insp.result] : null;
-                const StatusIcon = statusCfg.icon;
-                return (
-                  <div key={insp.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 border rounded-lg hover:bg-muted/30 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                        <StatusIcon className="h-5 w-5 text-primary" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium">{insp.applicationNumber}</span>
-                          <Badge className={`text-xs ${statusCfg.color}`}>
-                            {language === "th" ? statusCfg.label : statusCfg.labelEn}
-                          </Badge>
-                          {resultCfg && insp.result !== "pending" && (
-                            <Badge className={`text-xs ${resultCfg.color}`}>
-                              {language === "th" ? resultCfg.label : resultCfg.labelEn}
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1 flex-wrap">
-                          <span className="flex items-center gap-1">
-                            <Calendar className="h-3.5 w-3.5" />
-                            {formatDate(insp.scheduledDate)}
-                          </span>
-                          {insp.applicantName && (
-                            <span className="flex items-center gap-1">
-                              <User className="h-3.5 w-3.5" />
-                              {insp.applicantName}
-                            </span>
-                          )}
-                          {insp.location && (
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3.5 w-3.5" />
-                              {insp.location}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex gap-2 shrink-0">
-                      <Button variant="outline" size="sm" onClick={() => { setSelectedInspection(insp); setShowDetailDialog(true); }}>
-                        <Eye className="h-4 w-4 mr-1" />
-                        {language === "th" ? "ดู" : "View"}
-                      </Button>
-                      {insp.status !== "completed" && insp.status !== "cancelled" && (
-                        <Button size="sm" onClick={() => {
-                          setSelectedInspection(insp);
-                          setUpdateForm({ status: insp.status, result: insp.result || "pending", resultNotes: insp.resultNotes || "", notes: insp.notes || "" });
-                          setShowUpdateDialog(true);
-                        }}>
-                          <FileText className="h-4 w-4 mr-1" />
-                          {language === "th" ? "อัปเดต" : "Update"}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {/* Tabs: List / Map */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList>
+          <TabsTrigger value="list" className="gap-2">
+            <List className="h-4 w-4" />
+            {isTh ? "รายการ" : "List"}
+          </TabsTrigger>
+          <TabsTrigger value="map" className="gap-2">
+            <MapIcon className="h-4 w-4" />
+            {isTh ? "แผนที่" : "Map"}
+          </TabsTrigger>
+        </TabsList>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-6 pt-4 border-t">
-              <span className="text-sm text-muted-foreground">
-                {language === "th" ? `หน้า ${page} จาก ${totalPages}` : `Page ${page} of ${totalPages}`}
-              </span>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
+        {/* List View */}
+        <TabsContent value="list">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span>{isTh ? "รายการนัดหมาย" : "Inspections"}</span>
+                <Badge variant="secondary">{total} {isTh ? "รายการ" : "items"}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="space-y-3">
+                  {[1,2,3].map(i => <div key={i} className="h-20 bg-muted animate-pulse rounded-lg" />)}
+                </div>
+              ) : inspections.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <MapPin className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                  <p>{isTh ? "ไม่พบนัดหมาย" : "No inspections found"}</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {inspections.map((insp: any) => {
+                    const statusCfg = STATUS_CONFIG[insp.status] || STATUS_CONFIG.scheduled;
+                    const resultCfg = insp.result ? RESULT_CONFIG[insp.result] : null;
+                    const StatusIcon = statusCfg.icon;
+                    return (
+                      <div key={insp.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 border rounded-lg hover:bg-muted/30 transition-colors">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                            <StatusIcon className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-medium">{insp.applicationNumber}</span>
+                              <Badge className={`text-xs ${statusCfg.color}`}>
+                                {isTh ? statusCfg.label : statusCfg.labelEn}
+                              </Badge>
+                              {resultCfg && insp.result !== "pending" && (
+                                <Badge className={`text-xs ${resultCfg.color}`}>
+                                  {isTh ? resultCfg.label : resultCfg.labelEn}
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1 flex-wrap">
+                              <span className="flex items-center gap-1">
+                                <Calendar className="h-3.5 w-3.5" />
+                                {formatDate(insp.scheduledDate)}
+                              </span>
+                              {insp.applicantName && (
+                                <span className="flex items-center gap-1">
+                                  <User className="h-3.5 w-3.5" />
+                                  {insp.applicantName}
+                                </span>
+                              )}
+                              {insp.location && (
+                                <span className="flex items-center gap-1">
+                                  <MapPin className="h-3.5 w-3.5" />
+                                  <span className="truncate max-w-[200px]">{insp.location}</span>
+                                </span>
+                              )}
+                              {insp.locationLat && insp.locationLng && (
+                                <span className="text-xs text-green-600">📍 GPS</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex gap-2 shrink-0">
+                          <Button variant="outline" size="sm" onClick={() => { setSelectedInspection(insp); setShowDetailDialog(true); }}>
+                            <Eye className="h-4 w-4 mr-1" />
+                            {isTh ? "ดู" : "View"}
+                          </Button>
+                          {insp.status !== "completed" && insp.status !== "cancelled" && (
+                            <Button size="sm" onClick={() => {
+                              setSelectedInspection(insp);
+                              setUpdateForm({ status: insp.status, result: insp.result || "pending", resultNotes: insp.resultNotes || "", notes: insp.notes || "" });
+                              setShowUpdateDialog(true);
+                            }}>
+                              <FileText className="h-4 w-4 mr-1" />
+                              {isTh ? "อัปเดต" : "Update"}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between mt-6 pt-4 border-t">
+                  <span className="text-sm text-muted-foreground">
+                    {isTh ? `หน้า ${page} จาก ${totalPages}` : `Page ${page} of ${totalPages}`}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Map View */}
+        <TabsContent value="map">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MapIcon className="h-5 w-5 text-green-600" />
+                {isTh ? "แผนที่ตำแหน่งตรวจพื้นที่" : "Inspection Locations Map"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {inspections.filter((i: any) => i.locationLat && i.locationLng).length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <MapPin className="h-10 w-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">{isTh ? "ยังไม่มีนัดหมายที่มีพิกัดตำแหน่ง" : "No inspections with GPS coordinates yet"}</p>
+                  <p className="text-xs mt-1">{isTh ? "สร้างนัดหมายใหม่แล้วปักหมุดบนแผนที่" : "Create a new inspection and pin location on map"}</p>
+                </div>
+              ) : (
+                <div className="rounded-lg overflow-hidden border">
+                  <MapView
+                    className="h-[500px]"
+                    initialCenter={{ lat: 13.7563, lng: 100.5018 }}
+                    initialZoom={6}
+                    onMapReady={handleMainMapReady}
+                  />
+                </div>
+              )}
+
+              {/* Map Legend */}
+              <div className="flex flex-wrap gap-3 mt-4">
+                {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                  <div key={key} className="flex items-center gap-1.5 text-xs">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: MARKER_COLORS[key] }} />
+                    <span className="text-muted-foreground">{isTh ? cfg.label : cfg.labelEn}</span>
+                  </div>
+                ))}
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       {/* Detail Dialog */}
       <Dialog open={showDetailDialog} onOpenChange={setShowDetailDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{language === "th" ? "รายละเอียดนัดหมาย" : "Inspection Details"}</DialogTitle>
+            <DialogTitle>{isTh ? "รายละเอียดนัดหมาย" : "Inspection Details"}</DialogTitle>
           </DialogHeader>
           {selectedInspection && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "เลขคำขอ" : "Application No."}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "เลขคำขอ" : "Application No."}</Label>
                   <p className="font-medium">{selectedInspection.applicationNumber}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "สถานะ" : "Status"}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "สถานะ" : "Status"}</Label>
                   <Badge className={STATUS_CONFIG[selectedInspection.status]?.color || ""}>
-                    {language === "th" ? STATUS_CONFIG[selectedInspection.status]?.label : STATUS_CONFIG[selectedInspection.status]?.labelEn}
+                    {isTh ? STATUS_CONFIG[selectedInspection.status]?.label : STATUS_CONFIG[selectedInspection.status]?.labelEn}
                   </Badge>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "วันนัดหมาย" : "Scheduled Date"}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "วันนัดหมาย" : "Scheduled Date"}</Label>
                   <p>{formatDate(selectedInspection.scheduledDate)}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "ผู้ยื่นคำขอ" : "Applicant"}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "ผู้ยื่นคำขอ" : "Applicant"}</Label>
                   <p>{selectedInspection.applicantName || "-"}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "ผู้ตรวจ" : "Inspector"}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "ผู้ตรวจ" : "Inspector"}</Label>
                   <p>{selectedInspection.inspectorName || "-"}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "สถานที่" : "Location"}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "สถานที่" : "Location"}</Label>
                   <p>{selectedInspection.location || "-"}</p>
                 </div>
               </div>
+
+              {/* Mini map for detail */}
+              {selectedInspection.locationLat && selectedInspection.locationLng && (
+                <div className="rounded-lg overflow-hidden border">
+                  <MapView
+                    className="h-[200px]"
+                    initialCenter={{ lat: Number(selectedInspection.locationLat), lng: Number(selectedInspection.locationLng) }}
+                    initialZoom={14}
+                    onMapReady={(map) => {
+                      new google.maps.marker.AdvancedMarkerElement({
+                        map,
+                        position: { lat: Number(selectedInspection.locationLat), lng: Number(selectedInspection.locationLng) },
+                        title: selectedInspection.applicationNumber,
+                      });
+                    }}
+                  />
+                </div>
+              )}
+
               {selectedInspection.result && selectedInspection.result !== "pending" && (
                 <div className="p-3 bg-muted rounded-lg">
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "ผลการตรวจ" : "Result"}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "ผลการตรวจ" : "Result"}</Label>
                   <div className="flex items-center gap-2 mt-1">
                     <Badge className={RESULT_CONFIG[selectedInspection.result]?.color || ""}>
-                      {language === "th" ? RESULT_CONFIG[selectedInspection.result]?.label : RESULT_CONFIG[selectedInspection.result]?.labelEn}
+                      {isTh ? RESULT_CONFIG[selectedInspection.result]?.label : RESULT_CONFIG[selectedInspection.result]?.labelEn}
                     </Badge>
                   </div>
                   {selectedInspection.resultNotes && <p className="text-sm mt-2">{selectedInspection.resultNotes}</p>}
@@ -409,7 +630,7 @@ export default function SiteInspections() {
               )}
               {selectedInspection.notes && (
                 <div>
-                  <Label className="text-muted-foreground text-xs">{language === "th" ? "หมายเหตุ" : "Notes"}</Label>
+                  <Label className="text-muted-foreground text-xs">{isTh ? "หมายเหตุ" : "Notes"}</Label>
                   <p className="text-sm">{selectedInspection.notes}</p>
                 </div>
               )}
@@ -422,46 +643,46 @@ export default function SiteInspections() {
       <Dialog open={showUpdateDialog} onOpenChange={setShowUpdateDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{language === "th" ? "อัปเดตนัดหมาย" : "Update Inspection"}</DialogTitle>
+            <DialogTitle>{isTh ? "อัปเดตนัดหมาย" : "Update Inspection"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>{language === "th" ? "สถานะ" : "Status"}</Label>
+              <Label>{isTh ? "สถานะ" : "Status"}</Label>
               <Select value={updateForm.status} onValueChange={v => setUpdateForm(p => ({ ...p, status: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-                    <SelectItem key={key} value={key}>{language === "th" ? cfg.label : cfg.labelEn}</SelectItem>
+                    <SelectItem key={key} value={key}>{isTh ? cfg.label : cfg.labelEn}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             {updateForm.status === "completed" && (
               <div>
-                <Label>{language === "th" ? "ผลการตรวจ" : "Result"}</Label>
+                <Label>{isTh ? "ผลการตรวจ" : "Result"}</Label>
                 <Select value={updateForm.result} onValueChange={v => setUpdateForm(p => ({ ...p, result: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(RESULT_CONFIG).filter(([k]) => k !== "pending").map(([key, cfg]) => (
-                      <SelectItem key={key} value={key}>{language === "th" ? cfg.label : cfg.labelEn}</SelectItem>
+                      <SelectItem key={key} value={key}>{isTh ? cfg.label : cfg.labelEn}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
             )}
             <div>
-              <Label>{language === "th" ? "บันทึกผล" : "Result Notes"}</Label>
-              <Textarea value={updateForm.resultNotes} onChange={e => setUpdateForm(p => ({ ...p, resultNotes: e.target.value }))} rows={3} placeholder={language === "th" ? "รายละเอียดผลการตรวจ..." : "Inspection result details..."} />
+              <Label>{isTh ? "บันทึกผล" : "Result Notes"}</Label>
+              <Textarea value={updateForm.resultNotes} onChange={e => setUpdateForm(p => ({ ...p, resultNotes: e.target.value }))} rows={3} placeholder={isTh ? "รายละเอียดผลการตรวจ..." : "Inspection result details..."} />
             </div>
             <div>
-              <Label>{language === "th" ? "หมายเหตุ" : "Notes"}</Label>
+              <Label>{isTh ? "หมายเหตุ" : "Notes"}</Label>
               <Textarea value={updateForm.notes} onChange={e => setUpdateForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
             </div>
           </div>
           <DialogFooter>
-            <DialogClose asChild><Button variant="outline">{language === "th" ? "ยกเลิก" : "Cancel"}</Button></DialogClose>
+            <DialogClose asChild><Button variant="outline">{isTh ? "ยกเลิก" : "Cancel"}</Button></DialogClose>
             <Button onClick={handleUpdate} disabled={updateMutation.isPending}>
-              {updateMutation.isPending ? (language === "th" ? "กำลังบันทึก..." : "Saving...") : (language === "th" ? "บันทึก" : "Save")}
+              {updateMutation.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "บันทึก" : "Save")}
             </Button>
           </DialogFooter>
         </DialogContent>

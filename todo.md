@@ -621,3 +621,32 @@
 - [x] Test authentication requirements (anonymous users rejected)
 - [x] Test role-based access (admin-only for audit logs, officer rejected)
 - [x] All 140 tests passing across 12 test files
+
+## Phase 77: Mobile Responsive Fixes
+- [x] Fix Activity Timeline overlapping SLA box on mobile (responsive layout)
+- [x] Fix Document Upload layout on mobile to match desktop version (already fixed, cancelled)
+- [x] Test on mobile viewport sizes
+
+## Phase 78: S3 Document Upload Integration
+- [x] Connect document upload to real S3 storage via storagePut (already connected)
+- [x] Create upload tRPC endpoint that accepts file buffer and stores to S3 (already implemented)
+- [x] Store document metadata (url, key, filename, mimeType, size) in database (already implemented)
+- [x] Update frontend upload flow to POST files to server then S3 (already implemented)
+- [x] Update document list to use S3 URLs for download/preview (already implemented)
+
+## Phase 79: Map Integration in Site Inspection
+- [x] Add Google Maps view in SiteInspections page showing inspection locations (List/Map tabs)
+- [x] Plot inspection markers on map with status-based colors
+- [x] Click marker to see inspection details (opens detail dialog)
+- [x] Allow officers to pick location on map when scheduling inspection (click-to-pin with reverse geocoding)
+- [x] Add lat/lng fields to site_inspections schema (migration 0009)
+- [x] Show mini map in inspection detail dialog
+
+## Phase 80: Inspection Results Dashboard
+- [x] Create inspection statistics summary (total, by status, by result)
+- [x] Show pass/fail/conditional breakdown by province
+- [x] Show inspection trends over time (bar chart)
+- [x] KPI cards (total, active, completed, pass rate)
+- [x] Donut chart for result distribution
+- [x] Added to officer sidebar navigation (nav.inspectionDashboard)
+- [x] 143 tests passing across 12 test files
