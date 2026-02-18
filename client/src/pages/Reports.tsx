@@ -247,6 +247,100 @@ export default function Reports() {
     window.print();
   };
 
+  const handleMonthlyPDF = () => {
+    const isTh = language === "th";
+    const title = isTh ? "รายงานสรุปประจำเดือน - ระบบบริการอัจฉริยะ กรมป่าไม้" : "Monthly Summary Report - Forest Smart Service";
+    const date = new Date().toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" });
+
+    const statusRows = statusData.map((s: any, i: number) =>
+      `<tr><td>${i + 1}</td><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${s.color};margin-right:6px;"></span>${s.name}</td><td style="text-align:right;font-weight:600">${Number(s.value).toLocaleString()}</td></tr>`
+    ).join("");
+
+    const provinceRows = provinceData.slice(0, 20).map((p: any, i: number) =>
+      `<tr><td>${i + 1}</td><td>${p.name}</td><td style="text-align:right;font-weight:600">${Number(p.value).toLocaleString()}</td></tr>`
+    ).join("");
+
+    const monthlyRows = monthlyData.map((m: any) =>
+      `<tr><td>${m.label}</td><td style="text-align:right;font-weight:600">${Number(m.count).toLocaleString()}</td></tr>`
+    ).join("");
+
+    const revenueRows = revenueData.map((r: any) =>
+      `<tr><td>${r.label}</td><td style="text-align:right">฿${r.total.toLocaleString()}</td><td style="text-align:right">${r.count}</td></tr>`
+    ).join("");
+
+    const totalRevenue = revenueData.reduce((s: number, r: any) => s + r.total, 0);
+
+    const serviceRows = serviceData.map((s: any, i: number) =>
+      `<tr><td>${i + 1}</td><td>${s.name}</td><td style="text-align:right;font-weight:600">${Number(s.value).toLocaleString()}</td></tr>`
+    ).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>${title}</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Sarabun', sans-serif; padding: 40px; color: #1a1a1a; font-size: 12px; }
+  h1 { font-size: 22px; color: #059669; margin-bottom: 4px; text-align: center; }
+  h2 { font-size: 14px; color: #059669; margin: 20px 0 8px; border-bottom: 2px solid #059669; padding-bottom: 4px; }
+  .subtitle { text-align: center; color: #666; font-size: 11px; margin-bottom: 20px; }
+  .stats { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .stat { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 14px; flex: 1; min-width: 100px; text-align: center; }
+  .stat-value { font-size: 20px; font-weight: 700; color: #059669; }
+  .stat-label { font-size: 9px; color: #666; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; margin-bottom: 16px; }
+  th { background: #059669; color: white; padding: 6px 10px; text-align: left; font-size: 11px; }
+  td { padding: 5px 10px; border-bottom: 1px solid #e5e7eb; font-size: 11px; }
+  tr:nth-child(even) { background: #f9fafb; }
+  .two-col { display: flex; gap: 20px; }
+  .two-col > div { flex: 1; }
+  .footer { margin-top: 30px; text-align: center; color: #999; font-size: 10px; border-top: 1px solid #e5e7eb; padding-top: 10px; }
+  @media print { body { padding: 20px; } .pagebreak { page-break-before: always; } }
+</style></head><body>
+<h1>${title}</h1>
+<p class="subtitle">${isTh ? "วันที่ออกรายงาน" : "Report Date"}: ${date}</p>
+
+<div class="stats">
+  <div class="stat"><div class="stat-value">${summary?.totalApplications || 0}</div><div class="stat-label">${isTh ? "คำขอทั้งหมด" : "Total Applications"}</div></div>
+  <div class="stat"><div class="stat-value">${summary?.totalPermits || 0}</div><div class="stat-label">${isTh ? "ใบอนุญาต" : "Permits"}</div></div>
+  <div class="stat"><div class="stat-value">${summary?.approvalRate || 0}%</div><div class="stat-label">${isTh ? "อัตราอนุมัติ" : "Approval Rate"}</div></div>
+  <div class="stat"><div class="stat-value">฿${(summary?.totalRevenue || 0).toLocaleString()}</div><div class="stat-label">${isTh ? "รายรับรวม" : "Revenue"}</div></div>
+  <div class="stat"><div class="stat-value">${summary?.avgProcessingDays || 0} ${isTh ? "วัน" : "days"}</div><div class="stat-label">${isTh ? "เฉลี่ยดำเนินการ" : "Avg Processing"}</div></div>
+</div>
+
+<div class="two-col">
+<div>
+<h2>${isTh ? "สถานะคำขอ" : "Application Status"}</h2>
+<table><tr><th>#</th><th>${isTh ? "สถานะ" : "Status"}</th><th style="text-align:right">${isTh ? "จำนวน" : "Count"}</th></tr>${statusRows}</table>
+</div>
+<div>
+<h2>${isTh ? "ประเภทบริการ" : "Service Types"}</h2>
+<table><tr><th>#</th><th>${isTh ? "ประเภท" : "Type"}</th><th style="text-align:right">${isTh ? "จำนวน" : "Count"}</th></tr>${serviceRows}</table>
+</div>
+</div>
+
+<h2>${isTh ? "คำขอรายเดือน" : "Monthly Applications"}</h2>
+<table><tr><th>${isTh ? "เดือน" : "Month"}</th><th style="text-align:right">${isTh ? "จำนวน" : "Count"}</th></tr>${monthlyRows}</table>
+
+<div class="two-col">
+<div>
+<h2>${isTh ? "จังหวัด (Top 20)" : "Top 20 Provinces"}</h2>
+<table><tr><th>#</th><th>${isTh ? "จังหวัด" : "Province"}</th><th style="text-align:right">${isTh ? "จำนวน" : "Count"}</th></tr>${provinceRows}</table>
+</div>
+<div>
+<h2>${isTh ? "รายได้รายเดือน" : "Monthly Revenue"}</h2>
+<table><tr><th>${isTh ? "เดือน" : "Month"}</th><th style="text-align:right">${isTh ? "รายได้" : "Revenue"}</th><th style="text-align:right">${isTh ? "รายการ" : "Txns"}</th></tr>${revenueRows}
+<tr style="border-top:2px solid #059669;font-weight:700"><td>${isTh ? "รวม" : "Total"}</td><td style="text-align:right">฿${totalRevenue.toLocaleString()}</td><td></td></tr></table>
+</div>
+</div>
+
+<div class="footer">${isTh ? "ระบบบริการอัจฉริยะ กรมป่าไม้ | Forest Smart Service Platform" : "Forest Smart Service Platform | Royal Forest Department"}<br/>${isTh ? "รายงานนี้สร้างโดยระบบอัตโนมัติ" : "This report was generated automatically"}</div>
+</body></html>`;
+
+    const w = window.open("", "_blank");
+    if (w) { w.document.write(html); w.document.close(); setTimeout(() => w.print(), 500); }
+    toast.success(isTh ? "เปิดรายงาน PDF สรุปรายเดือน" : "Monthly PDF report opened");
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -270,7 +364,11 @@ export default function Reports() {
               : "Comprehensive reports on applications, permits, and revenue for executives"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" size="sm" onClick={handleMonthlyPDF}>
+            <Download className="h-4 w-4 mr-1" />
+            {language === "th" ? "รายงาน PDF สรุป" : "PDF Summary"}
+          </Button>
           <Button variant="outline" size="sm" onClick={handlePrint}>
             <Printer className="h-4 w-4 mr-1" />
             {language === "th" ? "พิมพ์" : "Print"}

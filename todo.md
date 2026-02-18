@@ -557,3 +557,36 @@
 ## Phase 67: UI Fixes
 - [x] Fix history/timeline display overlapping SLA box in ApplicationDetail
 - [x] Remove "Why use this system" section from Landing Page (Home.tsx)
+
+## Phase 68: Executive Dashboard with Charts
+- [x] Create executive dashboard page with monthly trend line chart
+- [x] Add province-wise bar chart for application distribution
+- [x] Add service type breakdown pie chart
+- [x] Add KPI cards (total applications, approval rate, avg processing time, pending count)
+- [x] Add date range filter for dashboard
+- [x] Create backend tRPC routes for dashboard analytics data
+- [x] Add route and navigation link for officers/admin
+
+## Phase 69: PDF Report Export
+- [x] Create server-side PDF generation using built-in libraries
+- [x] Generate monthly summary report (applications count, status breakdown, by province)
+- [x] Add download button in officer dashboard
+- [x] Include charts/tables in PDF report
+- [x] Add date range selection for report period
+
+## Phase 70: Web Push Notification
+- [x] Set up service worker for push notifications
+- [x] Create push subscription management (subscribe/unsubscribe)
+- [x] Store push subscriptions in database
+- [x] Send push notifications on application status change
+- [x] Add push notification toggle in user profile settings
+- [x] Handle notification permission request UI
+
+## Phase 72: Tests
+- [x] Write push.test.ts (8 tests)
+- [x] All 120 tests passing across 11 test files
+
+## Phase 71: UI Fixes - SLA Position & FAQ Menu
+- [x] Move SLA box below ActivityTimeline (not beside it) in ApplicationDetail
+- [x] Shorten FAQ menu to just "?" icon in CitizenLayout top nav
+- [x] Move FAQ icon after Feedback menu item

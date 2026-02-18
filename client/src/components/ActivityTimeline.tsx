@@ -190,7 +190,7 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
             <p className="text-sm">{language === "th" ? "ยังไม่มีประวัติการดำเนินการ" : "No activity history yet"}</p>
           </div>
         ) : (
-          <ScrollArea className="max-h-[400px] pr-2">
+          <ScrollArea className="max-h-[350px] pr-2">
             <div className="relative overflow-hidden">
               {/* Timeline line */}
               <div className="absolute left-[15px] top-2 bottom-2 w-[2px] bg-border" />

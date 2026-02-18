@@ -521,6 +521,22 @@ export default function UserProfile() {
             </CardContent>
           </Card>
 
+          {/* Web Push Notifications - subscribe/unsubscribe + test */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Bell className="h-4 w-4 text-primary" />
+                {isTh ? "การแจ้งเตือน Push" : "Push Notifications"}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {isTh ? "รับแจ้งเตือนแม้ไม่ได้เปิดเว็บไซต์" : "Receive notifications even when not on the website"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <WebPushToggle isTh={isTh} />
+            </CardContent>
+          </Card>
+
           {/* Quick Actions */}
           <Card>
             <CardHeader className="pb-3">
@@ -548,4 +564,116 @@ export default function UserProfile() {
       </div>
     </div>
   );
+}
+
+// ─── Web Push Toggle Component ───
+function WebPushToggle({ isTh }: { isTh: boolean }) {
+  const pushStatus = trpc.push.status.useQuery();
+  const subscribeMut = trpc.push.subscribe.useMutation({
+    onSuccess: () => { pushStatus.refetch(); toast.success(isTh ? "เปิดแจ้งเตือน Push สำเร็จ" : "Push notifications enabled"); },
+    onError: () => toast.error(isTh ? "ไม่สามารถเปิดแจ้งเตือนได้" : "Failed to enable push"),
+  });
+  const unsubscribeMut = trpc.push.unsubscribe.useMutation({
+    onSuccess: () => { pushStatus.refetch(); toast.success(isTh ? "ปิดแจ้งเตือน Push แล้ว" : "Push notifications disabled"); },
+    onError: () => toast.error(isTh ? "ไม่สามารถปิดแจ้งเตือนได้" : "Failed to disable push"),
+  });
+  const testPush = trpc.push.test.useMutation({
+    onSuccess: (r) => toast.success(isTh ? `ส่งทดสอบแล้ว (${r.sent} อุปกรณ์)` : `Test sent (${r.sent} devices)`),
+    onError: () => toast.error(isTh ? "ส่งทดสอบไม่สำเร็จ" : "Test failed"),
+  });
+  const vapidKey = trpc.push.vapidPublicKey.useQuery();
+
+  const isSubscribed = pushStatus.data?.isSubscribed || false;
+
+  const handleToggle = async (checked: boolean) => {
+    if (checked) {
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          toast.error(isTh ? "กรุณาอนุญาตการแจ้งเตือนในเบราว์เซอร์" : "Please allow notifications in your browser");
+          return;
+        }
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        await navigator.serviceWorker.ready;
+        const key = vapidKey.data?.key;
+        if (!key) { toast.error("VAPID key not available"); return; }
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(key),
+        });
+        const json = sub.toJSON();
+        await subscribeMut.mutateAsync({
+          endpoint: json.endpoint!,
+          keys: { p256dh: json.keys!.p256dh!, auth: json.keys!.auth! },
+        });
+      } catch (err: any) {
+        console.error("Push subscribe error:", err);
+        toast.error(isTh ? "ไม่สามารถสมัครรับแจ้งเตือนได้" : "Failed to subscribe");
+      }
+    } else {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        if (sub) {
+          await unsubscribeMut.mutateAsync({ endpoint: sub.endpoint });
+          await sub.unsubscribe();
+        }
+      } catch (err) {
+        console.error("Push unsubscribe error:", err);
+      }
+    }
+  };
+
+  const pushSupported = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
+
+  if (!pushSupported) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {isTh ? "เบราว์เซอร์นี้ไม่รองรับ Push Notification" : "This browser does not support Push Notifications"}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Bell className="h-4 w-4 text-gray-500" />
+          <span className="text-sm">{isTh ? "เปิดแจ้งเตือน Push" : "Enable Push Notifications"}</span>
+        </div>
+        <Switch
+          checked={isSubscribed}
+          onCheckedChange={handleToggle}
+          disabled={subscribeMut.isPending || unsubscribeMut.isPending}
+        />
+      </div>
+      {isSubscribed && (
+        <div className="flex items-center justify-between">
+          <p className="text-xs text-muted-foreground">
+            {isTh ? `${pushStatus.data?.activeSubscriptions || 0} อุปกรณ์ที่เชื่อมต่อ` : `${pushStatus.data?.activeSubscriptions || 0} connected device(s)`}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => testPush.mutate()}
+            disabled={testPush.isPending}
+          >
+            {isTh ? "ทดสอบ" : "Test"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray.buffer as ArrayBuffer;
 }

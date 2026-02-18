@@ -50,6 +50,13 @@
       "when": 1771432724042,
       "tag": "0006_cloudy_jean_grey",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1771435119454,
+      "tag": "0007_good_yellow_claw",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,7 @@ import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
+import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
 export const appRouter = router({
   system: systemRouter,
@@ -181,6 +182,24 @@ export const appRouter = router({
             });
           }
         } catch (e) { console.warn("[LINE Notify] Failed:", e); }
+        // Web Push Notification
+        try {
+          const STATUS_TH: Record<string, string> = {
+            submitted: "ยื่นคำขอแล้ว", under_review: "กำลังพิจารณา",
+            additional_docs_required: "ขอเอกสารเพิ่มเติม", pending_documents: "รอเอกสารครบ",
+            officer_approved: "เจ้าหน้าที่อนุมัติ", governor_review: "รอผู้ว่าฯ พิจารณา",
+            governor_approved: "ผู้ว่าฯ อนุมัติ", committee_review: "รอคณะกรรมการ",
+            committee_approved: "คณะกรรมการอนุมัติ", payment_pending: "รอชำระเงิน",
+            payment_completed: "ชำระเงินแล้ว", permit_issued: "ออกใบอนุญาตแล้ว",
+            rejected: "ปฏิเสธคำขอ", cancelled: "ยกเลิกคำขอ",
+          };
+          await sendPushNotification(app.applicantId, {
+            title: `คำขอ ${app.applicationNumber} อัปเดตสถานะ`,
+            body: `สถานะใหม่: ${STATUS_TH[input.status] || input.status}${input.comments ? " - " + input.comments : ""}`,
+            url: `/applications/${input.id}`,
+            tag: `status-${input.id}`,
+          });
+        } catch (e) { console.warn("[Web Push] Failed:", e); }
       }
       await createAuditLog({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
@@ -818,6 +837,42 @@ export const appRouter = router({
     }),
     stats: protectedProcedure.query(async () => {
       return getFeedbackStats();
+    }),
+  }),
+
+  // ─── Push Notifications ───
+  push: router({
+    subscribe: protectedProcedure.input(z.object({
+      endpoint: z.string(),
+      keys: z.object({
+        p256dh: z.string(),
+        auth: z.string(),
+      }),
+    })).mutation(async ({ ctx, input }) => {
+      const id = await savePushSubscription(ctx.user.id, input);
+      return { success: true, subscriptionId: id };
+    }),
+    unsubscribe: protectedProcedure.input(z.object({
+      endpoint: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await removePushSubscription(ctx.user.id, input.endpoint);
+      return { success: true };
+    }),
+    status: protectedProcedure.query(async ({ ctx }) => {
+      const count = await getPushSubscriptionCount(ctx.user.id);
+      return { activeSubscriptions: count, isSubscribed: count > 0 };
+    }),
+    test: protectedProcedure.mutation(async ({ ctx }) => {
+      const result = await sendPushNotification(ctx.user.id, {
+        title: "ทดสอบการแจ้งเตือน",
+        body: "ระบบแจ้งเตือน Web Push ทำงานปกติ",
+        url: "/profile",
+        tag: "test-notification",
+      });
+      return result;
+    }),
+    vapidPublicKey: publicProcedure.query(() => {
+      return { key: process.env.VAPID_PUBLIC_KEY || "" };
     }),
   }),
 });

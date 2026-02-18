@@ -34,9 +34,11 @@ const citizenNavItems: NavItem[] = [
   { icon: CreditCard, labelKey: "nav.payments", path: "/payments" },
   { icon: Bell, labelKey: "nav.notifications", path: "/notifications" },
   { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
-  { icon: HelpCircle, labelKey: "nav.faq", path: "/faq" },
   { icon: Star, labelKey: "nav.feedback", path: "/feedback" },
 ];
+
+// FAQ is shown as icon-only in desktop nav, full label in mobile nav
+const faqNavItem: NavItem = { icon: HelpCircle, labelKey: "nav.faq", path: "/faq" };
 
 export default function CitizenLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -123,6 +125,16 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
                 </Button>
               );
             })}
+            {/* FAQ - icon only */}
+            <Button
+              variant={location === faqNavItem.path ? "secondary" : "ghost"}
+              size="icon"
+              onClick={() => setLocation(faqNavItem.path)}
+              className={`h-8 w-8 ${location === faqNavItem.path ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+              title={t(faqNavItem.labelKey)}
+            >
+              <HelpCircle className="h-4 w-4" />
+            </Button>
           </nav>
 
           {/* Right side */}
@@ -187,7 +199,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-border bg-background/95 backdrop-blur-xl">
             <nav className="container py-3 flex flex-col gap-1">
-              {citizenNavItems.map((item) => {
+              {[...citizenNavItems, faqNavItem].map((item) => {
                 const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
                 return (
                   <Button

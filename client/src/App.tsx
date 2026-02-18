@@ -78,7 +78,7 @@ function Router() {
       <Route path={"/dashboard"}>{() => <OfficerRoute component={Dashboard} />}</Route>
       <Route path={"/permits"}>{() => <OfficerRoute component={Permits} />}</Route>
       <Route path={"/reports"}>{() => <OfficerRoute component={Reports} />}</Route>
-      <Route path={"/executive"}>{() => <OfficerRoute component={Dashboard} />}</Route>
+      <Route path={"/executive"}>{() => <OfficerRoute component={Executive} />}</Route>
       <Route path={"/admin"}>{() => <OfficerRoute component={Admin} />}</Route>
       <Route path={"/admin/permissions"}>{() => <OfficerRoute component={PermissionManagement} />}</Route>
 

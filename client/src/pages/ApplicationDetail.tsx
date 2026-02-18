@@ -180,12 +180,13 @@ export default function ApplicationDetail() {
           {/* Activity Timeline */}
           <ActivityTimeline applicationId={app.id} />
 
+          {/* SLA - placed below timeline to avoid overlap */}
           {app.slaDeadline && (
-            <Card>
+            <Card className="shrink-0">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 text-sm">
                   <Clock className="h-4 w-4 text-amber-500" />
-                  <span className="text-gray-500">SLA:</span>
+                  <span className="text-muted-foreground">SLA:</span>
                   <span className="font-medium">
                     {new Date(app.slaDeadline).toLocaleDateString(language === "th" ? "th-TH" : "en-US")}
                   </span>
