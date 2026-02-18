@@ -70,7 +70,7 @@ export default function InspectionReport() {
           .header h1 { font-size: 20px; font-weight: 700; color: #166534; }
           .header h2 { font-size: 14px; font-weight: 400; color: #555; margin-top: 4px; }
           .header .date { font-size: 11px; color: #888; margin-top: 8px; }
-          .logo-text { font-size: 24px; color: #166534; margin-bottom: 4px; }
+          .logo-img { width: 70px; height: 70px; border-radius: 50%; object-fit: contain; margin: 0 auto 8px; display: block; }
           .summary { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
           .summary-card { flex: 1; min-width: 120px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; text-align: center; }
           .summary-card .value { font-size: 24px; font-weight: 700; }
@@ -203,7 +203,7 @@ export default function InspectionReport() {
             <div ref={reportRef} className="p-8 bg-white text-gray-900" style={{ minHeight: "600px" }}>
               {/* Report Header */}
               <div className="header">
-                <div className="logo-text">🌲</div>
+                <img className="logo-img" src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG" alt="กรมป่าไม้" />
                 <h1>{isTh ? "รายงานผลการตรวจพื้นที่" : "Site Inspection Report"}</h1>
                 <h2>{isTh ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Royal Forest Department, Ministry of Natural Resources and Environment"}</h2>
                 <div className="date">{isTh ? `วันที่ออกรายงาน: ${report.reportDate}` : `Report Date: ${report.reportDate}`}</div>

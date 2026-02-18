@@ -732,3 +732,13 @@
 - [x] Send in-app notification when new chat message received (auto-triggered in chat.send)
 - [x] Existing notifications for status change, payment, permit already working
 - [x] 166 tests passing across 12 test files (8 new tests for chat + notification)
+
+## Phase 93: Add Royal Forest Department Logo
+- [x] Upload logo image to S3 CDN
+- [x] Add logo to CitizenLayout header (left of system name)
+- [x] Add logo to DashboardLayout sidebar header and login screen
+- [x] Add logo to Home page header and footer
+- [x] Add logo to Permit document (print template) and Receipt
+- [x] Add logo to Inspection Report PDF
+- [x] Add logo to VerifyPermit page
+- [x] Add logo to loading/login screens (both citizen and officer)

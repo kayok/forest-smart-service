@@ -131,9 +131,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return (
       <div className={`flex items-center justify-center min-h-screen ${theme === 'dark' ? 'bg-background' : 'bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50'}`}>
         <div className="flex flex-col items-center gap-8 p-10 max-w-md w-full bg-card text-card-foreground rounded-2xl shadow-xl border">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-lg">
-            <TreePine className="h-8 w-8 text-white" />
-          </div>
+          <img
+            src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+            alt="กรมป่าไม้"
+            className="w-16 h-16 rounded-full object-contain shadow-lg"
+          />
           <div className="flex flex-col items-center gap-3 text-center">
             <h1 className="text-2xl font-bold tracking-tight">
               {language === "th" ? "เข้าสู่ระบบเจ้าหน้าที่" : "Officer Sign In"}
@@ -239,12 +241,12 @@ function DashboardLayoutContent({
         <Sidebar collapsible="icon" className="border-r-0" disableTransition={isResizing}>
           <SidebarHeader className="h-16 justify-center border-b border-sidebar-border">
             <div className="flex items-center gap-3 px-3 transition-all w-full">
-              <div
-                className="h-9 w-9 rounded-xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-md shrink-0 cursor-pointer"
+              <img
+                src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+                alt="กรมป่าไม้"
+                className="h-9 w-9 rounded-full object-contain shadow-md shrink-0 cursor-pointer"
                 onClick={toggleSidebar}
-              >
-                <TreePine className="h-5 w-5 text-white" />
-              </div>
+              />
               {!isCollapsed && (
                 <div className="flex flex-col min-w-0">
                   <span className="font-semibold text-sm tracking-tight truncate text-sidebar-foreground">

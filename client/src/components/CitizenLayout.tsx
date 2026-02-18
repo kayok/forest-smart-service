@@ -52,9 +52,11 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center animate-pulse">
-            <TreePine className="h-6 w-6 text-white" />
-          </div>
+          <img
+            src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+            alt="กรมป่าไม้"
+            className="h-12 w-12 rounded-full object-contain animate-pulse"
+          />
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         </div>
       </div>
@@ -65,9 +67,11 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
     return (
       <div className={`flex items-center justify-center min-h-screen ${theme === 'dark' ? 'bg-background' : 'bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50'}`}>
         <div className="flex flex-col items-center gap-8 p-10 max-w-md w-full bg-card text-card-foreground rounded-2xl shadow-xl border">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-lg">
-            <TreePine className="h-8 w-8 text-white" />
-          </div>
+          <img
+            src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+            alt="กรมป่าไม้"
+            className="w-16 h-16 rounded-full object-contain shadow-lg"
+          />
           <div className="flex flex-col items-center gap-3 text-center">
             <h1 className="text-2xl font-bold tracking-tight">{t("auth.signInTitle")}</h1>
             <p className="text-sm text-muted-foreground leading-relaxed">{t("auth.signInDesc")}</p>
@@ -100,9 +104,11 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
             className="flex items-center gap-3 cursor-pointer"
             onClick={() => setLocation("/")}
           >
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-md shrink-0">
-              <TreePine className="h-5 w-5 text-white" />
-            </div>
+            <img
+              src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+              alt="กรมป่าไม้"
+              className="h-10 w-10 rounded-full object-contain shrink-0 shadow-md"
+            />
             <div className="hidden sm:block">
               <p className="font-bold text-sm text-foreground leading-tight">{t("app.title")}</p>
               <p className="text-[10px] text-muted-foreground">{t("app.subtitle")}</p>

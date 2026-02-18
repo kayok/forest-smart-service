@@ -42,9 +42,11 @@ export default function VerifyPermit() {
       <div className="bg-gradient-to-r from-green-700 to-emerald-800 text-white py-8">
         <div className="container max-w-3xl mx-auto px-4 text-center">
           <div className="flex items-center justify-center gap-3 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
-              <TreePine className="h-6 w-6" />
-            </div>
+            <img
+              src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+              alt="กรมป่าไม้"
+              className="w-14 h-14 rounded-full object-contain shadow-lg bg-white/20 p-1"
+            />
           </div>
           <h1 className="text-2xl font-bold mb-2">
             {isTh ? "ตรวจสอบใบอนุญาต" : "Verify Permit"}

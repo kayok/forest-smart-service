@@ -38,9 +38,11 @@ export default function Home() {
       <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
         <div className="container flex items-center justify-between h-16">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-md">
-              <TreePine className="h-5 w-5 text-white" />
-            </div>
+            <img
+              src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+              alt="กรมป่าไม้"
+              className="h-10 w-10 rounded-full object-contain shadow-md"
+            />
             <div className="hidden sm:block">
               <p className="font-bold text-sm text-foreground leading-tight">{t("app.title")}</p>
               <p className="text-[10px] text-muted-foreground">{t("app.subtitle")}</p>
@@ -199,9 +201,11 @@ export default function Home() {
         <div className="container">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center">
-                <TreePine className="h-4 w-4 text-white" />
-              </div>
+              <img
+                src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+                alt="กรมป่าไม้"
+                className="h-9 w-9 rounded-full object-contain"
+              />
               <div>
                 <p className="font-semibold text-sm text-foreground">{t("app.title")}</p>
                 <p className="text-[10px] text-muted-foreground">{t("app.subtitle")}</p>

@@ -230,9 +230,11 @@ function PermitPreview({ permit, language }: { permit: any; language: string }) 
       {/* Header */}
       <div className="text-center border-b-4 border-double border-green-600 pb-5 relative">
         <div className="flex items-center justify-center gap-3 mb-2">
-          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-lg">
-            <Award className="h-7 w-7 text-white" />
-          </div>
+          <img
+            src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
+            alt="กรมป่าไม้"
+            className="w-16 h-16 rounded-full object-contain shadow-lg"
+          />
         </div>
         <p className="text-sm font-semibold text-green-700 tracking-wide">
           {isTh ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Royal Forest Department, Ministry of Natural Resources and Environment"}
@@ -334,8 +336,7 @@ function generatePermitHTML(permit: any, language: string): string {
   .border-frame { border: 3px solid #059669; padding: 40px; position: relative; }
   .border-frame::before { content: ''; position: absolute; top: 4px; left: 4px; right: 4px; bottom: 4px; border: 1px solid #059669; pointer-events: none; }
   .header { text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 3px double #059669; }
-  .emblem { width: 80px; height: 80px; margin: 0 auto 12px; background: linear-gradient(135deg, #059669, #047857); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(5,150,105,0.3); }
-  .emblem-text { color: white; font-size: 28px; font-weight: 700; }
+  .emblem { width: 80px; height: 80px; margin: 0 auto 12px; border-radius: 50%; object-fit: contain; box-shadow: 0 4px 12px rgba(5,150,105,0.3); }
   .org-name { font-size: 14px; color: #059669; font-weight: 600; letter-spacing: 2px; }
   .title { font-size: 28px; font-weight: 700; color: #059669; margin: 10px 0 4px; letter-spacing: 4px; }
   .subtitle { font-size: 12px; color: #666; }
@@ -364,7 +365,7 @@ function generatePermitHTML(permit: any, language: string): string {
 <div class="watermark">${isTh ? "กรมป่าไม้" : "ROYAL FOREST DEPT"}</div>
 <div class="border-frame">
 <div class="header">
-  <div class="emblem"><span class="emblem-text">🌲</span></div>
+  <img class="emblem" src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG" alt="กรมป่าไม้" />
   <div class="org-name">${isTh ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "ROYAL FOREST DEPARTMENT"}</div>
   <div class="title">${isTh ? "ใบอนุญาต" : "PERMIT"}</div>
   <div class="subtitle">${isTh ? "ตามพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. 2507" : "Under the National Reserved Forest Act B.E. 2507"}</div>
@@ -450,6 +451,7 @@ function generateReceiptHTML(permit: any, language: string): string {
   .footer { text-align: center; margin-top: 30px; font-size: 10px; color: #999; }
 </style></head><body>
 <div class="header">
+  <img src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG" alt="กรมป่าไม้" style="width:60px;height:60px;border-radius:50%;object-fit:contain;margin:0 auto 8px;display:block;" />
   <div class="title">${isTh ? "ใบเสร็จรับเงิน" : "RECEIPT"}</div>
   <div style="font-size:12px;color:#666;">${isTh ? "กรมป่าไม้" : "Royal Forest Department"}</div>
   <div class="receipt-no">${isTh ? "เลขที่" : "No."}: ${receiptNo} | ${isTh ? "วันที่" : "Date"}: ${date}</div>
