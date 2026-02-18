@@ -482,3 +482,36 @@
 - [x] Include 144 documents, 8 payments, 6 permits, 74 notifications, 80 audit logs, 163 workflows
 - [x] Respect all constraints and foreign keys
 - [x] Create cleanup-seed.mjs script with --dry-run and --delete-users flags
+
+## Phase 57: Fix Section 13/1 Agency Address to Chain Select
+- [x] Replace text input address fields in Section 13/1 form with AddressChainSelect (Hierarchical Dropdown)
+- [x] Agency address should use Province → District → Sub-district → Postal Code chain select like other forms
+
+## Phase 58: Officer Pending Page Enhancement
+- [x] Add service type filter (dropdown) to OfficerPending page
+- [x] Add province grouping with collapsible sections
+- [x] Add summary stats (total pending, by status breakdown)
+- [x] Add search by application number / applicant name
+
+## Phase 59: Permits Page Filtering
+- [x] Add search filter (permit number / holder name)
+- [x] Add service type filter dropdown
+- [x] Add status filter (active/expired/revoked/renewed)
+- [x] Create getAllPermitsFiltered db helper
+- [x] Create permit.listFiltered tRPC route
+
+## Phase 60: Continue Documents Page
+- [x] Create ContinueDocuments.tsx page for applicants to upload additional docs
+- [x] Filter applications with additional_docs_required status
+- [x] Drag-and-drop file upload with progress indicators
+- [x] Auto-resubmit application after document upload
+- [x] Add nav item in CitizenLayout
+- [x] Add route in App.tsx
+
+## Phase 61: Status & Test Updates
+- [x] Add pending_documents / additional_docs_required status to StatusBadge
+- [x] Add pending_documents to APPLICATION_STATUSES in shared/services.ts
+- [x] Add continueDocuments i18n key
+- [x] Write permit-filter.test.ts (8 tests)
+- [x] Fix features.test.ts status count (15 → 16)
+- [x] All 100 tests passing

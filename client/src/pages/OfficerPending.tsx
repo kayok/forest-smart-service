@@ -9,16 +9,32 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLocation } from "wouter";
-import { Search, Eye, CheckCircle, XCircle, ArrowUpRight, Loader2, ClipboardCheck, ListChecks, X } from "lucide-react";
+import {
+  Search, Eye, CheckCircle, XCircle, ArrowUpRight, Loader2, ClipboardCheck,
+  ListChecks, X, ChevronDown, ChevronRight, MapPin, FileText, Filter,
+  Inbox, AlertCircle
+} from "lucide-react";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 
+const SERVICE_LABELS: Record<string, Record<string, string>> = {
+  section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) Bangkok" },
+  section_4_1_regional: { th: "ม.4(1) ภูมิภาค", en: "Sec.4(1) Regional" },
+  section_13_1: { th: "ม.13/1 ส่วนราชการ", en: "Sec.13/1 Gov Agency" },
+  section_16: { th: "ม.16 เขตป่าสงวน", en: "Sec.16 Forest Reserve" },
+  section_17: { th: "ม.17 ศึกษาวิจัย", en: "Sec.17 Research" },
+  section_18: { th: "ม.18 ใช้ประโยชน์", en: "Sec.18 Use" },
+  section_20: { th: "ม.20 สวนป่า", en: "Sec.20 Plantation" },
+};
+
 export default function OfficerPending() {
   const { t, language } = useI18n();
+  const isTh = language === "th";
   const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [serviceFilter, setServiceFilter] = useState("all");
+  const [provinceFilter, setProvinceFilter] = useState("all");
   const [actionDialog, setActionDialog] = useState<{ app: any; action: string } | null>(null);
   const [comments, setComments] = useState("");
 
@@ -26,7 +42,9 @@ export default function OfficerPending() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkActionDialog, setBulkActionDialog] = useState<string | null>(null);
   const [bulkComments, setBulkComments] = useState("");
-  const [provinceFilter, setProvinceFilter] = useState("all");
+
+  // Collapsible province groups
+  const [collapsedProvinces, setCollapsedProvinces] = useState<Set<string>>(new Set());
 
   const { data: provinces } = trpc.province.list.useQuery();
 
@@ -39,7 +57,7 @@ export default function OfficerPending() {
 
   const updateStatus = trpc.application.updateStatus.useMutation({
     onSuccess: () => {
-      toast.success(language === "th" ? "ดำเนินการสำเร็จ" : "Action completed");
+      toast.success(isTh ? "ดำเนินการสำเร็จ" : "Action completed");
       setActionDialog(null);
       setComments("");
       refetch();
@@ -50,7 +68,7 @@ export default function OfficerPending() {
   const bulkUpdateStatus = trpc.application.bulkUpdateStatus.useMutation({
     onSuccess: (result) => {
       toast.success(
-        language === "th"
+        isTh
           ? `ดำเนินการสำเร็จ ${result.succeeded}/${result.total} รายการ`
           : `Processed ${result.succeeded}/${result.total} applications`
       );
@@ -97,6 +115,44 @@ export default function OfficerPending() {
       setSelectedIds(new Set(apps.map((a: any) => a.id)));
     }
   };
+
+  const toggleProvinceCollapse = (province: string) => {
+    setCollapsedProvinces((prev) => {
+      const next = new Set(prev);
+      if (next.has(province)) next.delete(province);
+      else next.add(province);
+      return next;
+    });
+  };
+
+  // ─── Group apps by province → service type ───
+  const grouped = useMemo(() => {
+    if (!apps) return {};
+    const map: Record<string, any[]> = {};
+    for (const app of apps) {
+      const prov = app.locationProvince || (isTh ? "ไม่ระบุจังหวัด" : "No Province");
+      if (!map[prov]) map[prov] = [];
+      map[prov].push(app);
+    }
+    // Sort provinces alphabetically
+    const sorted: Record<string, any[]> = {};
+    for (const key of Object.keys(map).sort()) {
+      sorted[key] = map[key];
+    }
+    return sorted;
+  }, [apps, isTh]);
+
+  // Summary stats
+  const stats = useMemo(() => {
+    if (!apps) return { total: 0, submitted: 0, underReview: 0, approved: 0, provinces: 0 };
+    return {
+      total: apps.length,
+      submitted: apps.filter((a: any) => a.status === "submitted").length,
+      underReview: apps.filter((a: any) => a.status === "under_review").length,
+      approved: apps.filter((a: any) => ["officer_approved", "governor_approved", "committee_approved"].includes(a.status)).length,
+      provinces: Object.keys(grouped).length,
+    };
+  }, [apps, grouped]);
 
   // Determine which bulk actions are available based on selected items
   const availableBulkActions = useMemo(() => {
@@ -151,13 +207,42 @@ export default function OfficerPending() {
 
   return (
     <div>
+      {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">{t("officer.inbox")}</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          {language === "th" ? "จัดการคำขอที่รอพิจารณา" : "Manage pending applications"}
-        </p>
+        <div className="flex items-center gap-3 mb-1">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center shadow-sm">
+            <Inbox className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">{t("officer.inbox")}</h1>
+            <p className="text-sm text-gray-500">
+              {isTh ? "จัดการคำขอที่รอพิจารณา" : "Manage pending applications"}
+            </p>
+          </div>
+        </div>
       </div>
 
+      {/* Summary Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div className="bg-white border rounded-xl p-3 shadow-sm">
+          <p className="text-xs text-gray-500">{isTh ? "ทั้งหมด" : "Total"}</p>
+          <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+        </div>
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
+          <p className="text-xs text-blue-600">{t("status.submitted")}</p>
+          <p className="text-2xl font-bold text-blue-700">{stats.submitted}</p>
+        </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <p className="text-xs text-amber-600">{t("status.under_review")}</p>
+          <p className="text-2xl font-bold text-amber-700">{stats.underReview}</p>
+        </div>
+        <div className="bg-green-50 border border-green-200 rounded-xl p-3">
+          <p className="text-xs text-green-600">{isTh ? "อนุมัติแล้ว" : "Approved"}</p>
+          <p className="text-2xl font-bold text-green-700">{stats.approved}</p>
+        </div>
+      </div>
+
+      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -167,18 +252,30 @@ export default function OfficerPending() {
           <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("common.all")} {t("common.status")}</SelectItem>
+            <SelectItem value="pending_documents">{t("status.pending_documents")}</SelectItem>
             <SelectItem value="submitted">{t("status.submitted")}</SelectItem>
             <SelectItem value="under_review">{t("status.under_review")}</SelectItem>
             <SelectItem value="officer_approved">{t("status.officer_approved")}</SelectItem>
             <SelectItem value="governor_review">{t("status.governor_review")}</SelectItem>
             <SelectItem value="committee_review">{t("status.committee_review")}</SelectItem>
+            <SelectItem value="payment_pending">{t("status.payment_pending")}</SelectItem>
+            <SelectItem value="payment_completed">{t("status.payment_completed")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={serviceFilter} onValueChange={(v) => { setServiceFilter(v); setSelectedIds(new Set()); }}>
+          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{isTh ? "ทุกประเภท" : "All Types"}</SelectItem>
+            {Object.entries(SERVICE_LABELS).map(([key, label]) => (
+              <SelectItem key={key} value={key}>{label[language]}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         {provinces && provinces.length > 0 && (
           <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setSelectedIds(new Set()); }}>
             <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{language === "th" ? "ทุกจังหวัด" : "All Provinces"}</SelectItem>
+              <SelectItem value="all">{isTh ? "ทุกจังหวัด" : "All Provinces"}</SelectItem>
               {provinces.map((p: string) => (
                 <SelectItem key={p} value={p}>{p}</SelectItem>
               ))}
@@ -193,12 +290,10 @@ export default function OfficerPending() {
           <div className="flex items-center gap-2">
             <ListChecks className="h-4 w-4 text-primary" />
             <span className="text-sm font-medium text-primary">
-              {language === "th"
-                ? `เลือกแล้ว ${selectedIds.size} รายการ`
-                : `${selectedIds.size} selected`}
+              {isTh ? `เลือกแล้ว ${selectedIds.size} รายการ` : `${selectedIds.size} selected`}
             </span>
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSelectedIds(new Set())}>
-              <X className="h-3 w-3 mr-1" /> {language === "th" ? "ยกเลิก" : "Clear"}
+              <X className="h-3 w-3 mr-1" /> {isTh ? "ยกเลิก" : "Clear"}
             </Button>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -215,7 +310,7 @@ export default function OfficerPending() {
               ))
             ) : (
               <span className="text-xs text-muted-foreground">
-                {language === "th"
+                {isTh
                   ? "เลือกรายการที่มีสถานะเดียวกันเพื่อดำเนินการพร้อมกัน"
                   : "Select items with the same status for bulk actions"}
               </span>
@@ -224,6 +319,7 @@ export default function OfficerPending() {
         </div>
       )}
 
+      {/* Content */}
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-green-600" />
@@ -233,10 +329,13 @@ export default function OfficerPending() {
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <ClipboardCheck className="h-12 w-12 text-gray-300 mb-4" />
             <h3 className="font-semibold text-gray-700">{t("common.noData")}</h3>
+            <p className="text-sm text-gray-400 mt-1">
+              {isTh ? "ไม่พบคำขอที่ตรงตามเงื่อนไข" : "No applications match the filters"}
+            </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {/* Select All */}
           <div className="flex items-center gap-2 px-1">
             <Checkbox
@@ -245,77 +344,133 @@ export default function OfficerPending() {
               className="data-[state=checked]:bg-primary"
             />
             <span className="text-xs text-muted-foreground">
-              {language === "th" ? "เลือกทั้งหมด" : "Select All"} ({apps.length})
+              {isTh ? "เลือกทั้งหมด" : "Select All"} ({apps.length})
             </span>
           </div>
 
-          {apps.map((app: any) => (
-            <Card key={app.id} className={`hover:shadow-md transition-all ${selectedIds.has(app.id) ? "ring-2 ring-primary/30 bg-primary/5" : ""}`}>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  {/* Checkbox */}
-                  <Checkbox
-                    checked={selectedIds.has(app.id)}
-                    onCheckedChange={() => toggleSelect(app.id)}
-                    className="data-[state=checked]:bg-primary shrink-0"
-                  />
+          {/* Province Groups */}
+          {Object.entries(grouped).map(([province, provApps]) => {
+            const isCollapsed = collapsedProvinces.has(province);
+            // Group by service type within province
+            const byService: Record<string, any[]> = {};
+            for (const app of provApps) {
+              const st = app.serviceType;
+              if (!byService[st]) byService[st] = [];
+              byService[st].push(app);
+            }
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="font-semibold text-sm">{app.applicationNumber}</span>
-                      <StatusBadge status={app.status} />
-                    </div>
-                    <p className="text-xs text-gray-500">
-                      {t(`service.${app.serviceType}.short`)} • {app.applicantName || "-"} • {app.locationProvince || "-"}
-                    </p>
+            return (
+              <div key={province} className="border rounded-xl overflow-hidden bg-white shadow-sm">
+                {/* Province Header */}
+                <button
+                  className="w-full flex items-center justify-between px-4 py-3 bg-gradient-to-r from-green-50 to-emerald-50 hover:from-green-100 hover:to-emerald-100 transition-colors"
+                  onClick={() => toggleProvinceCollapse(province)}
+                >
+                  <div className="flex items-center gap-2">
+                    {isCollapsed ? <ChevronRight className="h-4 w-4 text-green-600" /> : <ChevronDown className="h-4 w-4 text-green-600" />}
+                    <MapPin className="h-4 w-4 text-green-600" />
+                    <span className="font-semibold text-green-800">{province}</span>
+                    <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
+                      {provApps.length} {isTh ? "คำขอ" : "apps"}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Button size="sm" variant="ghost" onClick={() => setLocation(`/officer/applications/${app.id}`)}>
-                      <Eye className="h-4 w-4" />
-                    </Button>
-                    {app.status === "submitted" && (
-                      <Button size="sm" variant="outline" className="text-green-700 border-green-300" onClick={() => setActionDialog({ app, action: "under_review" })}>
-                        {getActionLabel("under_review")}
-                      </Button>
-                    )}
-                    {app.status === "under_review" && (
-                      <>
-                        <Button size="sm" className="bg-green-600 text-white hover:bg-green-700" onClick={() => setActionDialog({ app, action: "officer_approved" })}>
-                          <CheckCircle className="h-3.5 w-3.5 mr-1" /> {t("common.approve")}
-                        </Button>
-                        <Button size="sm" variant="outline" className="text-blue-700 border-blue-300" onClick={() => setActionDialog({ app, action: "governor_review" })}>
-                          <ArrowUpRight className="h-3.5 w-3.5 mr-1" /> {getActionLabel("governor_review")}
-                        </Button>
-                        <Button size="sm" variant="outline" className="text-red-600 border-red-300" onClick={() => setActionDialog({ app, action: "rejected" })}>
-                          <XCircle className="h-3.5 w-3.5 mr-1" />
-                        </Button>
-                      </>
-                    )}
-                    {app.status === "governor_review" && (
-                      <Button size="sm" className="bg-purple-600 text-white hover:bg-purple-700" onClick={() => setActionDialog({ app, action: "governor_approved" })}>
-                        {getActionLabel("governor_approved")}
-                      </Button>
-                    )}
-                    {app.status === "committee_review" && (
-                      <Button size="sm" className="bg-indigo-600 text-white hover:bg-indigo-700" onClick={() => setActionDialog({ app, action: "committee_approved" })}>
-                        {getActionLabel("committee_approved")}
-                      </Button>
-                    )}
-                    {["officer_approved", "governor_approved", "committee_approved"].includes(app.status) && (
-                      <Button size="sm" className="bg-amber-600 text-white hover:bg-amber-700" onClick={() => setActionDialog({ app, action: "payment_pending" })}>
-                        {getActionLabel("payment_pending")}
-                      </Button>
-                    )}
-                    {app.status === "payment_completed" && (
-                      <Button size="sm" className="bg-green-600 text-white hover:bg-green-700" onClick={() => setActionDialog({ app, action: "permit_issued" })}>
-                        {getActionLabel("permit_issued")}
-                      </Button>
-                    )}
+                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                    {Object.keys(byService).length} {isTh ? "ประเภท" : "types"}
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </button>
+
+                {/* Province Content */}
+                {!isCollapsed && (
+                  <div className="divide-y">
+                    {Object.entries(byService).map(([serviceType, serviceApps]) => (
+                      <div key={serviceType}>
+                        {/* Service Type Sub-header */}
+                        <div className="px-4 py-2 bg-gray-50 flex items-center gap-2">
+                          <FileText className="h-3.5 w-3.5 text-gray-400" />
+                          <span className="text-xs font-medium text-gray-600">
+                            {SERVICE_LABELS[serviceType]?.[language] || serviceType}
+                          </span>
+                          <span className="text-xs text-gray-400">({serviceApps.length})</span>
+                        </div>
+                        {/* Application Cards */}
+                        <div className="divide-y divide-gray-100">
+                          {serviceApps.map((app: any) => (
+                            <div
+                              key={app.id}
+                              className={`px-4 py-3 hover:bg-gray-50 transition-colors ${selectedIds.has(app.id) ? "bg-primary/5" : ""}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <Checkbox
+                                  checked={selectedIds.has(app.id)}
+                                  onCheckedChange={() => toggleSelect(app.id)}
+                                  className="data-[state=checked]:bg-primary shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                                    <span className="font-semibold text-sm">{app.applicationNumber}</span>
+                                    <StatusBadge status={app.status} />
+                                  </div>
+                                  <p className="text-xs text-gray-500">
+                                    {app.applicantName || "-"}
+                                    {app.submittedAt && (
+                                      <> • {new Date(app.submittedAt).toLocaleDateString(isTh ? "th-TH" : "en-US")}</>
+                                    )}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <Button size="sm" variant="ghost" onClick={() => setLocation(`/officer/applications/${app.id}`)}>
+                                    <Eye className="h-4 w-4" />
+                                  </Button>
+                                  {app.status === "submitted" && (
+                                    <Button size="sm" variant="outline" className="text-green-700 border-green-300 text-xs" onClick={() => setActionDialog({ app, action: "under_review" })}>
+                                      {getActionLabel("under_review")}
+                                    </Button>
+                                  )}
+                                  {app.status === "under_review" && (
+                                    <>
+                                      <Button size="sm" className="bg-green-600 text-white hover:bg-green-700 text-xs" onClick={() => setActionDialog({ app, action: "officer_approved" })}>
+                                        <CheckCircle className="h-3.5 w-3.5 mr-1" /> {t("common.approve")}
+                                      </Button>
+                                      <Button size="sm" variant="outline" className="text-blue-700 border-blue-300 text-xs" onClick={() => setActionDialog({ app, action: "governor_review" })}>
+                                        <ArrowUpRight className="h-3.5 w-3.5 mr-1" /> {getActionLabel("governor_review")}
+                                      </Button>
+                                      <Button size="sm" variant="outline" className="text-red-600 border-red-300 text-xs" onClick={() => setActionDialog({ app, action: "rejected" })}>
+                                        <XCircle className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </>
+                                  )}
+                                  {app.status === "governor_review" && (
+                                    <Button size="sm" className="bg-purple-600 text-white hover:bg-purple-700 text-xs" onClick={() => setActionDialog({ app, action: "governor_approved" })}>
+                                      {getActionLabel("governor_approved")}
+                                    </Button>
+                                  )}
+                                  {app.status === "committee_review" && (
+                                    <Button size="sm" className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs" onClick={() => setActionDialog({ app, action: "committee_approved" })}>
+                                      {getActionLabel("committee_approved")}
+                                    </Button>
+                                  )}
+                                  {["officer_approved", "governor_approved", "committee_approved"].includes(app.status) && (
+                                    <Button size="sm" className="bg-amber-600 text-white hover:bg-amber-700 text-xs" onClick={() => setActionDialog({ app, action: "payment_pending" })}>
+                                      {getActionLabel("payment_pending")}
+                                    </Button>
+                                  )}
+                                  {app.status === "payment_completed" && (
+                                    <Button size="sm" className="bg-green-600 text-white hover:bg-green-700 text-xs" onClick={() => setActionDialog({ app, action: "permit_issued" })}>
+                                      {getActionLabel("permit_issued")}
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -330,7 +485,7 @@ export default function OfficerPending() {
           <div className="py-4">
             <label className="text-sm font-medium mb-2 block">{t("officer.comment")}</label>
             <Textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={3}
-              placeholder={language === "th" ? "ระบุความเห็น (ถ้ามี)" : "Enter comments (optional)"} />
+              placeholder={isTh ? "ระบุความเห็น (ถ้ามี)" : "Enter comments (optional)"} />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setActionDialog(null)}>{t("common.cancel")}</Button>
@@ -348,13 +503,13 @@ export default function OfficerPending() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {bulkActionDialog ? getActionLabel(bulkActionDialog) : ""} ({selectedIds.size} {language === "th" ? "รายการ" : "items"})
+              {bulkActionDialog ? getActionLabel(bulkActionDialog) : ""} ({selectedIds.size} {isTh ? "รายการ" : "items"})
             </DialogTitle>
           </DialogHeader>
           <div className="py-4 space-y-4">
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
               <p className="text-sm text-amber-800">
-                {language === "th"
+                {isTh
                   ? `คุณกำลังจะดำเนินการ "${bulkActionDialog ? getActionLabel(bulkActionDialog) : ""}" กับคำขอจำนวน ${selectedIds.size} รายการพร้อมกัน`
                   : `You are about to "${bulkActionDialog ? getActionLabel(bulkActionDialog) : ""}" ${selectedIds.size} applications at once`}
               </p>
@@ -362,7 +517,7 @@ export default function OfficerPending() {
             <div>
               <label className="text-sm font-medium mb-2 block">{t("officer.comment")}</label>
               <Textarea value={bulkComments} onChange={(e) => setBulkComments(e.target.value)} rows={3}
-                placeholder={language === "th" ? "ระบุความเห็น (ถ้ามี)" : "Enter comments (optional)"} />
+                placeholder={isTh ? "ระบุความเห็น (ถ้ามี)" : "Enter comments (optional)"} />
             </div>
           </div>
           <DialogFooter>
@@ -370,7 +525,7 @@ export default function OfficerPending() {
             <Button onClick={handleBulkAction} disabled={bulkUpdateStatus.isPending}
               className={bulkActionDialog === "rejected" ? "bg-red-600 hover:bg-red-700 text-white" : "bg-green-600 hover:bg-green-700 text-white"}>
               {bulkUpdateStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              {language === "th" ? "ยืนยัน" : "Confirm"} ({selectedIds.size})
+              {isTh ? "ยืนยัน" : "Confirm"} ({selectedIds.size})
             </Button>
           </DialogFooter>
         </DialogContent>

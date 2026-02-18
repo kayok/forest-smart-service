@@ -42,7 +42,7 @@ export const SERVICE_LAWS: Record<ServiceType, { lawTh: string; lawEn: string }>
 };
 
 export const APPLICATION_STATUSES = [
-  "draft", "submitted", "under_review", "additional_docs_required",
+  "draft", "pending_documents", "submitted", "under_review", "additional_docs_required",
   "officer_approved", "governor_review", "governor_approved",
   "committee_review", "committee_approved", "payment_pending",
   "payment_completed", "permit_issued", "rejected", "cancelled", "expired",

@@ -204,6 +204,10 @@ export default function ApplicationForm() {
     agencyName: "",
     agencyType: "",
     agencyAddress: "",
+    agencyProvince: "",
+    agencyDistrict: "",
+    agencySubdistrict: "",
+    agencyPostalCode: "",
     agencyPhone: "",
     projectBudget: "",
     // Section 17 specific
@@ -466,10 +470,25 @@ export default function ApplicationForm() {
                       placeholder={isTh ? "เช่น 5000000" : "e.g. 5000000"} />
                   </div>
                 </div>
-                <div>
-                  <Label>{isTh ? "ที่อยู่หน่วยงาน" : "Agency Address"}</Label>
-                  <Textarea value={formData.agencyAddress} onChange={e => update("agencyAddress", e.target.value)} rows={2}
-                    placeholder={isTh ? "ที่อยู่สำนักงานหน่วยงาน" : "Agency office address"} />
+                <div className="border-t pt-4">
+                  <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-green-600" />
+                    {isTh ? "ที่อยู่หน่วยงาน" : "Agency Address"}
+                  </h4>
+                  <div className="space-y-4">
+                    <div>
+                      <Label>{isTh ? "เลขที่ อาคาร ถนน ซอย" : "Address Line"}</Label>
+                      <Textarea value={formData.agencyAddress} onChange={e => update("agencyAddress", e.target.value)} rows={2}
+                        placeholder={isTh ? "เลขที่ อาคาร ชั้น ถนน ซอย" : "Building no., floor, road, soi"} />
+                    </div>
+                    <AddressChainSelect
+                      onProvinceChange={(_code, name) => update("agencyProvince", name)}
+                      onDistrictChange={(_code, name) => update("agencyDistrict", name)}
+                      onSubdistrictChange={(_code, name) => update("agencySubdistrict", name)}
+                      onPostalCodeChange={(val) => update("agencyPostalCode", val)}
+                      compact
+                    />
+                  </div>
                 </div>
                 <div className="border-t pt-4">
                   <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">

@@ -216,6 +216,20 @@ export async function getAllPermits() {
   return db.select().from(permits).orderBy(desc(permits.createdAt)).limit(200);
 }
 
+export async function getAllPermitsFiltered(filters?: {
+  serviceType?: string;
+  status?: string;
+  search?: string;
+}) {
+  const db = await getDb(); if (!db) return [];
+  const conditions = [];
+  if (filters?.serviceType && filters.serviceType !== "all") conditions.push(eq(permits.serviceType, filters.serviceType));
+  if (filters?.status && filters.status !== "all") conditions.push(eq(permits.status, filters.status as any));
+  if (filters?.search) conditions.push(or(like(permits.permitNumber, `%${filters.search}%`), like(permits.holderName, `%${filters.search}%`)));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  return db.select().from(permits).where(where).orderBy(desc(permits.createdAt)).limit(200);
+}
+
 // ─── Dashboard Helpers ───
 export async function getDashboardStats() {
   const db = await getDb(); if (!db) return { total: 0, pending: 0, approved: 0, permits: 0, revenue: 0 };

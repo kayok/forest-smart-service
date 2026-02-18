@@ -10,7 +10,7 @@ import {
   createApplication, getApplicationsByUser, getApplicationById, getAllApplications,
   updateApplicationStatus, getWorkflowHistory, createPayment, getPaymentsByUser,
   getPaymentByApplication, getNotificationsByUser, markNotificationRead, markAllNotificationsRead,
-  getUnreadNotificationCount, createNotification, getPermitsByUser, getAllPermits,
+  getUnreadNotificationCount, createNotification, getPermitsByUser, getAllPermits, getAllPermitsFiltered,
   getDashboardStats, getApplicationsByServiceType, getMonthlyApplicationTrend,
   getAllUsers, updateUserRole, updateUserStatus, getAuditLogs, createAuditLog,
   getSystemConfigs, upsertSystemConfig,
@@ -432,6 +432,13 @@ export const appRouter = router({
     }),
     list: protectedProcedure.query(async () => {
       return getAllPermits();
+    }),
+    listFiltered: protectedProcedure.input(z.object({
+      serviceType: z.string().optional(),
+      status: z.string().optional(),
+      search: z.string().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getAllPermitsFiltered(input || undefined);
     }),
     signPermit: protectedProcedure.input(z.object({
       permitId: z.number(),

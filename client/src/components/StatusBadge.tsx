@@ -3,6 +3,7 @@ import type { ApplicationStatus } from "../../../shared/services";
 
 const statusStyles: Record<string, string> = {
   draft: "bg-gray-100 text-gray-700 border-gray-200",
+  pending_documents: "bg-orange-50 text-orange-700 border-orange-200",
   submitted: "bg-blue-50 text-blue-700 border-blue-200",
   under_review: "bg-amber-50 text-amber-700 border-amber-200",
   additional_docs_required: "bg-orange-50 text-orange-700 border-orange-200",

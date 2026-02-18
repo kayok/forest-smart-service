@@ -2,8 +2,10 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink, Shield, QrCode } from "lucide-react";
+import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink, Shield, QrCode, Search, Filter } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useState, useRef } from "react";
 
@@ -19,7 +21,16 @@ const SERVICE_LABELS: Record<string, Record<string, string>> = {
 
 export default function Permits() {
   const { t, language } = useI18n();
-  const { data: permits, isLoading } = trpc.permit.myPermits.useQuery();
+  const isTh = language === "th";
+  const [search, setSearch] = useState("");
+  const [serviceFilter, setServiceFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const { data: permits, isLoading } = trpc.permit.listFiltered.useQuery({
+    serviceType: serviceFilter !== "all" ? serviceFilter : undefined,
+    status: statusFilter !== "all" ? statusFilter : undefined,
+    search: search || undefined,
+  });
   const [previewPermit, setPreviewPermit] = useState<any>(null);
 
   const handlePrintPermit = (permit: any) => {
@@ -52,10 +63,44 @@ export default function Permits() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">{t("nav.permits")}</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          {language === "th" ? "ใบอนุญาตทั้งหมด" : "All permits"}
-        </p>
+        <div className="flex items-center gap-3 mb-1">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center shadow-sm">
+            <Award className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">{t("nav.permits")}</h1>
+            <p className="text-sm text-gray-500">
+              {isTh ? "ใบอนุญาตทั้งหมดในระบบ" : "All permits in the system"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input placeholder={isTh ? "ค้นหาเลขใบอนุญาต / ชื่อผู้ถือ" : "Search permit no. / holder name"} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        </div>
+        <Select value={serviceFilter} onValueChange={setServiceFilter}>
+          <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{isTh ? "ทุกประเภท" : "All Types"}</SelectItem>
+            {Object.entries(SERVICE_LABELS).map(([key, label]) => (
+              <SelectItem key={key} value={key}>{label[language].split(" - ")[1] || label[language]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{isTh ? "ทุกสถานะ" : "All Status"}</SelectItem>
+            <SelectItem value="active">{isTh ? "ใช้งานได้" : "Active"}</SelectItem>
+            <SelectItem value="expired">{isTh ? "หมดอายุ" : "Expired"}</SelectItem>
+            <SelectItem value="revoked">{isTh ? "ถูกเพิกถอน" : "Revoked"}</SelectItem>
+            <SelectItem value="renewed">{isTh ? "ต่ออายุแล้ว" : "Renewed"}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {!permits?.length ? (

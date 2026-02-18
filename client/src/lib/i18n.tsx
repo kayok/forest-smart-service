@@ -57,6 +57,7 @@ const translations: TranslationMap = {
 
   // Status
   "status.draft": { th: "ร่าง", en: "Draft" },
+  "status.pending_documents": { th: "รอเอกสารเพิ่มเติม", en: "Pending Documents" },
   "status.submitted": { th: "ยื่นแล้ว", en: "Submitted" },
   "status.under_review": { th: "อยู่ระหว่างพิจารณา", en: "Under Review" },
   "status.additional_docs_required": { th: "ขอเอกสารเพิ่มเติม", en: "Additional Docs Required" },
@@ -71,6 +72,7 @@ const translations: TranslationMap = {
   "status.rejected": { th: "ปฏิเสธ", en: "Rejected" },
   "status.cancelled": { th: "ยกเลิก", en: "Cancelled" },
   "status.expired": { th: "หมดอายุ", en: "Expired" },
+  "nav.continueDocuments": { th: "ส่งเอกสารเพิ่มเติม", en: "Continue Documents" },
 
   // Common
   "common.search": { th: "ค้นหา", en: "Search" },

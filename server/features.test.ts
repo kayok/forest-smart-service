@@ -18,8 +18,8 @@ describe("Service Types", () => {
 });
 
 describe("Application Statuses", () => {
-  it("should have 15 statuses covering full workflow", () => {
-    expect(APPLICATION_STATUSES).toHaveLength(15);
+  it("should have 16 statuses covering full workflow", () => {
+    expect(APPLICATION_STATUSES).toHaveLength(16);
   });
 
   it("should include key workflow statuses", () => {
