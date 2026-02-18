@@ -285,6 +285,8 @@ const translations: TranslationMap = {
   "nav.executive": { th: "แดชบอร์ดผู้บริหาร", en: "Executive Dashboard" },
   "nav.reportsAndAnalytics": { th: "รายงานและวิเคราะห์", en: "Reports & Analytics" },
   "nav.systemManagement": { th: "จัดการระบบ", en: "System Management" },
+  "nav.inspections": { th: "นัดตรวจพื้นที่", en: "Site Inspections" },
+  "nav.myInspections": { th: "นัดหมายของฉัน", en: "My Inspections" },
   "nav.userManagement": { th: "จัดการผู้ใช้", en: "User Management" },
   "nav.rolePermissions": { th: "สิทธิ์และบทบาท", en: "Roles & Permissions" },
   "reports.title": { th: "ศูนย์รายงาน", en: "Reports Center" },

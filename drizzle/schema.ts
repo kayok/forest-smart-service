@@ -248,3 +248,28 @@ export const pushSubscriptions = mysqlTable("push_subscriptions", {
 export type Feedback = typeof feedback.$inferSelect;
 export type InsertFeedback = typeof feedback.$inferInsert;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+
+export const siteInspections = mysqlTable("site_inspections", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  applicationNumber: varchar("applicationNumber", { length: 20 }).notNull(),
+  inspectorId: int("inspectorId").notNull(),
+  inspectorName: varchar("inspectorName", { length: 255 }),
+  applicantId: int("applicantId").notNull(),
+  applicantName: varchar("applicantName", { length: 255 }),
+  scheduledDate: timestamp("scheduledDate").notNull(),
+  scheduledEndDate: timestamp("scheduledEndDate"),
+  location: text("location"),
+  locationProvince: varchar("locationProvince", { length: 100 }),
+  locationDistrict: varchar("locationDistrict", { length: 100 }),
+  notes: text("notes"),
+  status: mysqlEnum("status", ["scheduled", "confirmed", "in_progress", "completed", "cancelled", "rescheduled"]).default("scheduled").notNull(),
+  result: mysqlEnum("result", ["passed", "failed", "conditional", "pending"]).default("pending"),
+  resultNotes: text("resultNotes"),
+  resultPhotos: json("resultPhotos"),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type SiteInspection = typeof siteInspections.$inferSelect;
+export type InsertSiteInspection = typeof siteInspections.$inferInsert;

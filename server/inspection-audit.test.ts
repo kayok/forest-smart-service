@@ -1,0 +1,235 @@
+import { describe, expect, it } from "vitest";
+import { appRouter } from "./routers";
+import type { TrpcContext } from "./_core/context";
+
+type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
+
+function createOfficerContext(): { ctx: TrpcContext } {
+  const user: AuthenticatedUser = {
+    id: 1,
+    openId: "officer-user",
+    email: "officer@example.com",
+    name: "Officer User",
+    loginMethod: "manus",
+    role: "officer",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    lastSignedIn: new Date(),
+  };
+
+  const ctx: TrpcContext = {
+    user,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: () => {},
+    } as TrpcContext["res"],
+  };
+
+  return { ctx };
+}
+
+function createAdminContext(): { ctx: TrpcContext } {
+  const user: AuthenticatedUser = {
+    id: 1,
+    openId: "admin-user",
+    email: "admin@example.com",
+    name: "Admin User",
+    loginMethod: "manus",
+    role: "admin",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    lastSignedIn: new Date(),
+  };
+
+  const ctx: TrpcContext = {
+    user,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: () => {},
+    } as TrpcContext["res"],
+  };
+
+  return { ctx };
+}
+
+function createAnonymousContext(): { ctx: TrpcContext } {
+  const ctx: TrpcContext = {
+    user: null,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: () => {},
+    } as TrpcContext["res"],
+  };
+
+  return { ctx };
+}
+
+// ===== Site Inspection Tests =====
+describe("inspection routes", () => {
+  it("inspection.list requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.inspection.list({ page: 1, pageSize: 10 })).rejects.toThrow();
+  });
+
+  it("inspection.list returns paginated results for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.list({ page: 1, pageSize: 10 });
+    expect(result).toHaveProperty("inspections");
+    expect(result).toHaveProperty("total");
+    expect(Array.isArray(result.inspections)).toBe(true);
+    expect(typeof result.total).toBe("number");
+  });
+
+  it("inspection.list supports status filter", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.list({ page: 1, pageSize: 10, status: "scheduled" });
+    expect(result).toHaveProperty("inspections");
+    expect(Array.isArray(result.inspections)).toBe(true);
+  });
+
+  it("inspection.upcoming returns array for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.upcoming({ days: 7 });
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("inspection.create requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.inspection.create({
+        applicationId: 0,
+        applicationNumber: "APP-TEST001",
+        applicantId: 0,
+        scheduledDate: new Date(),
+      })
+    ).rejects.toThrow();
+  });
+
+  it("inspection.update requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.inspection.update({ id: 1, status: "completed" })
+    ).rejects.toThrow();
+  });
+
+  it("inspection.byApplication requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.inspection.byApplication({ applicationId: 1 })).rejects.toThrow();
+  });
+
+  it("inspection.byApplication returns array for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.byApplication({ applicationId: 999 });
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("inspection.byInspector returns array for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.byInspector();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("inspection.byApplicant returns array for officers", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.byApplicant();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("inspection.getById requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.inspection.getById({ id: 1 })).rejects.toThrow();
+  });
+});
+
+// ===== Audit Log Tests =====
+describe("admin.auditLogs routes", () => {
+  it("admin.auditLogs requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.admin.auditLogs()).rejects.toThrow();
+  });
+
+  it("admin.auditLogs requires admin role", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.admin.auditLogs()).rejects.toThrow();
+  });
+
+  it("admin.auditLogs returns data for admin", async () => {
+    const { ctx } = createAdminContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.auditLogs();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("admin.auditLogsFiltered requires authentication", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.admin.auditLogsFiltered({ page: 1, pageSize: 20 })).rejects.toThrow();
+  });
+
+  it("admin.auditLogsFiltered requires admin role", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.admin.auditLogsFiltered({ page: 1, pageSize: 20 })).rejects.toThrow();
+  });
+
+  it("admin.auditLogsFiltered returns paginated results for admin", async () => {
+    const { ctx } = createAdminContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.auditLogsFiltered({ page: 1, pageSize: 20 });
+    expect(result).toHaveProperty("logs");
+    expect(result).toHaveProperty("total");
+    expect(Array.isArray(result.logs)).toBe(true);
+    expect(typeof result.total).toBe("number");
+  });
+
+  it("admin.auditLogsFiltered supports action filter", async () => {
+    const { ctx } = createAdminContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.auditLogsFiltered({ page: 1, pageSize: 20, action: "login" });
+    expect(result).toHaveProperty("logs");
+    expect(Array.isArray(result.logs)).toBe(true);
+  });
+
+  it("admin.auditLogsFiltered supports search filter", async () => {
+    const { ctx } = createAdminContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.auditLogsFiltered({ page: 1, pageSize: 20, search: "test" });
+    expect(result).toHaveProperty("logs");
+    expect(Array.isArray(result.logs)).toBe(true);
+  });
+
+  it("admin.auditLogsFiltered supports date range filter", async () => {
+    const { ctx } = createAdminContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.auditLogsFiltered({
+      page: 1,
+      pageSize: 20,
+      startDate: new Date("2025-01-01"),
+      endDate: new Date("2026-12-31"),
+    });
+    expect(result).toHaveProperty("logs");
+    expect(Array.isArray(result.logs)).toBe(true);
+  });
+});

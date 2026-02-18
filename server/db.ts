@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
-  notificationPreferences, feedback,
+  notificationPreferences, feedback, siteInspections,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -278,6 +278,27 @@ export async function createAuditLog(data: {
 export async function getAuditLogs(limit = 100) {
   const db = await getDb(); if (!db) return [];
   return db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit);
+}
+
+export async function getAuditLogsFiltered(filters: {
+  action?: string; resource?: string; userId?: number;
+  search?: string; limit?: number; offset?: number;
+  startDate?: Date; endDate?: Date;
+}) {
+  const db = await getDb(); if (!db) return { logs: [], total: 0 };
+  const conditions: any[] = [];
+  if (filters.action) conditions.push(eq(auditLogs.action, filters.action));
+  if (filters.resource) conditions.push(eq(auditLogs.resource, filters.resource));
+  if (filters.userId) conditions.push(eq(auditLogs.userId, filters.userId));
+  if (filters.search) conditions.push(sql`(${auditLogs.userName} LIKE ${`%${filters.search}%`} OR ${auditLogs.resourceId} LIKE ${`%${filters.search}%`})`);
+  if (filters.startDate) conditions.push(sql`${auditLogs.createdAt} >= ${filters.startDate}`);
+  if (filters.endDate) conditions.push(sql`${auditLogs.createdAt} <= ${filters.endDate}`);
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const [logs, countResult] = await Promise.all([
+    db.select().from(auditLogs).where(whereClause).orderBy(desc(auditLogs.createdAt)).limit(filters.limit || 50).offset(filters.offset || 0),
+    db.select({ count: sql<number>`count(*)` }).from(auditLogs).where(whereClause),
+  ]);
+  return { logs, total: Number(countResult[0]?.count || 0) };
 }
 
 // ─── User Management Helpers ───
@@ -815,4 +836,86 @@ export async function getFeedbackStats() {
     avgRating: Number(totalResult?.avg || 0),
     distribution,
   };
+}
+
+// ─── Site Inspection Helpers ───
+export async function createSiteInspection(data: {
+  applicationId: number; applicationNumber: string;
+  inspectorId: number; inspectorName?: string;
+  applicantId: number; applicantName?: string;
+  scheduledDate: Date; scheduledEndDate?: Date;
+  location?: string; locationProvince?: string; locationDistrict?: string;
+  notes?: string;
+}) {
+  const db = await getDb(); if (!db) return null;
+  const result = await db.insert(siteInspections).values(data);
+  return result[0].insertId;
+}
+
+export async function getSiteInspectionsByApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(siteInspections).where(eq(siteInspections.applicationId, applicationId)).orderBy(desc(siteInspections.scheduledDate));
+}
+
+export async function getSiteInspectionsByInspector(inspectorId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(siteInspections).where(eq(siteInspections.inspectorId, inspectorId)).orderBy(desc(siteInspections.scheduledDate));
+}
+
+export async function getSiteInspectionsByApplicant(applicantId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(siteInspections).where(eq(siteInspections.applicantId, applicantId)).orderBy(desc(siteInspections.scheduledDate));
+}
+
+export async function getAllSiteInspections(filters?: {
+  status?: string; province?: string; search?: string;
+  startDate?: Date; endDate?: Date; limit?: number; offset?: number;
+}) {
+  const db = await getDb(); if (!db) return { inspections: [], total: 0 };
+  const conditions: any[] = [];
+  if (filters?.status) conditions.push(eq(siteInspections.status, filters.status as any));
+  if (filters?.province) conditions.push(eq(siteInspections.locationProvince, filters.province));
+  if (filters?.search) conditions.push(or(
+    like(siteInspections.applicationNumber, `%${filters.search}%`),
+    like(siteInspections.applicantName, `%${filters.search}%`),
+    like(siteInspections.inspectorName, `%${filters.search}%`),
+  ));
+  if (filters?.startDate) conditions.push(gte(siteInspections.scheduledDate, filters.startDate));
+  if (filters?.endDate) conditions.push(lte(siteInspections.scheduledDate, filters.endDate));
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const [inspections, countResult] = await Promise.all([
+    db.select().from(siteInspections).where(whereClause).orderBy(desc(siteInspections.scheduledDate)).limit(filters?.limit || 50).offset(filters?.offset || 0),
+    db.select({ count: sql<number>`count(*)` }).from(siteInspections).where(whereClause),
+  ]);
+  return { inspections, total: Number(countResult[0]?.count || 0) };
+}
+
+export async function updateSiteInspection(id: number, data: {
+  status?: string; result?: string; resultNotes?: string;
+  resultPhotos?: any; completedAt?: Date;
+  scheduledDate?: Date; scheduledEndDate?: Date;
+  notes?: string; location?: string;
+}) {
+  const db = await getDb(); if (!db) return;
+  const updateData: any = { ...data };
+  await db.update(siteInspections).set(updateData).where(eq(siteInspections.id, id));
+}
+
+export async function getSiteInspectionById(id: number) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(siteInspections).where(eq(siteInspections.id, id)).limit(1);
+  return rows[0] || null;
+}
+
+export async function getUpcomingInspections(days = 7) {
+  const db = await getDb(); if (!db) return [];
+  const now = new Date();
+  const future = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+  return db.select().from(siteInspections)
+    .where(and(
+      gte(siteInspections.scheduledDate, now),
+      lte(siteInspections.scheduledDate, future),
+      or(eq(siteInspections.status, "scheduled"), eq(siteInspections.status, "confirmed")),
+    ))
+    .orderBy(siteInspections.scheduledDate);
 }

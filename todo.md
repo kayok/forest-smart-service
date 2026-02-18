@@ -590,3 +590,34 @@
 - [x] Move SLA box below ActivityTimeline (not beside it) in ApplicationDetail
 - [x] Shorten FAQ menu to just "?" icon in CitizenLayout top nav
 - [x] Move FAQ icon after Feedback menu item
+
+## Phase 73: Audit Log System
+- [x] Create audit_logs database table (userId, action, resource, resourceId, details, ipAddress, userAgent, createdAt)
+- [x] Create middleware/helper to log actions automatically
+- [x] Log key actions: login, status changes, document uploads, permit issuance, data edits
+- [x] Create admin Audit Log page with search, filter by action/user/date
+- [x] Add tRPC routes for querying audit logs (admin.auditLogs, admin.auditLogsFiltered)
+- [x] Add route and navigation link in officer dashboard
+
+## Phase 74: Site Inspection Appointment System
+- [x] Create site_inspections database table (applicationId, officerId, scheduledDate, location, notes, status, result)
+- [x] Create tRPC routes for CRUD operations on inspections (create, update, list, byApplication, byInspector, byApplicant, upcoming, getById)
+- [x] Create officer UI (SiteInspections.tsx) to schedule inspection appointments with calendar view
+- [x] Send notification to applicant when inspection is scheduled
+- [x] Create applicant view of upcoming inspections
+- [x] Add inspection status tracking (scheduled, in_progress, completed, cancelled)
+- [x] Add inspection result tracking (passed, failed, conditional)
+
+## Phase 75: Dark Mode Toggle
+- [x] Add dark mode toggle button in CitizenLayout header (already existed)
+- [x] Ensure theme persists across page reloads (localStorage) (already existed)
+- [x] Verify all pages render correctly in dark mode (verified)
+- [x] Add dark mode toggle in officer DashboardLayout as well (already existed)
+
+## Phase 76: Tests for Audit Log & Site Inspection
+- [x] Write inspection-audit.test.ts (20 tests)
+- [x] Test inspection routes: list, upcoming, create, update, byApplication, byInspector, byApplicant, getById
+- [x] Test admin.auditLogs routes: list, listFiltered with action/search/date filters
+- [x] Test authentication requirements (anonymous users rejected)
+- [x] Test role-based access (admin-only for audit logs, officer rejected)
+- [x] All 140 tests passing across 12 test files

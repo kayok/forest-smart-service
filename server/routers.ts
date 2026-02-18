@@ -12,7 +12,7 @@ import {
   getPaymentByApplication, getNotificationsByUser, markNotificationRead, markAllNotificationsRead,
   getUnreadNotificationCount, createNotification, getPermitsByUser, getAllPermits, getAllPermitsFiltered,
   getDashboardStats, getApplicationsByServiceType, getMonthlyApplicationTrend,
-  getAllUsers, updateUserRole, updateUserStatus, getAuditLogs, createAuditLog,
+  getAllUsers, updateUserRole, updateUserStatus, getAuditLogs, getAuditLogsFiltered, createAuditLog,
   getSystemConfigs, upsertSystemConfig,
   addDocument, getDocumentsByApplication, deleteDocument,
   getAllApplicationsForExport, getAllPaymentsForExport, getAllPermitsForExport,
@@ -28,6 +28,9 @@ import {
   getReportsByStatusFiltered, getReportsByProvinceFiltered, getServiceByProvinceFiltered,
   getNotificationPreferences, upsertNotificationPreferences,
   createFeedback, getFeedbackByApplication, getFeedbackByUser, getAllFeedback, getFeedbackStats,
+  createSiteInspection, getSiteInspectionsByApplication, getSiteInspectionsByInspector,
+  getSiteInspectionsByApplicant, getAllSiteInspections, updateSiteInspection,
+  getSiteInspectionById, getUpcomingInspections,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
@@ -774,6 +777,19 @@ export const appRouter = router({
     auditLogs: adminProcedure.query(async () => {
       return getAuditLogs();
     }),
+    auditLogsFiltered: adminProcedure.input(z.object({
+      action: z.string().optional(),
+      resource: z.string().optional(),
+      userId: z.number().optional(),
+      search: z.string().optional(),
+      startDate: z.date().optional(),
+      endDate: z.date().optional(),
+      page: z.number().default(1),
+      pageSize: z.number().default(50),
+    })).query(async ({ input }) => {
+      const { page, pageSize, ...filters } = input;
+      return getAuditLogsFiltered({ ...filters, limit: pageSize, offset: (page - 1) * pageSize });
+    }),
     configs: adminProcedure.query(async () => {
       return getSystemConfigs();
     }),
@@ -871,10 +887,111 @@ export const appRouter = router({
       });
       return result;
     }),
-    vapidPublicKey: publicProcedure.query(() => {
+     vapidPublicKey: publicProcedure.query(() => {
       return { key: process.env.VAPID_PUBLIC_KEY || "" };
     }),
   }),
-});
 
+  inspection: router({
+    create: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      applicationNumber: z.string(),
+      applicantId: z.number(),
+      applicantName: z.string().optional(),
+      scheduledDate: z.date(),
+      scheduledEndDate: z.date().optional(),
+      location: z.string().optional(),
+      locationProvince: z.string().optional(),
+      locationDistrict: z.string().optional(),
+      notes: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const id = await createSiteInspection({
+        ...input,
+        inspectorId: ctx.user.id,
+        inspectorName: ctx.user.name || undefined,
+        applicantName: input.applicantName || undefined,
+      });
+      // Notify applicant
+      if (input.applicantId) {
+        const dateStr = input.scheduledDate.toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric" });
+        await createNotification({
+          userId: input.applicantId,
+          titleTh: "นัดหมายตรวจพื้นที่",
+          titleEn: "Site Inspection Scheduled",
+          messageTh: `เจ้าหน้าที่นัดตรวจพื้นที่สำหรับคำขอ ${input.applicationNumber} วันที่ ${dateStr}`,
+          messageEn: `Site inspection scheduled for application ${input.applicationNumber} on ${input.scheduledDate.toLocaleDateString("en-US")}`,
+          type: "inspection",
+        });
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "create", resource: "inspection",
+        resourceId: String(id), details: { applicationNumber: input.applicationNumber },
+      });
+      return { success: true, id };
+    }),
+    byApplication: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return getSiteInspectionsByApplication(input.applicationId);
+    }),
+    byInspector: protectedProcedure.query(async ({ ctx }) => {
+      return getSiteInspectionsByInspector(ctx.user.id);
+    }),
+    byApplicant: protectedProcedure.query(async ({ ctx }) => {
+      return getSiteInspectionsByApplicant(ctx.user.id);
+    }),
+    list: protectedProcedure.input(z.object({
+      status: z.string().optional(),
+      province: z.string().optional(),
+      search: z.string().optional(),
+      startDate: z.date().optional(),
+      endDate: z.date().optional(),
+      page: z.number().default(1),
+      pageSize: z.number().default(20),
+    })).query(async ({ input }) => {
+      const { page, pageSize, ...filters } = input;
+      return getAllSiteInspections({ ...filters, limit: pageSize, offset: (page - 1) * pageSize });
+    }),
+    update: protectedProcedure.input(z.object({
+      id: z.number(),
+      status: z.string().optional(),
+      result: z.string().optional(),
+      resultNotes: z.string().optional(),
+      scheduledDate: z.date().optional(),
+      scheduledEndDate: z.date().optional(),
+      notes: z.string().optional(),
+      location: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input;
+      await updateSiteInspection(id, data);
+      // If completed, notify applicant
+      if (data.status === "completed") {
+        const inspection = await getSiteInspectionById(id);
+        if (inspection) {
+          const resultText = data.result === "passed" ? "ผ่าน" : data.result === "failed" ? "ไม่ผ่าน" : "มีเงื่อนไข";
+          const resultTextEn = data.result === "passed" ? "Passed" : data.result === "failed" ? "Failed" : "Conditional";
+          await createNotification({
+            userId: inspection.applicantId,
+            titleTh: "ผลการตรวจพื้นที่",
+            titleEn: "Site Inspection Result",
+            messageTh: `การตรวจพื้นที่สำหรับคำขอ ${inspection.applicationNumber} เสร็จสิ้น ผล: ${resultText}`,
+            messageEn: `Site inspection for application ${inspection.applicationNumber} completed. Result: ${resultTextEn}`,
+            type: "inspection_result",
+          });
+        }
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update", resource: "inspection",
+        resourceId: String(id), details: data,
+      });
+      return { success: true };
+    }),
+    upcoming: protectedProcedure.input(z.object({ days: z.number().default(7) })).query(async ({ input }) => {
+      return getUpcomingInspections(input.days);
+    }),
+    getById: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      return getSiteInspectionById(input.id);
+    }),
+  }),
+});
 export type AppRouter = typeof appRouter;

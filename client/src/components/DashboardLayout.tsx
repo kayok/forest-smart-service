@@ -32,7 +32,7 @@ import { NotificationBell } from "./NotificationBell";
 import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
-  ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map,
+  ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
@@ -70,6 +70,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer" },
       { icon: ScrollText, labelKey: "nav.permits", path: "/permits" },
+      { icon: MapPin, labelKey: "nav.inspections", path: "/inspections" },
     ],
   },
   {
@@ -84,6 +85,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { icon: Users, labelKey: "nav.userManagement", path: "/admin", roles: ["admin"] },
       { icon: Shield, labelKey: "nav.rolePermissions", path: "/admin/permissions", roles: ["admin"] },
+      { icon: FileText, labelKey: "nav.auditLog", path: "/admin/audit-log", roles: ["admin"] },
     ],
   },
 ];

@@ -1,0 +1,23 @@
+CREATE TABLE `site_inspections` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`applicationId` int NOT NULL,
+	`applicationNumber` varchar(20) NOT NULL,
+	`inspectorId` int NOT NULL,
+	`inspectorName` varchar(255),
+	`applicantId` int NOT NULL,
+	`applicantName` varchar(255),
+	`scheduledDate` timestamp NOT NULL,
+	`scheduledEndDate` timestamp,
+	`location` text,
+	`locationProvince` varchar(100),
+	`locationDistrict` varchar(100),
+	`notes` text,
+	`status` enum('scheduled','confirmed','in_progress','completed','cancelled','rescheduled') NOT NULL DEFAULT 'scheduled',
+	`result` enum('passed','failed','conditional','pending') DEFAULT 'pending',
+	`resultNotes` text,
+	`resultPhotos` json,
+	`completedAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `site_inspections_id` PRIMARY KEY(`id`)
+);
