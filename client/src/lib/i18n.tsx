@@ -1,0 +1,252 @@
+import { createContext, useContext, useState, useCallback, ReactNode, useEffect } from "react";
+
+export type Language = "th" | "en";
+
+type TranslationMap = Record<string, Record<Language, string>>;
+
+const translations: TranslationMap = {
+  // App
+  "app.title": { th: "ระบบบริการอัจฉริยะ กรมป่าไม้", en: "Forest Smart Service Platform" },
+  "app.subtitle": { th: "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม", en: "Royal Forest Department, Ministry of Natural Resources and Environment" },
+  "app.version": { th: "เวอร์ชัน 1.0", en: "Version 1.0" },
+
+  // Navigation
+  "nav.home": { th: "หน้าหลัก", en: "Home" },
+  "nav.services": { th: "บริการ", en: "Services" },
+  "nav.myApplications": { th: "คำขอของฉัน", en: "My Applications" },
+  "nav.newApplication": { th: "ยื่นคำขอใหม่", en: "New Application" },
+  "nav.payments": { th: "ชำระเงิน", en: "Payments" },
+  "nav.notifications": { th: "การแจ้งเตือน", en: "Notifications" },
+  "nav.dashboard": { th: "แดชบอร์ด", en: "Dashboard" },
+  "nav.officerPanel": { th: "ระบบเจ้าหน้าที่", en: "Officer Panel" },
+  "nav.pendingReview": { th: "รอพิจารณา", en: "Pending Review" },
+  "nav.allApplications": { th: "คำขอทั้งหมด", en: "All Applications" },
+  "nav.permits": { th: "ใบอนุญาต", en: "Permits" },
+  "nav.admin": { th: "จัดการระบบ", en: "Administration" },
+  "nav.users": { th: "จัดการผู้ใช้", en: "User Management" },
+  "nav.roles": { th: "สิทธิ์และบทบาท", en: "Roles & Permissions" },
+  "nav.auditLog": { th: "บันทึกการใช้งาน", en: "Audit Log" },
+  "nav.settings": { th: "ตั้งค่าระบบ", en: "System Settings" },
+  "nav.reports": { th: "รายงาน", en: "Reports" },
+
+  // Auth
+  "auth.signIn": { th: "เข้าสู่ระบบ", en: "Sign In" },
+  "auth.signOut": { th: "ออกจากระบบ", en: "Sign Out" },
+  "auth.signInTitle": { th: "เข้าสู่ระบบเพื่อดำเนินการต่อ", en: "Sign in to continue" },
+  "auth.signInDesc": { th: "กรุณาเข้าสู่ระบบเพื่อเข้าถึงบริการของกรมป่าไม้", en: "Please sign in to access Royal Forest Department services" },
+  "auth.profile": { th: "โปรไฟล์", en: "Profile" },
+
+  // Services
+  "service.section_4_1_bangkok": { th: "ม.4(1) กรุงเทพฯ - ขออนุญาตทำประโยชน์ในเขตป่า", en: "Sec.4(1) Bangkok - Forest Area Utilization Permit" },
+  "service.section_4_1_regional": { th: "ม.4(1) ภูมิภาค - ขออนุญาตทำประโยชน์ในเขตป่า", en: "Sec.4(1) Regional - Forest Area Utilization Permit" },
+  "service.section_13_1": { th: "ม.13/1 - ขอใช้พื้นที่ป่าสงวนของส่วนราชการ", en: "Sec.13/1 - Government Agency Forest Reserve Use" },
+  "service.section_16": { th: "ม.16 - ขออนุญาตเข้าทำประโยชน์ในเขตป่าสงวน", en: "Sec.16 - Forest Reserve Utilization Permit" },
+  "service.section_17": { th: "ม.17 - ขออนุญาตศึกษาหรือวิจัยในเขตป่าสงวน", en: "Sec.17 - Forest Reserve Research Permit" },
+  "service.section_18": { th: "ม.18 - ขออนุญาตใช้ประโยชน์ในเขตป่าสงวน", en: "Sec.18 - Forest Reserve Use Permit" },
+  "service.section_20": { th: "ม.20 - ขออนุญาตปลูกสร้างสวนป่า", en: "Sec.20 - Forest Plantation Permit" },
+  "service.section_4_1_bangkok.short": { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) BKK" },
+  "service.section_4_1_regional.short": { th: "ม.4(1) ภูมิภาค", en: "Sec.4(1) Regional" },
+  "service.section_13_1.short": { th: "ม.13/1", en: "Sec.13/1" },
+  "service.section_16.short": { th: "ม.16", en: "Sec.16" },
+  "service.section_17.short": { th: "ม.17", en: "Sec.17" },
+  "service.section_18.short": { th: "ม.18", en: "Sec.18" },
+  "service.section_20.short": { th: "ม.20", en: "Sec.20" },
+
+  // Status
+  "status.draft": { th: "ร่าง", en: "Draft" },
+  "status.submitted": { th: "ยื่นแล้ว", en: "Submitted" },
+  "status.under_review": { th: "อยู่ระหว่างพิจารณา", en: "Under Review" },
+  "status.additional_docs_required": { th: "ขอเอกสารเพิ่มเติม", en: "Additional Docs Required" },
+  "status.officer_approved": { th: "เจ้าหน้าที่อนุมัติ", en: "Officer Approved" },
+  "status.governor_review": { th: "ผู้ว่าฯ พิจารณา", en: "Governor Review" },
+  "status.governor_approved": { th: "ผู้ว่าฯ อนุมัติ", en: "Governor Approved" },
+  "status.committee_review": { th: "คณะกรรมการพิจารณา", en: "Committee Review" },
+  "status.committee_approved": { th: "คณะกรรมการอนุมัติ", en: "Committee Approved" },
+  "status.payment_pending": { th: "รอชำระเงิน", en: "Payment Pending" },
+  "status.payment_completed": { th: "ชำระเงินแล้ว", en: "Payment Completed" },
+  "status.permit_issued": { th: "ออกใบอนุญาตแล้ว", en: "Permit Issued" },
+  "status.rejected": { th: "ปฏิเสธ", en: "Rejected" },
+  "status.cancelled": { th: "ยกเลิก", en: "Cancelled" },
+  "status.expired": { th: "หมดอายุ", en: "Expired" },
+
+  // Common
+  "common.search": { th: "ค้นหา", en: "Search" },
+  "common.filter": { th: "กรอง", en: "Filter" },
+  "common.save": { th: "บันทึก", en: "Save" },
+  "common.cancel": { th: "ยกเลิก", en: "Cancel" },
+  "common.submit": { th: "ยื่นคำขอ", en: "Submit" },
+  "common.approve": { th: "อนุมัติ", en: "Approve" },
+  "common.reject": { th: "ปฏิเสธ", en: "Reject" },
+  "common.return": { th: "ส่งกลับแก้ไข", en: "Return for Revision" },
+  "common.delete": { th: "ลบ", en: "Delete" },
+  "common.edit": { th: "แก้ไข", en: "Edit" },
+  "common.view": { th: "ดูรายละเอียด", en: "View Details" },
+  "common.download": { th: "ดาวน์โหลด", en: "Download" },
+  "common.upload": { th: "อัปโหลด", en: "Upload" },
+  "common.back": { th: "กลับ", en: "Back" },
+  "common.next": { th: "ถัดไป", en: "Next" },
+  "common.previous": { th: "ก่อนหน้า", en: "Previous" },
+  "common.loading": { th: "กำลังโหลด...", en: "Loading..." },
+  "common.noData": { th: "ไม่มีข้อมูล", en: "No data" },
+  "common.all": { th: "ทั้งหมด", en: "All" },
+  "common.export": { th: "ส่งออก", en: "Export" },
+  "common.print": { th: "พิมพ์", en: "Print" },
+  "common.date": { th: "วันที่", en: "Date" },
+  "common.actions": { th: "การดำเนินการ", en: "Actions" },
+  "common.status": { th: "สถานะ", en: "Status" },
+  "common.type": { th: "ประเภท", en: "Type" },
+  "common.comingSoon": { th: "เร็วๆ นี้", en: "Coming Soon" },
+
+  // Form
+  "form.applicantInfo": { th: "ข้อมูลผู้ยื่นคำขอ", en: "Applicant Information" },
+  "form.applicantType": { th: "ประเภทผู้ยื่น", en: "Applicant Type" },
+  "form.individual": { th: "บุคคลธรรมดา", en: "Individual" },
+  "form.juristic": { th: "นิติบุคคล", en: "Juristic Person" },
+  "form.fullName": { th: "ชื่อ-นามสกุล", en: "Full Name" },
+  "form.citizenId": { th: "เลขประจำตัวประชาชน", en: "Citizen ID" },
+  "form.companyName": { th: "ชื่อบริษัท/หน่วยงาน", en: "Company/Organization Name" },
+  "form.phone": { th: "เบอร์โทรศัพท์", en: "Phone Number" },
+  "form.email": { th: "อีเมล", en: "Email" },
+  "form.address": { th: "ที่อยู่", en: "Address" },
+  "form.locationInfo": { th: "ข้อมูลพื้นที่", en: "Location Information" },
+  "form.province": { th: "จังหวัด", en: "Province" },
+  "form.district": { th: "อำเภอ", en: "District" },
+  "form.subdistrict": { th: "ตำบล", en: "Sub-district" },
+  "form.forestArea": { th: "ชื่อป่า/เขตป่า", en: "Forest Area Name" },
+  "form.areaSize": { th: "ขนาดพื้นที่ (ไร่)", en: "Area Size (Rai)" },
+  "form.purpose": { th: "วัตถุประสงค์", en: "Purpose" },
+  "form.duration": { th: "ระยะเวลา (ปี)", en: "Duration (Years)" },
+  "form.attachments": { th: "เอกสารแนบ", en: "Attachments" },
+  "form.requiredDocs": { th: "เอกสารที่ต้องแนบ", en: "Required Documents" },
+
+  // Dashboard
+  "dashboard.title": { th: "แดชบอร์ดผู้บริหาร", en: "Executive Dashboard" },
+  "dashboard.totalApplications": { th: "คำขอทั้งหมด", en: "Total Applications" },
+  "dashboard.pendingReview": { th: "รอพิจารณา", en: "Pending Review" },
+  "dashboard.approved": { th: "อนุมัติแล้ว", en: "Approved" },
+  "dashboard.activePermits": { th: "ใบอนุญาตที่ใช้งาน", en: "Active Permits" },
+  "dashboard.revenueCollected": { th: "รายได้ที่จัดเก็บ", en: "Revenue Collected" },
+  "dashboard.applicationTrend": { th: "แนวโน้มคำขอ", en: "Application Trend" },
+  "dashboard.byServiceType": { th: "ตามประเภทบริการ", en: "By Service Type" },
+  "dashboard.byProvince": { th: "ตามจังหวัด", en: "By Province" },
+  "dashboard.recentApplications": { th: "คำขอล่าสุด", en: "Recent Applications" },
+  "dashboard.slaCompliance": { th: "การปฏิบัติตาม SLA", en: "SLA Compliance" },
+
+  // Payment
+  "payment.title": { th: "ชำระค่าธรรมเนียม", en: "Fee Payment" },
+  "payment.fee": { th: "ค่าธรรมเนียม", en: "Fee" },
+  "payment.royalty": { th: "ค่าภาคหลวง", en: "Royalty" },
+  "payment.compensation": { th: "ค่าตอบแทน", en: "Compensation" },
+  "payment.total": { th: "ยอดรวม", en: "Total" },
+  "payment.qrCode": { th: "ชำระผ่าน QR Code", en: "Pay via QR Code" },
+  "payment.installment": { th: "แบ่งชำระ", en: "Installment" },
+  "payment.fullPayment": { th: "ชำระเต็มจำนวน", en: "Full Payment" },
+  "payment.receipt": { th: "ใบเสร็จรับเงิน", en: "Receipt" },
+  "payment.downloadReceipt": { th: "ดาวน์โหลดใบเสร็จ", en: "Download Receipt" },
+  "payment.baht": { th: "บาท", en: "THB" },
+
+  // Roles
+  "role.citizen": { th: "ประชาชน", en: "Citizen" },
+  "role.officer": { th: "เจ้าหน้าที่", en: "Officer" },
+  "role.governor": { th: "ผู้ว่าราชการจังหวัด", en: "Governor" },
+  "role.committee": { th: "คณะกรรมการ", en: "Committee" },
+  "role.admin": { th: "ผู้ดูแลระบบ", en: "Administrator" },
+
+  // Landing
+  "landing.hero.title": { th: "ระบบบริการอัจฉริยะ", en: "Smart Service Platform" },
+  "landing.hero.subtitle": { th: "กรมป่าไม้", en: "Royal Forest Department" },
+  "landing.hero.desc": { th: "ยื่นคำขออนุญาตใช้ประโยชน์ในพื้นที่ป่าไม้ออนไลน์ ครบทุกบริการในที่เดียว สะดวก รวดเร็ว โปร่งใส", en: "Apply for forest area utilization permits online. All services in one place - convenient, fast, and transparent." },
+  "landing.hero.cta": { th: "เริ่มยื่นคำขอ", en: "Start Application" },
+  "landing.hero.learnMore": { th: "ดูบริการทั้งหมด", en: "View All Services" },
+  "landing.services.title": { th: "บริการทั้ง 7 ประเภท", en: "All 7 Service Types" },
+  "landing.services.subtitle": { th: "ครอบคลุมทุกการขออนุญาตตามกฎหมายป่าไม้", en: "Covering all permits under forest law" },
+  "landing.features.title": { th: "ทำไมต้องใช้ระบบนี้", en: "Why Use This System" },
+  "landing.features.online": { th: "ยื่นออนไลน์ 24/7", en: "Online 24/7" },
+  "landing.features.onlineDesc": { th: "ยื่นคำขอได้ทุกที่ทุกเวลา ไม่ต้องเดินทาง", en: "Apply anytime, anywhere without travel" },
+  "landing.features.track": { th: "ติดตามสถานะ", en: "Track Status" },
+  "landing.features.trackDesc": { th: "ตรวจสอบความคืบหน้าแบบเรียลไทม์", en: "Check progress in real-time" },
+  "landing.features.payment": { th: "ชำระเงินออนไลน์", en: "Online Payment" },
+  "landing.features.paymentDesc": { th: "ชำระค่าธรรมเนียมผ่าน QR Code PromptPay", en: "Pay fees via QR Code PromptPay" },
+  "landing.features.secure": { th: "ปลอดภัย", en: "Secure" },
+  "landing.features.secureDesc": { th: "ระบบรักษาความปลอดภัยตามมาตรฐานสากล", en: "International standard security" },
+  "landing.stats.applications": { th: "คำขอที่ดำเนินการ", en: "Applications Processed" },
+  "landing.stats.permits": { th: "ใบอนุญาตที่ออก", en: "Permits Issued" },
+  "landing.stats.users": { th: "ผู้ใช้งานระบบ", en: "System Users" },
+  "landing.stats.provinces": { th: "จังหวัดที่ให้บริการ", en: "Provinces Served" },
+
+  // Officer
+  "officer.inbox": { th: "กล่องงาน", en: "Inbox" },
+  "officer.review": { th: "ตรวจสอบคำขอ", en: "Review Application" },
+  "officer.assignTo": { th: "มอบหมายให้", en: "Assign To" },
+  "officer.forward": { th: "ส่งต่อ", en: "Forward" },
+  "officer.forwardGovernor": { th: "ส่งผู้ว่าฯ พิจารณา", en: "Forward to Governor" },
+  "officer.forwardCommittee": { th: "ส่งคณะกรรมการพิจารณา", en: "Forward to Committee" },
+  "officer.comment": { th: "ความเห็น", en: "Comment" },
+  "officer.history": { th: "ประวัติการดำเนินการ", en: "Action History" },
+
+  // Admin
+  "admin.userManagement": { th: "จัดการผู้ใช้", en: "User Management" },
+  "admin.roleManagement": { th: "จัดการบทบาท", en: "Role Management" },
+  "admin.auditLog": { th: "บันทึกการใช้งาน", en: "Audit Log" },
+  "admin.systemConfig": { th: "ตั้งค่าระบบ", en: "System Configuration" },
+  "admin.addUser": { th: "เพิ่มผู้ใช้", en: "Add User" },
+  "admin.editUser": { th: "แก้ไขผู้ใช้", en: "Edit User" },
+  "admin.title": { th: "จัดการระบบ", en: "Administration" },
+  "admin.users": { th: "ผู้ใช้งาน", en: "Users" },
+  "admin.role": { th: "บทบาท", en: "Role" },
+  "admin.actions": { th: "การดำเนินการ", en: "Actions" },
+  "notification.title": { th: "การแจ้งเตือน", en: "Notifications" },
+  "payment.payNow": { th: "ชำระเงิน", en: "Pay Now" },
+  "payment.qrPromptPay": { th: "ชำระผ่าน QR PromptPay", en: "Pay via QR PromptPay" },
+  "common.close": { th: "ปิด", en: "Close" },
+};
+
+type I18nContextType = {
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  t: (key: string) => string;
+};
+
+const I18nContext = createContext<I18nContextType>({
+  language: "th",
+  setLanguage: () => {},
+  t: (key: string) => key,
+});
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguageState] = useState<Language>(() => {
+    const saved = localStorage.getItem("forest-lang");
+    return (saved === "en" ? "en" : "th") as Language;
+  });
+
+  const setLanguage = useCallback((lang: Language) => {
+    setLanguageState(lang);
+    localStorage.setItem("forest-lang", lang);
+    document.documentElement.lang = lang;
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  const t = useCallback(
+    (key: string): string => {
+      const entry = translations[key];
+      if (!entry) return key;
+      return entry[language] || entry.th || key;
+    },
+    [language]
+  );
+
+  return (
+    <I18nContext.Provider value={{ language, setLanguage, t }}>
+      {children}
+    </I18nContext.Provider>
+  );
+}
+
+export function useI18n() {
+  return useContext(I18nContext);
+}
+
+export { translations };

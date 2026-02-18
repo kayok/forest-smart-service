@@ -1,92 +1,286 @@
-import { eq } from "drizzle-orm";
+import { eq, desc, and, sql, count, like, or, inArray, gte, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import {
+  InsertUser, users, applications, applicationWorkflow, applicationDocuments,
+  payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
+import type { ServiceType, ApplicationStatus } from "../shared/services";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
-    try {
-      _db = drizzle(process.env.DATABASE_URL);
-    } catch (error) {
-      console.warn("[Database] Failed to connect:", error);
-      _db = null;
-    }
+    try { _db = drizzle(process.env.DATABASE_URL); }
+    catch (error) { console.warn("[Database] Failed to connect:", error); _db = null; }
   }
   return _db;
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {
-  if (!user.openId) {
-    throw new Error("User openId is required for upsert");
-  }
-
+  if (!user.openId) throw new Error("User openId is required for upsert");
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot upsert user: database not available");
-    return;
-  }
-
+  if (!db) { console.warn("[Database] Cannot upsert user: database not available"); return; }
   try {
-    const values: InsertUser = {
-      openId: user.openId,
-    };
+    const values: InsertUser = { openId: user.openId };
     const updateSet: Record<string, unknown> = {};
-
     const textFields = ["name", "email", "loginMethod"] as const;
     type TextField = (typeof textFields)[number];
-
     const assignNullable = (field: TextField) => {
-      const value = user[field];
-      if (value === undefined) return;
-      const normalized = value ?? null;
-      values[field] = normalized;
-      updateSet[field] = normalized;
+      const value = user[field]; if (value === undefined) return;
+      const normalized = value ?? null; values[field] = normalized; updateSet[field] = normalized;
     };
-
     textFields.forEach(assignNullable);
-
-    if (user.lastSignedIn !== undefined) {
-      values.lastSignedIn = user.lastSignedIn;
-      updateSet.lastSignedIn = user.lastSignedIn;
-    }
-    if (user.role !== undefined) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
-    }
-
-    if (!values.lastSignedIn) {
-      values.lastSignedIn = new Date();
-    }
-
-    if (Object.keys(updateSet).length === 0) {
-      updateSet.lastSignedIn = new Date();
-    }
-
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
-      set: updateSet,
-    });
-  } catch (error) {
-    console.error("[Database] Failed to upsert user:", error);
-    throw error;
-  }
+    if (user.lastSignedIn !== undefined) { values.lastSignedIn = user.lastSignedIn; updateSet.lastSignedIn = user.lastSignedIn; }
+    if (user.role !== undefined) { values.role = user.role; updateSet.role = user.role; }
+    else if (user.openId === ENV.ownerOpenId) { values.role = 'admin'; updateSet.role = 'admin'; }
+    if (!values.lastSignedIn) values.lastSignedIn = new Date();
+    if (Object.keys(updateSet).length === 0) updateSet.lastSignedIn = new Date();
+    await db.insert(users).values(values).onDuplicateKeyUpdate({ set: updateSet });
+  } catch (error) { console.error("[Database] Failed to upsert user:", error); throw error; }
 }
 
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot get user: database not available");
-    return undefined;
-  }
-
+  if (!db) return undefined;
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
-
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ─── Application Helpers ───
+function generateAppNumber() {
+  const now = new Date();
+  const y = now.getFullYear().toString().slice(-2);
+  const m = (now.getMonth() + 1).toString().padStart(2, "0");
+  const rand = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
+  return `FSS${y}${m}-${rand}`;
+}
+
+export async function createApplication(data: {
+  applicantId: number; serviceType: ServiceType; applicantType?: string;
+  applicantName?: string; companyName?: string; purpose?: string;
+  locationProvince?: string; locationDistrict?: string; locationSubdistrict?: string;
+  forestAreaName?: string; areaSize?: number; permitDuration?: number; formData?: any;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const appNumber = generateAppNumber();
+  const slaDeadline = new Date(); slaDeadline.setDate(slaDeadline.getDate() + 90);
+  await db.insert(applications).values({
+    applicationNumber: appNumber,
+    applicantId: data.applicantId,
+    serviceType: data.serviceType,
+    status: "submitted",
+    applicantType: (data.applicantType as any) || "individual",
+    applicantName: data.applicantName,
+    companyName: data.companyName,
+    purpose: data.purpose,
+    locationProvince: data.locationProvince,
+    locationDistrict: data.locationDistrict,
+    locationSubdistrict: data.locationSubdistrict,
+    forestAreaName: data.forestAreaName,
+    areaSize: data.areaSize?.toString(),
+    permitDuration: data.permitDuration,
+    formData: data.formData,
+    slaDeadline,
+    submittedAt: new Date(),
+  });
+  return { applicationNumber: appNumber };
+}
+
+export async function getApplicationsByUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applications).where(eq(applications.applicantId, userId)).orderBy(desc(applications.createdAt));
+}
+
+export async function getApplicationById(id: number) {
+  const db = await getDb(); if (!db) return undefined;
+  const result = await db.select().from(applications).where(eq(applications.id, id)).limit(1);
+  return result[0];
+}
+
+export async function getAllApplications(filters?: { status?: string; serviceType?: string; search?: string }) {
+  const db = await getDb(); if (!db) return [];
+  const conditions = [];
+  if (filters?.status && filters.status !== "all") conditions.push(eq(applications.status, filters.status as any));
+  if (filters?.serviceType && filters.serviceType !== "all") conditions.push(eq(applications.serviceType, filters.serviceType as any));
+  if (filters?.search) conditions.push(or(like(applications.applicationNumber, `%${filters.search}%`), like(applications.applicantName, `%${filters.search}%`)));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  return db.select().from(applications).where(where).orderBy(desc(applications.createdAt)).limit(200);
+}
+
+export async function updateApplicationStatus(id: number, status: ApplicationStatus, actionBy: number, actionByRole: string, actionType: string, comments?: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const app = await getApplicationById(id); if (!app) throw new Error("Application not found");
+  await db.update(applications).set({
+    status,
+    ...(status === "permit_issued" ? { completedAt: new Date() } : {}),
+  }).where(eq(applications.id, id));
+  await db.insert(applicationWorkflow).values({
+    applicationId: id, fromStatus: app.status, toStatus: status,
+    actionBy, actionByRole, actionType, comments,
+  });
+  return { success: true };
+}
+
+export async function getWorkflowHistory(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applicationWorkflow).where(eq(applicationWorkflow.applicationId, applicationId)).orderBy(desc(applicationWorkflow.createdAt));
+}
+
+// ─── Payment Helpers ───
+function generatePaymentNumber() {
+  const now = new Date();
+  const y = now.getFullYear().toString().slice(-2);
+  const m = (now.getMonth() + 1).toString().padStart(2, "0");
+  const rand = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
+  return `PAY${y}${m}-${rand}`;
+}
+
+export async function createPayment(data: {
+  applicationId: number; feeAmount: number; royaltyAmount: number;
+  compensationAmount: number; installmentPlan?: boolean; totalInstallments?: number;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const total = data.feeAmount + data.royaltyAmount + data.compensationAmount;
+  const paymentNumber = generatePaymentNumber();
+  await db.insert(payments).values({
+    applicationId: data.applicationId, paymentNumber, totalAmount: total.toString(),
+    feeAmount: data.feeAmount.toString(), royaltyAmount: data.royaltyAmount.toString(),
+    compensationAmount: data.compensationAmount.toString(),
+    installmentPlan: data.installmentPlan || false,
+    totalInstallments: data.totalInstallments || 1,
+  });
+  return { paymentNumber, totalAmount: total };
+}
+
+export async function getPaymentsByUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  const userApps = await db.select({ id: applications.id }).from(applications).where(eq(applications.applicantId, userId));
+  if (userApps.length === 0) return [];
+  const appIds = userApps.map(a => a.id);
+  return db.select().from(payments).where(inArray(payments.applicationId, appIds)).orderBy(desc(payments.createdAt));
+}
+
+export async function getPaymentByApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return undefined;
+  const result = await db.select().from(payments).where(eq(payments.applicationId, applicationId)).limit(1);
+  return result[0];
+}
+
+// ─── Notification Helpers ───
+export async function createNotification(data: {
+  userId: number; type: string; titleTh: string; titleEn: string;
+  messageTh: string; messageEn: string; relatedApplicationId?: number;
+}) {
+  const db = await getDb(); if (!db) return;
+  await db.insert(notifications).values({
+    userId: data.userId, type: data.type as any,
+    titleTh: data.titleTh, titleEn: data.titleEn,
+    messageTh: data.messageTh, messageEn: data.messageEn,
+    relatedApplicationId: data.relatedApplicationId,
+  });
+}
+
+export async function getNotificationsByUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(50);
+}
+
+export async function markNotificationRead(id: number) {
+  const db = await getDb(); if (!db) return;
+  await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
+}
+
+export async function getUnreadNotificationCount(userId: number) {
+  const db = await getDb(); if (!db) return 0;
+  const result = await db.select({ count: count() }).from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+  return result[0]?.count || 0;
+}
+
+// ─── Permit Helpers ───
+export async function getPermitsByUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(permits).where(eq(permits.holderId, userId)).orderBy(desc(permits.createdAt));
+}
+
+export async function getAllPermits() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(permits).orderBy(desc(permits.createdAt)).limit(200);
+}
+
+// ─── Dashboard Helpers ───
+export async function getDashboardStats() {
+  const db = await getDb(); if (!db) return { total: 0, pending: 0, approved: 0, permits: 0, revenue: 0 };
+  const [totalResult] = await db.select({ count: count() }).from(applications);
+  const [pendingResult] = await db.select({ count: count() }).from(applications).where(
+    inArray(applications.status, ["submitted", "under_review", "governor_review", "committee_review"])
+  );
+  const [approvedResult] = await db.select({ count: count() }).from(applications).where(
+    inArray(applications.status, ["permit_issued", "payment_completed", "committee_approved", "governor_approved", "officer_approved"])
+  );
+  const [permitResult] = await db.select({ count: count() }).from(permits);
+  const [revenueResult] = await db.select({ total: sql<number>`COALESCE(SUM(totalAmount), 0)` }).from(payments).where(eq(payments.status, "completed"));
+  return {
+    total: totalResult?.count || 0,
+    pending: pendingResult?.count || 0,
+    approved: approvedResult?.count || 0,
+    permits: permitResult?.count || 0,
+    revenue: Number(revenueResult?.total) || 0,
+  };
+}
+
+export async function getApplicationsByServiceType() {
+  const db = await getDb(); if (!db) return [];
+  return db.select({ serviceType: applications.serviceType, count: count() })
+    .from(applications).groupBy(applications.serviceType);
+}
+
+export async function getMonthlyApplicationTrend() {
+  const db = await getDb(); if (!db) return [];
+  return db.select({
+    month: sql<string>`DATE_FORMAT(createdAt, '%Y-%m')`,
+    count: count(),
+  }).from(applications).groupBy(sql`DATE_FORMAT(createdAt, '%Y-%m')`).orderBy(sql`DATE_FORMAT(createdAt, '%Y-%m')`).limit(12);
+}
+
+// ─── Audit Log Helpers ───
+export async function createAuditLog(data: {
+  userId?: number; userName?: string; action: string; resource: string;
+  resourceId?: string; details?: any; ipAddress?: string; userAgent?: string;
+}) {
+  const db = await getDb(); if (!db) return;
+  await db.insert(auditLogs).values(data);
+}
+
+export async function getAuditLogs(limit = 100) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit);
+}
+
+// ─── User Management Helpers ───
+export async function getAllUsers() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(users).orderBy(desc(users.createdAt));
+}
+
+export async function updateUserRole(userId: number, role: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(users).set({ role: role as any }).where(eq(users.id, userId));
+}
+
+export async function updateUserStatus(userId: number, isActive: boolean) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(users).set({ isActive }).where(eq(users.id, userId));
+}
+
+// ─── System Config Helpers ───
+export async function getSystemConfigs() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(systemConfig);
+}
+
+export async function upsertSystemConfig(key: string, value: string, description?: string, updatedBy?: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.insert(systemConfig).values({ configKey: key, configValue: value, description, updatedBy })
+    .onDuplicateKeyUpdate({ set: { configValue: value, description, updatedBy } });
+}

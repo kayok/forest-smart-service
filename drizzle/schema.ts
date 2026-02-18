@@ -1,28 +1,198 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, boolean, decimal, json } from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
+  phone: varchar("phone", { length: 20 }),
+  citizenId: varchar("citizenId", { length: 13 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  role: mysqlEnum("role", ["citizen", "officer", "governor", "committee", "admin"]).default("citizen").notNull(),
+  department: varchar("department", { length: 255 }),
+  position: varchar("position", { length: 255 }),
+  province: varchar("province", { length: 100 }),
+  isActive: boolean("isActive").default(true).notNull(),
+  twoFactorEnabled: boolean("twoFactorEnabled").default(false),
+  lastPasswordChange: timestamp("lastPasswordChange"),
+  failedLoginAttempts: int("failedLoginAttempts").default(0),
+  lockedUntil: timestamp("lockedUntil"),
+  preferredLanguage: varchar("preferredLanguage", { length: 5 }).default("th"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 });
 
+export const applications = mysqlTable("applications", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationNumber: varchar("applicationNumber", { length: 20 }).notNull().unique(),
+  applicantId: int("applicantId").notNull(),
+  serviceType: mysqlEnum("serviceType", [
+    "section_4_1_bangkok",
+    "section_4_1_regional",
+    "section_13_1",
+    "section_16",
+    "section_17",
+    "section_18",
+    "section_20"
+  ]).notNull(),
+  status: mysqlEnum("status", [
+    "draft",
+    "submitted",
+    "under_review",
+    "additional_docs_required",
+    "officer_approved",
+    "governor_review",
+    "governor_approved",
+    "committee_review",
+    "committee_approved",
+    "payment_pending",
+    "payment_completed",
+    "permit_issued",
+    "rejected",
+    "cancelled",
+    "expired"
+  ]).default("draft").notNull(),
+  formData: json("formData"),
+  applicantName: varchar("applicantName", { length: 255 }),
+  applicantType: mysqlEnum("applicantType", ["individual", "juristic"]).default("individual"),
+  companyName: varchar("companyName", { length: 255 }),
+  purpose: text("purpose"),
+  locationProvince: varchar("locationProvince", { length: 100 }),
+  locationDistrict: varchar("locationDistrict", { length: 100 }),
+  locationSubdistrict: varchar("locationSubdistrict", { length: 100 }),
+  areaSize: decimal("areaSize", { precision: 12, scale: 2 }),
+  areaSizeUnit: varchar("areaSizeUnit", { length: 20 }).default("rai"),
+  forestAreaName: varchar("forestAreaName", { length: 255 }),
+  permitDuration: int("permitDuration"),
+  permitDurationUnit: varchar("permitDurationUnit", { length: 20 }).default("years"),
+  currentOfficerId: int("currentOfficerId"),
+  assignedAt: timestamp("assignedAt"),
+  slaDeadline: timestamp("slaDeadline"),
+  qualificationVerified: boolean("qualificationVerified").default(false),
+  qualificationResult: json("qualificationResult"),
+  notes: text("notes"),
+  rejectionReason: text("rejectionReason"),
+  submittedAt: timestamp("submittedAt"),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const applicationDocuments = mysqlTable("application_documents", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  documentType: varchar("documentType", { length: 100 }).notNull(),
+  fileName: varchar("fileName", { length: 255 }).notNull(),
+  fileUrl: text("fileUrl").notNull(),
+  fileKey: varchar("fileKey", { length: 500 }).notNull(),
+  fileSize: int("fileSize"),
+  mimeType: varchar("mimeType", { length: 100 }),
+  uploadedBy: int("uploadedBy").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const applicationWorkflow = mysqlTable("application_workflow", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  fromStatus: varchar("fromStatus", { length: 50 }).notNull(),
+  toStatus: varchar("toStatus", { length: 50 }).notNull(),
+  actionBy: int("actionBy").notNull(),
+  actionByRole: varchar("actionByRole", { length: 50 }).notNull(),
+  actionType: varchar("actionType", { length: 50 }).notNull(),
+  comments: text("comments"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const payments = mysqlTable("payments", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  paymentNumber: varchar("paymentNumber", { length: 20 }).notNull().unique(),
+  totalAmount: decimal("totalAmount", { precision: 12, scale: 2 }).notNull(),
+  feeAmount: decimal("feeAmount", { precision: 12, scale: 2 }).default("0"),
+  royaltyAmount: decimal("royaltyAmount", { precision: 12, scale: 2 }).default("0"),
+  compensationAmount: decimal("compensationAmount", { precision: 12, scale: 2 }).default("0"),
+  status: mysqlEnum("status", ["pending", "partial", "completed", "refunded", "cancelled"]).default("pending").notNull(),
+  paymentMethod: varchar("paymentMethod", { length: 50 }),
+  installmentPlan: boolean("installmentPlan").default(false),
+  totalInstallments: int("totalInstallments").default(1),
+  paidInstallments: int("paidInstallments").default(0),
+  qrCodeData: text("qrCodeData"),
+  receiptUrl: text("receiptUrl"),
+  paidAt: timestamp("paidAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const paymentInstallments = mysqlTable("payment_installments", {
+  id: int("id").autoincrement().primaryKey(),
+  paymentId: int("paymentId").notNull(),
+  installmentNumber: int("installmentNumber").notNull(),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  dueDate: timestamp("dueDate").notNull(),
+  status: mysqlEnum("status", ["pending", "paid", "overdue"]).default("pending").notNull(),
+  paidAt: timestamp("paidAt"),
+  transactionRef: varchar("transactionRef", { length: 100 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const notifications = mysqlTable("notifications", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  type: mysqlEnum("type", ["status_change", "sla_warning", "permit_expiry", "payment_due", "system", "document_request"]).notNull(),
+  titleTh: varchar("titleTh", { length: 255 }).notNull(),
+  titleEn: varchar("titleEn", { length: 255 }).notNull(),
+  messageTh: text("messageTh").notNull(),
+  messageEn: text("messageEn").notNull(),
+  relatedApplicationId: int("relatedApplicationId"),
+  isRead: boolean("isRead").default(false).notNull(),
+  channel: varchar("channel", { length: 20 }).default("in_app"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const auditLogs = mysqlTable("audit_logs", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId"),
+  userName: varchar("userName", { length: 255 }),
+  action: varchar("action", { length: 100 }).notNull(),
+  resource: varchar("resource", { length: 100 }).notNull(),
+  resourceId: varchar("resourceId", { length: 50 }),
+  details: json("details"),
+  ipAddress: varchar("ipAddress", { length: 45 }),
+  userAgent: text("userAgent"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const permits = mysqlTable("permits", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  permitNumber: varchar("permitNumber", { length: 30 }).notNull().unique(),
+  serviceType: varchar("serviceType", { length: 50 }).notNull(),
+  holderName: varchar("holderName", { length: 255 }).notNull(),
+  holderId: int("holderId").notNull(),
+  issuedDate: timestamp("issuedDate").notNull(),
+  expiryDate: timestamp("expiryDate"),
+  status: mysqlEnum("status", ["active", "expired", "revoked", "renewed"]).default("active").notNull(),
+  permitDocumentUrl: text("permitDocumentUrl"),
+  issuedBy: int("issuedBy").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const systemConfig = mysqlTable("system_config", {
+  id: int("id").autoincrement().primaryKey(),
+  configKey: varchar("configKey", { length: 100 }).notNull().unique(),
+  configValue: text("configValue").notNull(),
+  description: text("description"),
+  updatedBy: int("updatedBy"),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
-
-// TODO: Add your tables here
+export type Application = typeof applications.$inferSelect;
+export type InsertApplication = typeof applications.$inferInsert;
+export type Payment = typeof payments.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type Permit = typeof permits.$inferSelect;
