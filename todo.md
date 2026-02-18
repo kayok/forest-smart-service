@@ -378,3 +378,47 @@
 - [x] Section 20 plantation-specific fields (tree species, area)
 - [x] Add i18n translations for all new fields (10 new keys)
 - [x] Conditional form rendering based on applicant type
+
+## Phase 45: Fix Juristic Document Requirements Per Service Type
+- [x] Define correct document requirements for each of 7 service types (individual vs juristic)
+- [x] Add detailed juristic form fields: tax ID with validation, full address, authorized person details
+- [x] Service-specific document checklists (ม.4(1), ม.13/1, ม.16, ม.17, ม.18, ม.20)
+- [x] Update ApplicationForm.tsx with per-service-type document lists
+
+## Phase 46: S3 Document Upload System
+- [ ] Create documents table in database schema
+- [ ] S3 upload tRPC endpoint with storagePut
+- [ ] File type validation (PDF, JPG, PNG, DOC) and 10MB size limit
+- [ ] Document list per application with download links
+- [ ] Document delete functionality
+- [ ] Document upload UI in ApplicationForm
+- [ ] Document viewer in ApplicationDetail
+
+## Phase 47: Email/SMS Notification System
+- [ ] Create notification_preferences table
+- [ ] Email notification on status change (using notifyOwner pattern)
+- [ ] SMS notification placeholder with Thai mobile validation
+- [ ] Notification preference settings in User Profile
+- [ ] Auto-notify applicant when status changes
+
+## Phase 48: Audit Log System
+- [ ] Create audit_logs table in database schema
+- [ ] Log all CRUD operations (create, update, delete)
+- [ ] Log status changes with before/after values
+- [ ] Log user actions (login, role change, permission change)
+- [ ] Audit log viewer page for admin
+- [ ] Audit log timeline in ApplicationDetail
+
+## Phase 49: Unified Dashboard (Merge Dashboard + Executive)
+- [x] Merge Dashboard.tsx and Executive.tsx into single unified dashboard
+- [x] Add comprehensive filters: date range, province, service type, status
+- [x] Add dimension views: overview, by service type, by status, by province
+- [x] Add report generation capability (export filtered data as CSV/Excel/PDF)
+- [x] Charts: pie, bar, line, cross-tab tables
+- [x] Redirect /executive to /dashboard
+
+## Phase 50: User Management Revamp & Menu Naming
+- [x] Revamp Admin.tsx user management with stats cards, filters, sorting, export
+- [x] Proper table with search, filter by role/province/status, pagination
+- [x] Rename menus: รายงานและวิเคราะห์, จัดการระบบ, จัดการผู้ใช้, สิทธิ์และบทบาท
+- [x] Clean up sidebar navigation naming with proper i18n keys

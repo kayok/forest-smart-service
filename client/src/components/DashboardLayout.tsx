@@ -73,18 +73,17 @@ const menuGroups: MenuGroup[] = [
     ],
   },
   {
-    labelKey: "nav.dashboard",
+    labelKey: "nav.reportsAndAnalytics",
     items: [
       { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard" },
       { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports" },
-      { icon: LayoutDashboard, labelKey: "nav.executive", path: "/executive" },
     ],
   },
   {
-    labelKey: "nav.admin",
+    labelKey: "nav.systemManagement",
     items: [
-      { icon: Users, labelKey: "nav.admin", path: "/admin", roles: ["admin"] },
-      { icon: Shield, labelKey: "nav.permissions", path: "/admin/permissions", roles: ["admin"] },
+      { icon: Users, labelKey: "nav.userManagement", path: "/admin", roles: ["admin"] },
+      { icon: Shield, labelKey: "nav.rolePermissions", path: "/admin/permissions", roles: ["admin"] },
     ],
   },
 ];

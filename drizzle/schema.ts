@@ -184,6 +184,22 @@ export const permits = mysqlTable("permits", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
+export const notificationPreferences = mysqlTable("notification_preferences", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  emailEnabled: boolean("emailEnabled").default(true).notNull(),
+  smsEnabled: boolean("smsEnabled").default(false).notNull(),
+  inAppEnabled: boolean("inAppEnabled").default(true).notNull(),
+  statusChangeNotify: boolean("statusChangeNotify").default(true).notNull(),
+  paymentNotify: boolean("paymentNotify").default(true).notNull(),
+  permitExpiryNotify: boolean("permitExpiryNotify").default(true).notNull(),
+  slaWarningNotify: boolean("slaWarningNotify").default(true).notNull(),
+  documentRequestNotify: boolean("documentRequestNotify").default(true).notNull(),
+  emailAddress: varchar("emailAddress", { length: 320 }),
+  phoneNumber: varchar("phoneNumber", { length: 20 }),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
 export const systemConfig = mysqlTable("system_config", {
   id: int("id").autoincrement().primaryKey(),
   configKey: varchar("configKey", { length: 100 }).notNull().unique(),
@@ -201,3 +217,4 @@ export type Payment = typeof payments.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type Permit = typeof permits.$inferSelect;
+export type NotificationPreference = typeof notificationPreferences.$inferSelect;
