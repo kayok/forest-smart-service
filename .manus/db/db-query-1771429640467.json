@@ -1,0 +1,9 @@
+{
+  "query": "ALTER TABLE `applications` MODIFY COLUMN `status` enum('draft','pending_documents','submitted','under_review','additional_docs_required','officer_approved','governor_review','governor_approved','committee_review','committee_approved','payment_pending','payment_completed','permit_issued','rejected','cancelled','expired') NOT NULL DEFAULT 'draft';",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute ALTER TABLE `applications` MODIFY COLUMN `status` enum('draft','pending_documents','submitted','under_review','additional_docs_required','officer_approved','governor_review','governor_approved','committee_review','committee_approved','payment_pending','payment_completed','permit_issued','rejected','cancelled','expired') NOT NULL DEFAULT 'draft';",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 2476
+}

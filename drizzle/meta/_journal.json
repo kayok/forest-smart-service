@@ -36,6 +36,13 @@
       "when": 1771426495302,
       "tag": "0004_simple_cobalt_man",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1771429622928,
+      "tag": "0005_loud_crusher_hogan",
+      "breakpoints": true
     }
   ]
 }

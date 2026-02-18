@@ -39,6 +39,7 @@ export const applications = mysqlTable("applications", {
   ]).notNull(),
   status: mysqlEnum("status", [
     "draft",
+    "pending_documents",
     "submitted",
     "under_review",
     "additional_docs_required",

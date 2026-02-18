@@ -1,0 +1,1 @@
+ALTER TABLE `applications` MODIFY COLUMN `status` enum('draft','pending_documents','submitted','under_review','additional_docs_required','officer_approved','governor_review','governor_approved','committee_review','committee_approved','payment_pending','payment_completed','permit_issued','rejected','cancelled','expired') NOT NULL DEFAULT 'draft';

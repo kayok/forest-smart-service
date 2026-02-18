@@ -422,3 +422,63 @@
 - [x] Proper table with search, filter by role/province/status, pagination
 - [x] Rename menus: รายงานและวิเคราะห์, จัดการระบบ, จัดการผู้ใช้, สิทธิ์และบทบาท
 - [x] Clean up sidebar navigation naming with proper i18n keys
+
+## Phase 51: Hierarchical Dropdown / Chain Select
+- [x] Create Thailand address data module (77 provinces, 928 districts, 7,436 subdistricts, postal codes)
+- [x] Create reusable AddressChainSelect component (Province → District → Subdistrict → Postal Code)
+- [x] Create useThaiAddress hook for chain select logic
+- [x] Add postal code field to forms (auto-filled from subdistrict)
+- [x] Integrate in ApplicationForm: individual applicant address section
+- [x] Integrate in ApplicationForm: location/forest area section
+- [x] Integrate in ApplicationForm: juristic company address section
+- [ ] Integrate in UserProfile: address section
+- [ ] Integrate in Admin/PermissionManagement: officer province assignment
+- [x] Auto-fill postal code when subdistrict is selected
+- [x] Chain select for service type specific fields where applicable
+
+## Phase 52: Per-Document Upload with Inline Buttons & Submit Gate
+- [x] Upload button on right side of each document checklist item
+- [x] Document files (PDF/DOC): max 1 file per item
+- [x] Image files (JPG/PNG): allow multiple per item (configurable maxFiles)
+- [x] File size (10MB) and type restrictions/constraints per item
+- [x] Upload success/failure status indicator per item (green check / red X)
+- [x] Thumbnail preview for uploaded files (image preview, PDF/DOC icon)
+- [x] Submit gate changed: allow submit without all docs → pending_documents status
+- [x] Beautiful layout with responsive grid design
+
+## Phase 53: OfficerPending (Inbox) Province + Service Type + Status Grouping
+- [ ] Group applications by province (each province as collapsible section)
+- [ ] Within each province, group by service type
+- [ ] Within each service type, group by status
+- [ ] Central officers see all provinces, provincial officers see only their province
+- [ ] Province summary stats (count per province)
+- [ ] Filter/search within groups
+
+## Phase 54: Permits Page Province + Service Type + Status Filtering
+- [ ] Filter permits by province
+- [ ] Filter permits by service type
+- [ ] Filter permits by status (active, expired, revoked)
+- [ ] Central officers see all provinces
+- [ ] Provincial officers see only their province permits
+
+## Phase 55: Pending Documents Status Flow
+- [x] Add "pending_documents" status to application status enum in DB (migration 0005)
+- [x] Allow submit with incomplete documents → status = pending_documents
+- [x] Allow submit with complete documents → status = pending (as before)
+- [ ] Users can login and continue uploading docs on existing application
+- [ ] Resubmit button to change status from pending_documents to pending when docs complete
+- [x] Per-document upload button on right side of each doc item
+- [x] Thumbnail preview for uploaded files
+- [x] Success/failure status indicator per document
+- [x] File constraints: doc=1 file, image=multiple files
+
+## Phase 56: Refresh Seed Data
+- [x] Delete all old seed data (cleanup-seed.mjs --delete-users)
+- [x] Create new seed data matching current schema (seed-data.mjs v2)
+- [x] Include all 7 service types with 40 applications
+- [x] Include pending_documents status applications (3)
+- [x] Include province-based data across 15+ provinces
+- [x] Include 25 users: 10 citizens, 8 officers, 2 central, 2 governors, 2 committee, 1 admin
+- [x] Include 144 documents, 8 payments, 6 permits, 74 notifications, 80 audit logs, 163 workflows
+- [x] Respect all constraints and foreign keys
+- [x] Create cleanup-seed.mjs script with --dry-run and --delete-users flags

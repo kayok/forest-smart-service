@@ -61,15 +61,17 @@ export async function createApplication(data: {
   applicantName?: string; companyName?: string; purpose?: string;
   locationProvince?: string; locationDistrict?: string; locationSubdistrict?: string;
   forestAreaName?: string; areaSize?: number; permitDuration?: number; formData?: any;
+  hasAllDocuments?: boolean;
 }) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
   const appNumber = generateAppNumber();
   const slaDeadline = new Date(); slaDeadline.setDate(slaDeadline.getDate() + 90);
+  const initialStatus = data.hasAllDocuments === false ? "pending_documents" : "submitted";
   await db.insert(applications).values({
     applicationNumber: appNumber,
     applicantId: data.applicantId,
     serviceType: data.serviceType,
-    status: "submitted",
+    status: initialStatus,
     applicantType: (data.applicantType as any) || "individual",
     applicantName: data.applicantName,
     companyName: data.companyName,

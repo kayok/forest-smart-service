@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Building2, User, AlertCircle, Info, MapPin, Phone, Mail, Hash, Calendar, Briefcase, Shield } from "lucide-react";
 import { ForestMapOverlay } from "@/components/ForestMapOverlay";
+import { AddressChainSelect } from "@/components/AddressChainSelect";
 import { useState, useRef, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import type { ServiceType } from "../../../shared/services";
@@ -35,13 +36,18 @@ type DocRequirement = {
   juristicOnly?: boolean;
   individualOnly?: boolean;
   govOnly?: boolean;
+  /** "doc" = single document file (PDF/DOC), "image" = multiple images (JPG/PNG), "any" = either */
+  fileType?: "doc" | "image" | "any";
+  /** Max number of files allowed (default: 1 for doc, 10 for image) */
+  maxFiles?: number;
+  /** Max file size in MB (default: 10) */
+  maxSizeMB?: number;
 };
 
 function getDocRequirements(serviceType: ServiceType, applicantType: string): DocRequirement[] {
   const isJuristic = applicantType === "juristic";
   const isGov = serviceType === "section_13_1";
 
-  // ─── Common base documents ───
   const commonIndividual: DocRequirement[] = [
     { key: "id_card", th: "สำเนาบัตรประจำตัวประชาชน (รับรองสำเนาถูกต้อง)", en: "Certified copy of National ID Card", required: true, individualOnly: true },
     { key: "house_reg", th: "สำเนาทะเบียนบ้าน (รับรองสำเนาถูกต้อง)", en: "Certified copy of House Registration", required: true, individualOnly: true },
@@ -63,7 +69,6 @@ function getDocRequirements(serviceType: ServiceType, applicantType: string): Do
     { key: "contact_id", th: "สำเนาบัตรประชาชนผู้ประสานงาน", en: "Contact Person's ID Card copy", required: true, govOnly: true },
   ];
 
-  // ─── Service-specific documents ───
   const serviceSpecific: Record<string, DocRequirement[]> = {
     section_4_1_bangkok: [
       { key: "location_map", th: "แผนที่แสดงที่ตั้งพื้นที่ขออนุญาต (มาตราส่วน 1:50,000)", en: "Location Map (scale 1:50,000)", required: true },
@@ -71,7 +76,7 @@ function getDocRequirements(serviceType: ServiceType, applicantType: string): Do
       { key: "land_doc", th: "เอกสารสิทธิ์ที่ดินข้างเคียง (ถ้ามี)", en: "Adjacent Land Title Documents (if any)", required: false },
       { key: "project_plan", th: "แผนงาน/โครงการที่จะดำเนินการ", en: "Project Work Plan", required: true },
       { key: "env_measure", th: "มาตรการป้องกันและแก้ไขผลกระทบสิ่งแวดล้อม", en: "Environmental Protection Measures", required: true },
-      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน (ไม่น้อยกว่า 4 ภาพ)", en: "Current Site Photos (at least 4 photos)", required: true },
+      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน (ไม่น้อยกว่า 4 ภาพ)", en: "Current Site Photos (at least 4 photos)", required: true, fileType: "image", maxFiles: 10 },
     ],
     section_4_1_regional: [
       { key: "location_map", th: "แผนที่แสดงที่ตั้งพื้นที่ขออนุญาต (มาตราส่วน 1:50,000)", en: "Location Map (scale 1:50,000)", required: true },
@@ -79,7 +84,7 @@ function getDocRequirements(serviceType: ServiceType, applicantType: string): Do
       { key: "governor_cert", th: "หนังสือรับรองจากผู้ว่าราชการจังหวัด", en: "Governor Certification Letter", required: false },
       { key: "project_plan", th: "แผนงาน/โครงการที่จะดำเนินการ", en: "Project Work Plan", required: true },
       { key: "env_measure", th: "มาตรการป้องกันและแก้ไขผลกระทบสิ่งแวดล้อม", en: "Environmental Protection Measures", required: true },
-      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน (ไม่น้อยกว่า 4 ภาพ)", en: "Current Site Photos (at least 4 photos)", required: true },
+      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน (ไม่น้อยกว่า 4 ภาพ)", en: "Current Site Photos (at least 4 photos)", required: true, fileType: "image", maxFiles: 10 },
       { key: "local_consent", th: "หนังสือยินยอมจากผู้ปกครองท้องที่ (กำนัน/ผู้ใหญ่บ้าน)", en: "Local Authority Consent Letter", required: false },
     ],
     section_13_1: [
@@ -96,7 +101,7 @@ function getDocRequirements(serviceType: ServiceType, applicantType: string): Do
       { key: "neighbor_consent", th: "หนังสือยินยอมจากเจ้าของที่ดินข้างเคียง", en: "Adjacent Landowner Consent Letter", required: false },
       { key: "project_plan", th: "แผนงาน/โครงการที่จะดำเนินการ", en: "Project Work Plan", required: true },
       { key: "env_measure", th: "มาตรการป้องกันและแก้ไขผลกระทบสิ่งแวดล้อม", en: "Environmental Protection Measures", required: true },
-      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน", en: "Current Site Photos", required: true },
+      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน", en: "Current Site Photos", required: true, fileType: "image", maxFiles: 10 },
       { key: "income_proof", th: "หลักฐานแสดงรายได้หรือฐานะทางการเงิน", en: "Income or Financial Status Proof", required: false, individualOnly: true },
     ],
     section_17: [
@@ -114,7 +119,7 @@ function getDocRequirements(serviceType: ServiceType, applicantType: string): Do
       { key: "eia_report", th: "รายงานการวิเคราะห์ผลกระทบสิ่งแวดล้อม (EIA/IEE)", en: "Environmental Impact Assessment (EIA/IEE)", required: true },
       { key: "project_plan", th: "แผนงาน/โครงการที่จะดำเนินการ", en: "Project Work Plan", required: true },
       { key: "rehab_plan", th: "แผนการฟื้นฟูสภาพป่าหลังสิ้นสุดการอนุญาต", en: "Forest Rehabilitation Plan", required: true },
-      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน", en: "Current Site Photos", required: true },
+      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน", en: "Current Site Photos", required: true, fileType: "image", maxFiles: 10 },
       { key: "financial_proof", th: "หลักฐานความสามารถทางการเงิน", en: "Financial Capability Proof", required: false },
     ],
     section_20: [
@@ -124,15 +129,13 @@ function getDocRequirements(serviceType: ServiceType, applicantType: string): Do
       { key: "area_plan", th: "แผนผังแปลงปลูก", en: "Planting Plot Layout", required: true },
       { key: "maintenance_plan", th: "แผนการบำรุงรักษาสวนป่า", en: "Forest Maintenance Plan", required: true },
       { key: "seedling_source", th: "หลักฐานแหล่งที่มาของกล้าไม้", en: "Seedling Source Documentation", required: false },
-      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน", en: "Current Site Photos", required: true },
+      { key: "photos", th: "ภาพถ่ายสภาพพื้นที่ปัจจุบัน", en: "Current Site Photos", required: true, fileType: "image", maxFiles: 10 },
     ],
   };
 
-  // Build final list
   const base = isGov ? commonGov : (isJuristic ? commonJuristic : commonIndividual);
   const specific = serviceSpecific[serviceType] || [];
 
-  // Filter out docs that don't apply
   return [...base, ...specific].filter(doc => {
     if (doc.juristicOnly && !isJuristic) return false;
     if (doc.individualOnly && isJuristic) return false;
@@ -157,6 +160,11 @@ export default function ApplicationForm() {
     phone: "",
     email: "",
     address: "",
+    // Individual address chain select
+    addressProvince: "",
+    addressDistrict: "",
+    addressSubdistrict: "",
+    addressPostalCode: "",
     // Juristic fields
     companyName: "",
     juristicType: "" as "" | "company_limited" | "public_limited" | "partnership" | "limited_partnership" | "cooperative" | "foundation" | "association" | "other",
@@ -187,6 +195,7 @@ export default function ApplicationForm() {
     province: "",
     district: "",
     subdistrict: "",
+    locationPostalCode: "",
     forestArea: "",
     areaSize: "",
     purpose: "",
@@ -253,13 +262,11 @@ export default function ApplicationForm() {
   const handleSubmit = () => {
     const errors: string[] = [];
 
-    // Section 13/1 specific validation
     if (serviceType === "section_13_1") {
       if (!formData.agencyName.trim()) errors.push(isTh ? "กรุณากรอกชื่อหน่วยงาน" : "Please enter agency name");
       if (!formData.agencyType) errors.push(isTh ? "กรุณาเลือกประเภทหน่วยงาน" : "Please select agency type");
     }
 
-    // Validation based on applicant type
     if (formData.applicantType === "juristic" && serviceType !== "section_13_1") {
       if (!formData.companyName.trim()) errors.push(isTh ? "กรุณากรอกชื่อนิติบุคคล/บริษัท" : "Please enter company name");
       if (!formData.juristicType) errors.push(isTh ? "กรุณาเลือกประเภทนิติบุคคล" : "Please select juristic person type");
@@ -279,24 +286,21 @@ export default function ApplicationForm() {
       }
     }
 
-    // Contact person required for section_13_1
     if (serviceType === "section_13_1" && !formData.fullName.trim()) {
       errors.push(isTh ? "กรุณากรอกชื่อผู้ประสานงาน" : "Please enter contact person name");
     }
 
-    // Phone validation
     const phone = formData.applicantType === "juristic" ? formData.contactPhone : formData.phone;
     if (phone && !/^0\d{8,9}$/.test(phone.replace(/[-\s]/g, ""))) {
       errors.push(isTh ? "เบอร์โทรศัพท์ไม่ถูกต้อง (เช่น 0812345678)" : "Invalid phone number (e.g. 0812345678)");
     }
 
-    // Email validation
     const email = formData.applicantType === "juristic" ? formData.contactEmail : formData.email;
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errors.push(isTh ? "รูปแบบอีเมลไม่ถูกต้อง" : "Invalid email format");
     }
 
-    if (!formData.province.trim()) errors.push(isTh ? "กรุณากรอกจังหวัด" : "Please enter province");
+    if (!formData.province.trim()) errors.push(isTh ? "กรุณาเลือกจังหวัดพื้นที่ขออนุญาต" : "Please select location province");
     if (!formData.purpose.trim()) errors.push(isTh ? "กรุณากรอกวัตถุประสงค์" : "Please enter purpose");
 
     if (formData.areaSize && (parseFloat(formData.areaSize) <= 0 || parseFloat(formData.areaSize) > 100000)) {
@@ -315,7 +319,6 @@ export default function ApplicationForm() {
       if (!formData.treeSpecies.trim()) errors.push(isTh ? "กรุณากรอกชนิดไม้ที่ปลูก" : "Please enter tree species");
     }
 
-    // Check required documents
     const requiredDocs = docRequirements.filter(d => d.required);
     const missingDocs = requiredDocs.filter(d => !checkedDocs.has(d.key));
     if (missingDocs.length > 0) {
@@ -392,7 +395,6 @@ export default function ApplicationForm() {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  // Juristic type options
   const juristicTypes = [
     { value: "company_limited", th: "บริษัทจำกัด", en: "Company Limited" },
     { value: "public_limited", th: "บริษัทมหาชนจำกัด", en: "Public Company Limited" },
@@ -518,31 +520,45 @@ export default function ApplicationForm() {
 
                 {formData.applicantType === "individual" ? (
                   /* ─── Individual Form ─── */
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                    <div>
-                      <Label>{t("form.fullName")} <span className="text-red-500">*</span></Label>
-                      <Input value={formData.fullName} onChange={e => update("fullName", e.target.value)}
-                        placeholder={isTh ? "ชื่อ-นามสกุล" : "Full name"} />
+                  <div className="space-y-4 pt-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label>{t("form.fullName")} <span className="text-red-500">*</span></Label>
+                        <Input value={formData.fullName} onChange={e => update("fullName", e.target.value)}
+                          placeholder={isTh ? "ชื่อ-นามสกุล" : "Full name"} />
+                      </div>
+                      <div>
+                        <Label>{t("form.citizenId")}</Label>
+                        <Input value={formData.citizenId} onChange={e => update("citizenId", e.target.value.replace(/\D/g, ""))}
+                          maxLength={13} placeholder="X-XXXX-XXXXX-XX-X" />
+                      </div>
+                      <div>
+                        <Label>{t("form.phone")}</Label>
+                        <Input value={formData.phone} onChange={e => update("phone", e.target.value.replace(/[^\d-]/g, ""))}
+                          maxLength={12} placeholder="08X-XXX-XXXX" />
+                      </div>
+                      <div>
+                        <Label>{t("form.email")}</Label>
+                        <Input type="email" value={formData.email} onChange={e => update("email", e.target.value)}
+                          placeholder="example@email.com" />
+                      </div>
                     </div>
-                    <div>
-                      <Label>{t("form.citizenId")}</Label>
-                      <Input value={formData.citizenId} onChange={e => update("citizenId", e.target.value.replace(/\D/g, ""))}
-                        maxLength={13} placeholder="X-XXXX-XXXXX-XX-X" />
-                    </div>
-                    <div>
-                      <Label>{t("form.phone")}</Label>
-                      <Input value={formData.phone} onChange={e => update("phone", e.target.value.replace(/[^\d-]/g, ""))}
-                        maxLength={12} placeholder="08X-XXX-XXXX" />
-                    </div>
-                    <div>
-                      <Label>{t("form.email")}</Label>
-                      <Input type="email" value={formData.email} onChange={e => update("email", e.target.value)}
-                        placeholder="example@email.com" />
-                    </div>
-                    <div className="md:col-span-2">
-                      <Label>{t("form.address")}</Label>
-                      <Textarea value={formData.address} onChange={e => update("address", e.target.value)} rows={2}
-                        placeholder={isTh ? "ที่อยู่ตามบัตรประชาชน" : "Address as per ID card"} />
+
+                    {/* Individual Address - Chain Select */}
+                    <div className="border-t pt-4">
+                      <div className="mb-3">
+                        <Label>{t("form.address")}</Label>
+                        <Textarea value={formData.address} onChange={e => update("address", e.target.value)} rows={2}
+                          placeholder={isTh ? "เลขที่ หมู่ ซอย ถนน (ตามบัตรประชาชน)" : "House no., Moo, Soi, Road (as per ID card)"} />
+                      </div>
+                      <AddressChainSelect
+                        sectionLabel={isTh ? "ที่อยู่ตามทะเบียนบ้าน" : "Registered Address"}
+                        onProvinceChange={(_code, name) => update("addressProvince", name)}
+                        onDistrictChange={(_code, name) => update("addressDistrict", name)}
+                        onSubdistrictChange={(_code, name) => update("addressSubdistrict", name)}
+                        onPostalCodeChange={(val) => update("addressPostalCode", val)}
+                        compact
+                      />
                     </div>
                   </div>
                 ) : (
@@ -618,7 +634,7 @@ export default function ApplicationForm() {
                       </div>
                     </div>
 
-                    {/* ── Section 2: Company Address ── */}
+                    {/* ── Section 2: Company Address with Chain Select ── */}
                     <div className="border-t pt-4">
                       <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
                         <MapPin className="h-3.5 w-3.5 text-green-600" />
@@ -628,30 +644,15 @@ export default function ApplicationForm() {
                         <div>
                           <Label>{t("form.companyAddress")} <span className="text-red-500">*</span></Label>
                           <Textarea value={formData.companyAddress} onChange={e => update("companyAddress", e.target.value)} rows={2}
-                            placeholder={isTh ? "เลขที่ ถนน ซอย แขวง/ตำบล เขต/อำเภอ" : "Address number, road, sub-district, district"} />
+                            placeholder={isTh ? "เลขที่ อาคาร ชั้น ถนน ซอย" : "Building no., floor, road, soi"} />
                         </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                          <div>
-                            <Label>{isTh ? "จังหวัด" : "Province"}</Label>
-                            <Input value={formData.companyProvince} onChange={e => update("companyProvince", e.target.value)}
-                              placeholder={isTh ? "จังหวัด" : "Province"} />
-                          </div>
-                          <div>
-                            <Label>{isTh ? "เขต/อำเภอ" : "District"}</Label>
-                            <Input value={formData.companyDistrict} onChange={e => update("companyDistrict", e.target.value)}
-                              placeholder={isTh ? "เขต/อำเภอ" : "District"} />
-                          </div>
-                          <div>
-                            <Label>{isTh ? "แขวง/ตำบล" : "Sub-district"}</Label>
-                            <Input value={formData.companySubdistrict} onChange={e => update("companySubdistrict", e.target.value)}
-                              placeholder={isTh ? "แขวง/ตำบล" : "Sub-district"} />
-                          </div>
-                          <div>
-                            <Label>{isTh ? "รหัสไปรษณีย์" : "Postal Code"}</Label>
-                            <Input value={formData.companyPostalCode} onChange={e => update("companyPostalCode", e.target.value.replace(/\D/g, ""))}
-                              maxLength={5} placeholder="XXXXX" />
-                          </div>
-                        </div>
+                        <AddressChainSelect
+                          onProvinceChange={(_code, name) => update("companyProvince", name)}
+                          onDistrictChange={(_code, name) => update("companyDistrict", name)}
+                          onSubdistrictChange={(_code, name) => update("companySubdistrict", name)}
+                          onPostalCodeChange={(val) => update("companyPostalCode", val)}
+                          compact
+                        />
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                           <div>
                             <Label>{isTh ? "โทรศัพท์สำนักงาน" : "Office Phone"}</Label>
@@ -757,36 +758,33 @@ export default function ApplicationForm() {
           </CardContent>
         </Card>
 
-        {/* ─── Location Info ─── */}
+        {/* ─── Location Info with Chain Select ─── */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <MapPin className="h-4 w-4 text-green-600" />
               {t("form.locationInfo")}
             </CardTitle>
+            <CardDescription>
+              {isTh ? "ระบุพื้นที่ที่ต้องการขออนุญาต" : "Specify the area you want to apply for"}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <Label>{t("form.province")} <span className="text-red-500">*</span></Label>
-                <Input value={formData.province} onChange={e => update("province", e.target.value)}
-                  placeholder={isTh ? "เช่น เชียงใหม่" : "e.g. Chiang Mai"} />
-              </div>
-              <div>
-                <Label>{t("form.district")}</Label>
-                <Input value={formData.district} onChange={e => update("district", e.target.value)}
-                  placeholder={isTh ? "อำเภอ" : "District"} />
-              </div>
-              <div>
-                <Label>{t("form.subdistrict")}</Label>
-                <Input value={formData.subdistrict} onChange={e => update("subdistrict", e.target.value)}
-                  placeholder={isTh ? "ตำบล" : "Subdistrict"} />
-              </div>
-            </div>
+            <AddressChainSelect
+              sectionLabel={isTh ? "พื้นที่ขออนุญาต" : "Permit Location"}
+              onProvinceChange={(_code, name) => update("province", name)}
+              onDistrictChange={(_code, name) => update("district", name)}
+              onSubdistrictChange={(_code, name) => update("subdistrict", name)}
+              onPostalCodeChange={(val) => update("locationPostalCode", val)}
+              required
+              compact
+            />
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label>{t("form.forestArea")}</Label>
-                <Input value={formData.forestArea} onChange={e => update("forestArea", e.target.value)} />
+                <Input value={formData.forestArea} onChange={e => update("forestArea", e.target.value)}
+                  placeholder={isTh ? "ชื่อป่าสงวนแห่งชาติ" : "National Forest Reserve name"} />
               </div>
               <div>
                 <Label>{t("form.areaSize")}</Label>

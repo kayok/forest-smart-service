@@ -1,0 +1,226 @@
+{
+  "query": "SELECT id, openId, name, role, province, isCentralOfficer, email FROM users ORDER BY id LIMIT 30;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, openId, name, role, province, isCentralOfficer, email FROM users ORDER BY id LIMIT 30;",
+  "rows": [
+    {
+      "id": "1",
+      "openId": "PfWYwkiyTRAYU3TdQBc2hV",
+      "name": "Grit Suwa",
+      "role": "admin",
+      "province": "NULL",
+      "isCentralOfficer": "0",
+      "email": "gritsuwa@gmail.com"
+    },
+    {
+      "id": "90172",
+      "openId": "citizen_001",
+      "name": "อรุณี ชัยวัฒน์",
+      "role": "citizen",
+      "province": "นครศรีธรรมราช",
+      "isCentralOfficer": "0",
+      "email": "citizen1@example.com"
+    },
+    {
+      "id": "90173",
+      "openId": "citizen_002",
+      "name": "ประยุทธ์ พงษ์เจริญ",
+      "role": "citizen",
+      "province": "สตูล",
+      "isCentralOfficer": "0",
+      "email": "citizen2@example.com"
+    },
+    {
+      "id": "90174",
+      "openId": "citizen_003",
+      "name": "สุกัญญา เจริญสุข",
+      "role": "citizen",
+      "province": "สตูล",
+      "isCentralOfficer": "0",
+      "email": "citizen3@example.com"
+    },
+    {
+      "id": "90175",
+      "openId": "citizen_004",
+      "name": "สุกัญญา แก้วมณี",
+      "role": "citizen",
+      "province": "ขอนแก่น",
+      "isCentralOfficer": "0",
+      "email": "citizen4@example.com"
+    },
+    {
+      "id": "90176",
+      "openId": "citizen_005",
+      "name": "สุพจน์ อินทร์แก้ว",
+      "role": "citizen",
+      "province": "แพร่",
+      "isCentralOfficer": "0",
+      "email": "citizen5@example.com"
+    },
+    {
+      "id": "90177",
+      "openId": "citizen_006",
+      "name": "วิเชียร จันทร์แก้ว",
+      "role": "citizen",
+      "province": "ลำพูน",
+      "isCentralOfficer": "0",
+      "email": "citizen6@example.com"
+    },
+    {
+      "id": "90178",
+      "openId": "citizen_007",
+      "name": "อรุณี ศรีสวัสดิ์",
+      "role": "citizen",
+      "province": "ระนอง",
+      "isCentralOfficer": "0",
+      "email": "citizen7@example.com"
+    },
+    {
+      "id": "90179",
+      "openId": "citizen_008",
+      "name": "รัตนา วงศ์สุวรรณ",
+      "role": "citizen",
+      "province": "เลย",
+      "isCentralOfficer": "0",
+      "email": "citizen8@example.com"
+    },
+    {
+      "id": "90180",
+      "openId": "citizen_009",
+      "name": "จันทร์เพ็ญ อินทร์แก้ว",
+      "role": "citizen",
+      "province": "ตราด",
+      "isCentralOfficer": "0",
+      "email": "citizen9@example.com"
+    },
+    {
+      "id": "90181",
+      "openId": "citizen_010",
+      "name": "ประยุทธ์ อินทร์แก้ว",
+      "role": "citizen",
+      "province": "แพร่",
+      "isCentralOfficer": "0",
+      "email": "citizen10@example.com"
+    },
+    {
+      "id": "90182",
+      "openId": "citizen_011",
+      "name": "วิชัย จันทร์แก้ว",
+      "role": "citizen",
+      "province": "ระนอง",
+      "isCentralOfficer": "0",
+      "email": "citizen11@example.com"
+    },
+    {
+      "id": "90183",
+      "openId": "citizen_012",
+      "name": "สุพจน์ ศรีวิชัย",
+      "role": "citizen",
+      "province": "แม่ฮ่องสอน",
+      "isCentralOfficer": "0",
+      "email": "citizen12@example.com"
+    },
+    {
+      "id": "90184",
+      "openId": "citizen_013",
+      "name": "สมหมาย พงษ์เจริญ",
+      "role": "citizen",
+      "province": "อุดรธานี",
+      "isCentralOfficer": "0",
+      "email": "citizen13@example.com"
+    },
+    {
+      "id": "90185",
+      "openId": "citizen_014",
+      "name": "สุพจน์ มงคลชัย",
+      "role": "citizen",
+      "province": "ประจวบคีรีขันธ์",
+      "isCentralOfficer": "0",
+      "email": "citizen14@example.com"
+    },
+    {
+      "id": "90186",
+      "openId": "citizen_015",
+      "name": "รัตนา พิทักษ์",
+      "role": "citizen",
+      "province": "จันทบุรี",
+      "isCentralOfficer": "0",
+      "email": "citizen15@example.com"
+    },
+    {
+      "id": "90187",
+      "openId": "officer_001",
+      "name": "นายวิชัย ศรีสวัสดิ์",
+      "role": "officer",
+      "province": "นราธิวาส",
+      "isCentralOfficer": "0",
+      "email": "officer1@rfd.go.th"
+    },
+    {
+      "id": "90188",
+      "openId": "officer_002",
+      "name": "นางสาวพรทิพย์ จันทร์แก้ว",
+      "role": "officer",
+      "province": "แพร่",
+      "isCentralOfficer": "0",
+      "email": "officer2@rfd.go.th"
+    },
+    {
+      "id": "90189",
+      "openId": "officer_003",
+      "name": "นายประสิทธิ์ ทองดี",
+      "role": "officer",
+      "province": "เลย",
+      "isCentralOfficer": "0",
+      "email": "officer3@rfd.go.th"
+    },
+    {
+      "id": "90190",
+      "openId": "officer_004",
+      "name": "นางรัตนา สิทธิชัย",
+      "role": "officer",
+      "province": "น่าน",
+      "isCentralOfficer": "0",
+      "email": "officer4@rfd.go.th"
+    },
+    {
+      "id": "90191",
+      "openId": "officer_005",
+      "name": "นายสุรชัย พงษ์เจริญ",
+      "role": "officer",
+      "province": "กระบี่",
+      "isCentralOfficer": "0",
+      "email": "officer5@rfd.go.th"
+    },
+    {
+      "id": "90192",
+      "openId": "admin_001",
+      "name": "ผู้ดูแลระบบ กรมป่าไม้",
+      "role": "admin",
+      "province": "กรุงเทพมหานคร",
+      "isCentralOfficer": "0",
+      "email": "admin@rfd.go.th"
+    },
+    {
+      "id": "90193",
+      "openId": "governor_001",
+      "name": "นายอธิบดี วงศ์สุวรรณ",
+      "role": "governor",
+      "province": "กรุงเทพมหานคร",
+      "isCentralOfficer": "0",
+      "email": "dg@rfd.go.th"
+    },
+    {
+      "id": "90194",
+      "openId": "committee_001",
+      "name": "นายประเสริฐ มงคลชัย",
+      "role": "committee",
+      "province": "กรุงเทพมหานคร",
+      "isCentralOfficer": "0",
+      "email": "committee@rfd.go.th"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\topenId\tname\trole\tprovince\tisCentralOfficer\temail\n1\tPfWYwkiyTRAYU3TdQBc2hV\tGrit Suwa\tadmin\tNULL\t0\tgritsuwa@gmail.com\n90172\tcitizen_001\tอรุณี ชัยวัฒน์\tcitizen\tนครศรีธรรมราช\t0\tcitizen1@example.com\n90173\tcitizen_002\tประยุทธ์ พงษ์เจริญ\tcitizen\tสตูล\t0\tcitizen2@example.com\n90174\tcitizen_003\tสุกัญญา เจริญสุข\tcitizen\tสตูล\t0\tcitizen3@example.com\n90175\tcitizen_004\tสุกัญญา แก้วมณี\tcitizen\tขอนแก่น\t0\tcitizen4@example.com\n90176\tcitizen_005\tสุพจน์ อินทร์แก้ว\tcitizen\tแพร่\t0\tcitizen5@example.com\n90177\tcitizen_006\tวิเชียร จันทร์แก้ว\tcitizen\tลำพูน\t0\tcitizen6@example.com\n90178\tcitizen_007\tอรุณี ศรีสวัสดิ์\tcitizen\tระนอง\t0\tcitizen7@example.com\n90179\tcitizen_008\tรัตนา วงศ์สุวรรณ\tcitizen\tเลย\t0\tcitizen8@example.com\n90180\tcitizen_009\tจันทร์เพ็ญ อินทร์แก้ว\tcitizen\tตราด\t0\tcitizen9@example.com\n90181\tcitizen_010\tประยุทธ์ อินทร์แก้ว\tcitizen\tแพร่\t0\tcitizen10@example.com\n90182\tcitizen_011\tวิชัย จันทร์แก้ว\tcitizen\tระนอง\t0\tcitizen11@example.com\n90183\tcitizen_012\tสุพจน์ ศรีวิชัย\tcitizen\tแม่ฮ่องสอน\t0\tcitizen12@example.com\n90184\tcitizen_013\tสมหมาย พงษ์เจริญ\tcitizen\tอุดรธานี\t0\tcitizen13@example.com\n90185\tcitizen_014\tสุพจน์ มงคลชัย\tcitizen\tประจวบคีรีขันธ์\t0\tcitizen14@example.com\n90186\tcitizen_015\tรัตนา พิทักษ์\tcitizen\tจันทบุรี\t0\tcitizen15@example.com\n90187\tofficer_001\tนายวิชัย ศรีสวัสดิ์\tofficer\tนราธิวาส\t0\tofficer1@rfd.go.th\n90188\tofficer_002\tนางสาวพรทิพย์ จันทร์แก้ว\tofficer\tแพร่\t0\tofficer2@rfd.go.th\n90189\tofficer_003\tนายประสิทธิ์ ทองดี\tofficer\tเลย\t0\tofficer3@rfd.go.th\n90190\tofficer_004\tนางรัตนา สิทธิชัย\tofficer\tน่าน\t0\tofficer4@rfd.go.th\n90191\tofficer_005\tนายสุรชัย พงษ์เจริญ\tofficer\tกระบี่\t0\tofficer5@rfd.go.th\n90192\tadmin_001\tผู้ดูแลระบบ กรมป่าไม้\tadmin\tกรุงเทพมหานคร\t0\tadmin@rfd.go.th\n90193\tgovernor_001\tนายอธิบดี วงศ์สุวรรณ\tgovernor\tกรุงเทพมหานคร\t0\tdg@rfd.go.th\n90194\tcommittee_001\tนายประเสริฐ มงคลชัย\tcommittee\tกรุงเทพมหานคร\t0\tcommittee@rfd.go.th\n",
+  "stderr": "",
+  "execution_time_ms": 1519
+}

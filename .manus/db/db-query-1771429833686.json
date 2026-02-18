@@ -1,0 +1,19 @@
+{
+  "query": "SELECT COUNT(*) as total FROM users; SELECT id, LEFT(openId, 30) as openId, name, role, province FROM users ORDER BY id LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT COUNT(*) as total FROM users; SELECT id, LEFT(openId, 30) as openId, name, role, province FROM users ORDER BY id LIMIT 5;",
+  "rows": [
+    {
+      "total": "1"
+    },
+    {
+      "total": "id\topenId\tname\trole\tprovince"
+    },
+    {
+      "total": "1\tPfWYwkiyTRAYU3TdQBc2hV\tGrit Suwa\tadmin\tNULL"
+    }
+  ],
+  "messages": [],
+  "stdout": "total\n1\nid\topenId\tname\trole\tprovince\n1\tPfWYwkiyTRAYU3TdQBc2hV\tGrit Suwa\tadmin\tNULL\n",
+  "stderr": "",
+  "execution_time_ms": 1739
+}
