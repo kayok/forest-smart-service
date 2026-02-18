@@ -84,7 +84,8 @@ export async function createApplication(data: {
     slaDeadline,
     submittedAt: new Date(),
   });
-  return { applicationNumber: appNumber };
+  const [inserted] = await db.select({ id: applications.id }).from(applications).where(eq(applications.applicationNumber, appNumber)).limit(1);
+  return { applicationNumber: appNumber, id: inserted?.id || 0 };
 }
 
 export async function getApplicationsByUser(userId: number) {
@@ -283,4 +284,51 @@ export async function upsertSystemConfig(key: string, value: string, description
   const db = await getDb(); if (!db) throw new Error("Database not available");
   await db.insert(systemConfig).values({ configKey: key, configValue: value, description, updatedBy })
     .onDuplicateKeyUpdate({ set: { configValue: value, description, updatedBy } });
+}
+
+// ─── Document Helpers ───
+export async function addDocument(data: {
+  applicationId: number; documentType: string; fileName: string;
+  fileUrl: string; fileKey: string; fileSize?: number; mimeType?: string; uploadedBy: number;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.insert(applicationDocuments).values(data);
+  return { success: true };
+}
+
+export async function getDocumentsByApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applicationDocuments).where(eq(applicationDocuments.applicationId, applicationId)).orderBy(desc(applicationDocuments.createdAt));
+}
+
+export async function deleteDocument(id: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.delete(applicationDocuments).where(eq(applicationDocuments.id, id));
+  return { success: true };
+}
+
+// ─── Export Helpers ───
+export async function getAllApplicationsForExport() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applications).orderBy(desc(applications.createdAt));
+}
+
+export async function getAllPaymentsForExport() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(payments).orderBy(desc(payments.createdAt));
+}
+
+export async function getAllPermitsForExport() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(permits).orderBy(desc(permits.createdAt));
+}
+
+// ─── Qualification Verification Helpers ───
+export async function updateQualificationResult(applicationId: number, result: any) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(applications).set({
+    qualificationVerified: true,
+    qualificationResult: result,
+  }).where(eq(applications.id, applicationId));
+  return { success: true };
 }

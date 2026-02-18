@@ -199,6 +199,43 @@ const translations: TranslationMap = {
   "payment.payNow": { th: "ชำระเงิน", en: "Pay Now" },
   "payment.qrPromptPay": { th: "ชำระผ่าน QR PromptPay", en: "Pay via QR PromptPay" },
   "common.close": { th: "ปิด", en: "Close" },
+
+  // Document Upload
+  "doc.upload": { th: "อัปโหลดเอกสาร", en: "Upload Document" },
+  "doc.uploadDesc": { th: "อัปโหลดเอกสารประกอบคำขอ", en: "Upload supporting documents" },
+  "doc.idCard": { th: "สำเนาบัตรประชาชน", en: "ID Card Copy" },
+  "doc.houseReg": { th: "สำเนาทะเบียนบ้าน", en: "House Registration" },
+  "doc.map": { th: "แผนที่แสดงพื้นที่", en: "Area Map" },
+  "doc.certificate": { th: "หนังสือรับรอง", en: "Certificate" },
+  "doc.companyReg": { th: "หนังสือจดทะเบียนบริษัท", en: "Company Registration" },
+  "doc.powerOfAttorney": { th: "หนังสือมอบอำนาจ", en: "Power of Attorney" },
+  "doc.environmentalReport": { th: "รายงานผลกระทบสิ่งแวดล้อม", en: "Environmental Impact Report" },
+  "doc.projectPlan": { th: "แผนโครงการ", en: "Project Plan" },
+  "doc.other": { th: "เอกสารอื่นๆ", en: "Other Documents" },
+  "doc.maxSize": { th: "ขนาดไฟล์สูงสุด 10MB", en: "Max file size 10MB" },
+  "doc.allowedTypes": { th: "รองรับ PDF, JPG, PNG", en: "Supports PDF, JPG, PNG" },
+  "doc.uploaded": { th: "อัปโหลดแล้ว", en: "Uploaded" },
+  "doc.noDocuments": { th: "ยังไม่มีเอกสาร", en: "No documents yet" },
+  "doc.deleteConfirm": { th: "ต้องการลบเอกสารนี้?", en: "Delete this document?" },
+
+  // Export
+  "export.title": { th: "ส่งออกรายงาน", en: "Export Report" },
+  "export.csv": { th: "ส่งออก CSV", en: "Export CSV" },
+  "export.excel": { th: "ส่งออก Excel", en: "Export Excel" },
+  "export.pdf": { th: "ส่งออก PDF", en: "Export PDF" },
+  "export.success": { th: "ส่งออกสำเร็จ", en: "Export successful" },
+
+  // Verification
+  "verify.title": { th: "ตรวจสอบคุณสมบัติ", en: "Qualification Verification" },
+  "verify.thaId": { th: "ตรวจสอบ ThaID", en: "ThaID Verification" },
+  "verify.dbd": { th: "ตรวจสอบ DBD", en: "DBD Verification" },
+  "verify.court": { th: "ตรวจสอบศาลยุติธรรม", en: "Court Verification" },
+  "verify.legal": { th: "ตรวจสอบกรมบังคับคดี", en: "Legal Execution Verification" },
+  "verify.status.pass": { th: "ผ่าน", en: "Passed" },
+  "verify.status.fail": { th: "ไม่ผ่าน", en: "Failed" },
+  "verify.status.pending": { th: "รอตรวจสอบ", en: "Pending" },
+  "verify.runAll": { th: "ตรวจสอบทั้งหมด", en: "Verify All" },
+  "verify.description": { th: "ระบบจะตรวจสอบคุณสมบัติผู้ยื่นคำขอจากหน่วยงานที่เกี่ยวข้อง", en: "System will verify applicant qualifications from relevant agencies" },
 };
 
 type I18nContextType = {

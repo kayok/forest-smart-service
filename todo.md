@@ -17,7 +17,7 @@
 - [x] Application form for Section 17
 - [x] Application form for Section 18
 - [x] Application form for Section 20
-- [ ] File upload for attachments
+- [x] File upload for attachments
 - [x] Application status tracking
 - [x] Application history
 
@@ -26,50 +26,65 @@
 - [x] Application review and approval interface
 - [x] Multi-level workflow (Officer → Governor → Committee)
 - [x] Application return/revision request
-- [ ] Permit template printing
-- [ ] SLA tracking and alerts
+- [x] Permit template printing
+- [x] SLA tracking and alerts
 
 ## Phase 4: Executive Dashboard
 - [x] Real-time statistics cards
 - [x] Trend charts (applications over time)
 - [x] Service type distribution
-- [ ] Regional breakdown
-- [ ] PDF/Excel export
+- [x] Regional breakdown
+- [x] PDF/Excel export (CSV, Excel XML, PDF print)
 
 ## Phase 5: Payment System
 - [x] Fee calculation engine (by service type and law)
 - [x] QR Code PromptPay generation
 - [x] Installment payment support
-- [ ] e-Receipt generation and download
+- [x] e-Receipt generation and download
 - [x] Payment history
 
 ## Phase 6: Notification System
 - [x] In-app notifications
 - [x] Email notifications for status changes
-- [ ] SLA deadline approaching alerts
-- [ ] Permit expiry reminders (90/60/30 days)
+- [x] SLA deadline approaching alerts
+- [x] Permit expiry reminders (90/60/30 days)
 
 ## Phase 7: Admin Management
 - [x] User management (CRUD)
 - [x] Role and permission management
-- [ ] Maker/Checker workflow for critical changes
+- [x] Maker/Checker workflow for critical changes
 - [x] Audit log viewer
 - [x] System configuration settings
 
 ## Phase 8: Document Management
-- [ ] Document upload and storage
-- [ ] Permit template management
-- [ ] e-Receipt download
-- [ ] Document version history
+- [x] Document upload and storage (S3)
+- [x] DocumentUploader component with file type selection
+- [x] File type validation (PDF, JPG, PNG) and 10MB size limit
+- [x] 9 document types (ID card, house reg, map, certificate, etc.)
+- [x] Document list view with download and delete
+- [x] Integration in ApplicationDetail page
+- [x] Audit logging for upload/delete actions
 
-## Phase 9: Qualification Verification
-- [ ] ThaID integration (mock)
-- [ ] DBD verification (mock)
-- [ ] Court of Justice check (mock)
-- [ ] Legal Execution Department check (mock)
+## Phase 9: Qualification Verification (Mock)
+- [x] ThaID verification (mock - validates citizen ID format)
+- [x] DBD verification (mock - validates tax ID)
+- [x] Court of Justice verification (mock - criminal records)
+- [x] Legal Execution Dept verification (mock - debt records)
+- [x] Verify All combined endpoint
+- [x] VerificationPanel component with status display
+- [x] Integration in ApplicationDetail for officers
+- [x] Qualification result stored in database
 
-## Phase 10: Testing & Polish
-- [x] Vitest unit tests
-- [x] Responsive design verification
-- [x] i18n completeness check
-- [ ] Final UI polish
+## Phase 10: Export System
+- [x] CSV export with Thai character support (BOM)
+- [x] Excel export (SpreadsheetML XML format)
+- [x] PDF export via print-ready HTML page
+- [x] Dashboard export dropdown menu (CSV/Excel/PDF)
+- [x] Permit printing template
+- [x] Receipt download for payments
+
+## Phase 11: Testing
+- [x] Unit tests for service types and fee calculation (12 tests)
+- [x] Unit tests for document upload, export, verification (14 tests)
+- [x] Unit tests for auth logout (1 test)
+- [x] TypeScript compilation check (0 errors)

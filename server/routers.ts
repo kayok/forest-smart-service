@@ -11,9 +11,14 @@ import {
   getDashboardStats, getApplicationsByServiceType, getMonthlyApplicationTrend,
   getAllUsers, updateUserRole, updateUserStatus, getAuditLogs, createAuditLog,
   getSystemConfigs, upsertSystemConfig,
+  addDocument, getDocumentsByApplication, deleteDocument,
+  getAllApplicationsForExport, getAllPaymentsForExport, getAllPermitsForExport,
+  updateQualificationResult,
 } from "./db";
+import { storagePut } from "./storage";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
+import { nanoid } from "nanoid";
 
 export const appRouter = router({
   system: systemRouter,
@@ -104,6 +109,167 @@ export const appRouter = router({
     }),
   }),
 
+  // ─── Document Upload ───
+  document: router({
+    upload: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      documentType: z.string(),
+      fileName: z.string(),
+      fileBase64: z.string(),
+      mimeType: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const buffer = Buffer.from(input.fileBase64, "base64");
+      const ext = input.fileName.split(".").pop() || "bin";
+      const fileKey = `documents/${input.applicationId}/${nanoid()}.${ext}`;
+      const { url } = await storagePut(fileKey, buffer, input.mimeType || "application/octet-stream");
+      await addDocument({
+        applicationId: input.applicationId,
+        documentType: input.documentType,
+        fileName: input.fileName,
+        fileUrl: url,
+        fileKey,
+        fileSize: buffer.length,
+        mimeType: input.mimeType,
+        uploadedBy: ctx.user.id,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "upload", resource: "document",
+        details: { applicationId: input.applicationId, fileName: input.fileName },
+      });
+      return { success: true, url, fileKey };
+    }),
+
+    list: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return getDocumentsByApplication(input.applicationId);
+    }),
+
+    delete: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
+      await deleteDocument(input.id);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "delete", resource: "document", resourceId: input.id.toString(),
+      });
+      return { success: true };
+    }),
+  }),
+
+  // ─── Export ───
+  export: router({
+    dashboardData: protectedProcedure.query(async () => {
+      const [stats, byService, trend, apps, payments, permits] = await Promise.all([
+        getDashboardStats(),
+        getApplicationsByServiceType(),
+        getMonthlyApplicationTrend(),
+        getAllApplicationsForExport(),
+        getAllPaymentsForExport(),
+        getAllPermitsForExport(),
+      ]);
+      return { stats, byService, trend, applications: apps, payments, permits };
+    }),
+  }),
+
+  // ─── Qualification Verification (Mock) ───
+  verification: router({
+    verifyThaID: protectedProcedure.input(z.object({
+      citizenId: z.string().length(13),
+      fullName: z.string(),
+    })).mutation(async ({ input }) => {
+      await new Promise(r => setTimeout(r, 800));
+      const isValid = input.citizenId.startsWith("1") || input.citizenId.startsWith("3");
+      return {
+        source: "ThaID",
+        verified: isValid,
+        citizenId: input.citizenId,
+        fullName: isValid ? input.fullName : null,
+        message: isValid
+          ? "ยืนยันตัวตนสำเร็จ / Identity verified"
+          : "ไม่พบข้อมูลในระบบ / Identity not found",
+        timestamp: new Date().toISOString(),
+      };
+    }),
+
+    verifyDBD: protectedProcedure.input(z.object({
+      taxId: z.string(),
+      companyName: z.string().optional(),
+    })).mutation(async ({ input }) => {
+      await new Promise(r => setTimeout(r, 600));
+      const isRegistered = input.taxId.length === 13;
+      return {
+        source: "DBD",
+        verified: isRegistered,
+        taxId: input.taxId,
+        companyName: isRegistered ? (input.companyName || "บริษัท ตัวอย่าง จำกัด") : null,
+        registrationStatus: isRegistered ? "active" : "not_found",
+        registeredCapital: isRegistered ? "5,000,000" : null,
+        message: isRegistered
+          ? "พบข้อมูลนิติบุคคล / Company registered"
+          : "ไม่พบข้อมูลนิติบุคคล / Company not found",
+        timestamp: new Date().toISOString(),
+      };
+    }),
+
+    verifyCourt: protectedProcedure.input(z.object({
+      citizenId: z.string(),
+      fullName: z.string(),
+    })).mutation(async ({ input }) => {
+      await new Promise(r => setTimeout(r, 700));
+      return {
+        source: "Court of Justice",
+        verified: true,
+        citizenId: input.citizenId,
+        hasCriminalRecord: false,
+        hasBankruptcy: false,
+        hasForestryOffense: false,
+        message: "ไม่พบประวัติคดี / No criminal records found",
+        timestamp: new Date().toISOString(),
+      };
+    }),
+
+    verifyLegalExecution: protectedProcedure.input(z.object({
+      citizenId: z.string(),
+      fullName: z.string(),
+    })).mutation(async ({ input }) => {
+      await new Promise(r => setTimeout(r, 500));
+      return {
+        source: "Legal Execution Department",
+        verified: true,
+        citizenId: input.citizenId,
+        hasDebt: false,
+        hasSeizedAssets: false,
+        message: "ไม่พบข้อมูลบังคับคดี / No legal execution records",
+        timestamp: new Date().toISOString(),
+      };
+    }),
+
+    verifyAll: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      citizenId: z.string(),
+      fullName: z.string(),
+      taxId: z.string().optional(),
+      companyName: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      await new Promise(r => setTimeout(r, 1500));
+      const thaIdOk = input.citizenId.startsWith("1") || input.citizenId.startsWith("3");
+      const results = {
+        thaID: { verified: thaIdOk, message: thaIdOk ? "ยืนยันตัวตนสำเร็จ" : "ไม่พบข้อมูล" },
+        dbd: input.taxId ? { verified: true, message: "พบข้อมูลนิติบุคคล" } : null,
+        court: { verified: true, hasCriminalRecord: false, hasForestryOffense: false, message: "ไม่พบประวัติคดี" },
+        legalExecution: { verified: true, hasDebt: false, message: "ไม่พบข้อมูลบังคับคดี" },
+        overallPassed: thaIdOk,
+        verifiedAt: new Date().toISOString(),
+      };
+      await updateQualificationResult(input.applicationId, results);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "verify_qualification", resource: "application",
+        resourceId: input.applicationId.toString(),
+        details: { overallPassed: results.overallPassed },
+      });
+      return results;
+    }),
+  }),
+
   payment: router({
     calculate: protectedProcedure.input(z.object({
       serviceType: z.enum(SERVICE_TYPES),
@@ -150,11 +316,9 @@ export const appRouter = router({
     list: protectedProcedure.query(async ({ ctx }) => {
       return getNotificationsByUser(ctx.user.id);
     }),
-
     unreadCount: protectedProcedure.query(async ({ ctx }) => {
       return getUnreadNotificationCount(ctx.user.id);
     }),
-
     markRead: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
       await markNotificationRead(input.id);
       return { success: true };
