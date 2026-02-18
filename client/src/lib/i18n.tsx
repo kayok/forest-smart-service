@@ -262,6 +262,33 @@ const translations: TranslationMap = {
   // Theme
   "theme.light": { th: "สว่าง", en: "Light" },
   "theme.dark": { th: "มืด", en: "Dark" },
+
+  // Reports Center
+  "nav.reportsCenter": { th: "ศูนย์รายงาน", en: "Reports Center" },
+  "reports.title": { th: "ศูนย์รายงาน", en: "Reports Center" },
+  "reports.subtitle": { th: "รายงานสรุปข้อมูลคำขอ ใบอนุญาต และรายได้ สำหรับผู้บริหาร", en: "Comprehensive reports on applications, permits, and revenue for executives" },
+  "reports.overview": { th: "ภาพรวม", en: "Overview" },
+  "reports.byService": { th: "ตามประเภทบริการ", en: "By Service Type" },
+  "reports.byProvince": { th: "ตามจังหวัด", en: "By Province" },
+  "reports.monthly": { th: "รายเดือน", en: "Monthly" },
+  "reports.revenue": { th: "รายได้", en: "Revenue" },
+  "reports.totalApplications": { th: "คำขอทั้งหมด", en: "Total Applications" },
+  "reports.permitsIssued": { th: "ใบอนุญาตออกแล้ว", en: "Permits Issued" },
+  "reports.totalRevenue": { th: "รายได้รวม", en: "Total Revenue" },
+  "reports.approvalRate": { th: "อัตราอนุมัติ", en: "Approval Rate" },
+  "reports.avgProcessing": { th: "ระยะเวลาเฉลี่ย", en: "Avg. Processing" },
+  "reports.exportCSV": { th: "ส่งออก CSV", en: "Export CSV" },
+  "reports.exportExcel": { th: "ส่งออก Excel", en: "Export Excel" },
+  "reports.print": { th: "พิมพ์", en: "Print" },
+
+  // Activity Timeline
+  "timeline.title": { th: "ประวัติการดำเนินการ", en: "Activity Timeline" },
+  "timeline.noHistory": { th: "ยังไม่มีประวัติการดำเนินการ", en: "No activity history yet" },
+  "timeline.submitted": { th: "ยื่นคำขอ", en: "Submitted" },
+  "timeline.approved": { th: "อนุมัติ", en: "Approved" },
+  "timeline.rejected": { th: "ปฏิเสธ", en: "Rejected" },
+  "timeline.underReview": { th: "กำลังพิจารณา", en: "Under Review" },
+  "timeline.by": { th: "โดย", en: "by" },
 };
 
 type I18nContextType = {

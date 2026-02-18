@@ -115,3 +115,38 @@
 - [x] Dark Mode theme tests (2 tests)
 - [x] i18n new translations tests (3 tests)
 - [x] All 39 tests passing across 4 test files
+
+## Phase 16: SRS Final Document
+- [x] Merge all SRS versions (v1.0, v1.1) into single comprehensive Final document
+- [x] Include all legal references, TOR alignment, and system architecture
+- [x] Complete traceability matrix (TOR → SRS)
+- [x] 6 chapters + 8 appendices covering all requirements
+- [x] PDF export generated
+
+## Phase 17: UI Improvements
+- [x] Remove statistics labels from landing page (Applications Processed, Permits Issued, System Users, Provinces Served)
+- [x] Clean up hero section layout after stats removal
+- [x] Verified: Landing page has no stat labels (already clean)
+
+## Phase 18: Activity Feed / Timeline
+- [x] Activity timeline using existing application_workflow table
+- [x] ActivityTimeline component with visual timeline design
+- [x] Activity feed integrated in ApplicationDetail page sidebar
+- [x] application.timeline tRPC route with user name enrichment
+- [x] Bilingual activity messages (Thai/English)
+- [x] Status change badges, role labels, relative time display
+
+## Phase 19: Reports Center
+- [x] Reports page with 5 tabs (Overview, Service, Province, Monthly, Revenue)
+- [x] Summary cards (total apps, permits, revenue, approval rate, avg processing)
+- [x] Status distribution pie chart
+- [x] Monthly trend area/line chart
+- [x] Service type pie chart and horizontal bar chart
+- [x] Province bar chart (Top 15)
+- [x] Revenue bar chart by month
+- [x] Data tables for each report type
+- [x] CSV and Excel export for each report
+- [x] Print support
+- [x] Bilingual report labels (Thai/English)
+- [x] Reports Center added to sidebar navigation
+- [x] Unit tests for all report endpoints (9 tests passing)

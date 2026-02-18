@@ -9,6 +9,7 @@ import {
   Download, File, Image, Shield, ExternalLink, Upload, X, AlertTriangle,
 } from "lucide-react";
 import { useState, useRef } from "react";
+import { ActivityTimeline } from "@/components/ActivityTimeline";
 import { toast } from "sonner";
 
 export default function ApplicationDetail() {
@@ -263,39 +264,8 @@ export default function ApplicationDetail() {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Timeline */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Clock className="h-4 w-4 text-green-600" /> {language === "th" ? "ไทม์ไลน์" : "Timeline"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="flex items-center gap-3 text-sm">
-                  <div className="w-2 h-2 rounded-full bg-green-500" />
-                  <div>
-                    <p className="font-medium">{language === "th" ? "ยื่นคำขอ" : "Submitted"}</p>
-                    <p className="text-xs text-gray-400">
-                      {app.submittedAt ? new Date(app.submittedAt).toLocaleDateString(language === "th" ? "th-TH" : "en-US") : "-"}
-                    </p>
-                  </div>
-                </div>
-                {workflow?.map((w: any, i: number) => (
-                  <div key={i} className="flex items-start gap-3 text-sm">
-                    <div className="w-2 h-2 rounded-full bg-blue-400 mt-1.5" />
-                    <div>
-                      <p className="font-medium">{t(`status.${w.toStatus}`)}</p>
-                      {w.comments && <p className="text-xs text-gray-500 mt-0.5">{w.comments}</p>}
-                      <p className="text-xs text-gray-400">
-                        {new Date(w.createdAt).toLocaleDateString(language === "th" ? "th-TH" : "en-US")}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+          {/* Activity Timeline */}
+          <ActivityTimeline applicationId={app.id} />
 
           {app.slaDeadline && (
             <Card>

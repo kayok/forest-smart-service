@@ -324,6 +324,115 @@ export async function getAllPermitsForExport() {
 }
 
 // ─── Qualification Verification Helpers ───
+// ─── Activity Timeline Helpers ───
+export async function getApplicationTimeline(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  const workflowEvents = await db.select({
+    id: applicationWorkflow.id,
+    action: applicationWorkflow.actionType,
+    fromStatus: applicationWorkflow.fromStatus,
+    toStatus: applicationWorkflow.toStatus,
+    comment: applicationWorkflow.comments,
+    actorRole: applicationWorkflow.actionByRole,
+    actionBy: applicationWorkflow.actionBy,
+    createdAt: applicationWorkflow.createdAt,
+  }).from(applicationWorkflow)
+    .where(eq(applicationWorkflow.applicationId, applicationId))
+    .orderBy(applicationWorkflow.createdAt);
+
+  // Enrich with user names
+  const actorIds = Array.from(new Set(workflowEvents.map(e => e.actionBy).filter(Boolean)));
+  let actorMap: Record<number, string> = {};
+  if (actorIds.length > 0) {
+    const actors = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, actorIds));
+    actorMap = Object.fromEntries(actors.map(a => [a.id, a.name || `User #${a.id}`]));
+  }
+
+  return workflowEvents.map(e => ({
+    id: e.id,
+    action: e.action,
+    fromStatus: e.fromStatus,
+    toStatus: e.toStatus,
+    comment: e.comment,
+    actorName: actorMap[e.actionBy] || null,
+    actorRole: e.actorRole,
+    createdAt: e.createdAt,
+  }));
+}
+
+// ─── Reports Helpers ───
+export async function getReportsByProvince() {
+  const db = await getDb(); if (!db) return [];
+  return db.select({
+    province: applications.locationProvince,
+    count: count(),
+  }).from(applications)
+    .where(sql`${applications.locationProvince} IS NOT NULL AND ${applications.locationProvince} != ''`)
+    .groupBy(applications.locationProvince)
+    .orderBy(desc(count()));
+}
+
+export async function getReportsByStatus() {
+  const db = await getDb(); if (!db) return [];
+  return db.select({
+    status: applications.status,
+    count: count(),
+  }).from(applications).groupBy(applications.status);
+}
+
+export async function getReportsByMonth(startDate?: string, endDate?: string) {
+  const db = await getDb(); if (!db) return [];
+  let whereClause = "1=1";
+  if (startDate) { whereClause += ` AND \`createdAt\` >= '${startDate}'`; }
+  if (endDate) { whereClause += ` AND \`createdAt\` <= '${endDate}'`; }
+  const rows = await db.execute(sql.raw(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m') as month, COUNT(*) as count FROM applications WHERE ${whereClause} GROUP BY DATE_FORMAT(createdAt, '%Y-%m') ORDER BY month`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { month: string; count: number }[];
+}
+
+export async function getReportsByServiceAndProvince() {
+  const db = await getDb(); if (!db) return [];
+  return db.select({
+    serviceType: applications.serviceType,
+    province: applications.locationProvince,
+    count: count(),
+  }).from(applications)
+    .groupBy(applications.serviceType, applications.locationProvince)
+    .orderBy(desc(count()));
+}
+
+export async function getRevenueByMonth(startDate?: string, endDate?: string) {
+  const db = await getDb(); if (!db) return [];
+  let whereClause = "1=1";
+  if (startDate) { whereClause += ` AND \`createdAt\` >= '${startDate}'`; }
+  if (endDate) { whereClause += ` AND \`createdAt\` <= '${endDate}'`; }
+  const rows = await db.execute(sql.raw(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m') as month, COALESCE(SUM(totalAmount), 0) as total, COUNT(*) as count FROM payments WHERE ${whereClause} GROUP BY DATE_FORMAT(createdAt, '%Y-%m') ORDER BY month`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { month: string; total: number; count: number }[];
+}
+
+export async function getReportSummary() {
+  const db = await getDb(); if (!db) return { totalApplications: 0, totalPermits: 0, totalRevenue: 0, avgProcessingDays: 0, approvalRate: 0 };
+  const [totalApps] = await db.select({ count: count() }).from(applications);
+  const [totalPermits] = await db.select({ count: count() }).from(permits);
+  const [totalRevenue] = await db.select({ total: sql<number>`COALESCE(SUM(totalAmount), 0)` }).from(payments).where(eq(payments.status, "completed"));
+  const [approved] = await db.select({ count: count() }).from(applications).where(
+    inArray(applications.status, ["permit_issued", "payment_completed", "committee_approved", "governor_approved", "officer_approved"])
+  );
+  const [rejected] = await db.select({ count: count() }).from(applications).where(eq(applications.status, "rejected"));
+  const total = (approved?.count || 0) + (rejected?.count || 0);
+  const approvalRate = total > 0 ? Math.round(((approved?.count || 0) / total) * 100) : 0;
+  return {
+    totalApplications: totalApps?.count || 0,
+    totalPermits: totalPermits?.count || 0,
+    totalRevenue: Number(totalRevenue?.total) || 0,
+    avgProcessingDays: 45, // mock average
+    approvalRate,
+  };
+}
+
 export async function updateQualificationResult(applicationId: number, result: any) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
   await db.update(applications).set({

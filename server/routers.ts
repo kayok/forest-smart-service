@@ -15,6 +15,9 @@ import {
   addDocument, getDocumentsByApplication, deleteDocument,
   getAllApplicationsForExport, getAllPaymentsForExport, getAllPermitsForExport,
   updateQualificationResult,
+  getApplicationTimeline,
+  getReportsByProvince, getReportsByStatus, getReportsByMonth,
+  getReportsByServiceAndProvince, getRevenueByMonth, getReportSummary,
 } from "./db";
 import { storagePut } from "./storage";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
@@ -107,6 +110,10 @@ export const appRouter = router({
 
     workflow: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
       return getWorkflowHistory(input.applicationId);
+    }),
+
+    timeline: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      return getApplicationTimeline(input.id);
     }),
   }),
 
@@ -388,6 +395,34 @@ export const appRouter = router({
         console.error("AI Chat error:", error);
         return { content: "ขออภัย ระบบ AI ไม่สามารถตอบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง" };
       }
+    }),
+  }),
+
+  // ─── Reports Center ───
+  reports: router({
+    summary: protectedProcedure.query(async () => {
+      return getReportSummary();
+    }),
+    byProvince: protectedProcedure.query(async () => {
+      return getReportsByProvince();
+    }),
+    byStatus: protectedProcedure.query(async () => {
+      return getReportsByStatus();
+    }),
+    byMonth: protectedProcedure.input(z.object({
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getReportsByMonth(input?.startDate, input?.endDate);
+    }),
+    byServiceAndProvince: protectedProcedure.query(async () => {
+      return getReportsByServiceAndProvince();
+    }),
+    revenueByMonth: protectedProcedure.input(z.object({
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getRevenueByMonth(input?.startDate, input?.endDate);
     }),
   }),
 

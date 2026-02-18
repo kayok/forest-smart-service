@@ -7,8 +7,8 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
-  TreePine, FileText, CreditCard, Search, Shield, Clock, Globe2,
-  ArrowRight, CheckCircle2, ChevronRight, Leaf, Mountain, Users,
+  TreePine, FileText, CreditCard, Search, Shield, Globe2,
+  ArrowRight, ChevronRight, Leaf, Mountain,
   Building2, Smartphone, Sun, Moon,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -38,12 +38,6 @@ export default function Home() {
     { icon: Shield, titleKey: "landing.features.secure", descKey: "landing.features.secureDesc" },
   ];
 
-  const stats = [
-    { value: "12,450+", labelKey: "landing.stats.applications", icon: FileText },
-    { value: "8,320+", labelKey: "landing.stats.permits", icon: CheckCircle2 },
-    { value: "25,000+", labelKey: "landing.stats.users", icon: Users },
-    { value: "77", labelKey: "landing.stats.provinces", icon: Mountain },
-  ];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -126,26 +120,6 @@ export default function Home() {
           </motion.div>
         </div>
 
-        {/* Stats Bar */}
-        <div className="relative border-t border-border bg-background/60 backdrop-blur-sm">
-          <div className="container py-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-              {stats.map((stat, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 + i * 0.1 }}
-                  className="text-center"
-                >
-                  <stat.icon className="h-5 w-5 text-primary mx-auto mb-2" />
-                  <p className="text-2xl md:text-3xl font-bold text-foreground">{stat.value}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{t(stat.labelKey)}</p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* Services Section */}

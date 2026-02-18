@@ -88,6 +88,7 @@ const menuGroups: MenuGroup[] = [
     labelKey: "nav.dashboard",
     items: [
       { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard", roles: ["officer", "governor", "committee", "admin"] },
+      { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports", roles: ["officer", "governor", "committee", "admin"] },
     ],
   },
   {
