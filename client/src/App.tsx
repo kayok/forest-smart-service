@@ -16,6 +16,7 @@ import Notifications from "./pages/Notifications";
 import Admin from "./pages/Admin";
 import Permits from "./pages/Permits";
 import ApplicationForm from "./pages/ApplicationForm";
+import ForestAI from "./pages/ForestAI";
 import DashboardLayout from "./components/DashboardLayout";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -40,6 +41,7 @@ function Router() {
       <Route path={"/notifications"}>{() => <ProtectedRoute component={Notifications} />}</Route>
       <Route path={"/admin"}>{() => <ProtectedRoute component={Admin} />}</Route>
       <Route path={"/permits"}>{() => <ProtectedRoute component={Permits} />}</Route>
+      <Route path={"/forest-ai"}>{() => <ProtectedRoute component={ForestAI} />}</Route>
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
     </Switch>
@@ -49,7 +51,7 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="light">
+      <ThemeProvider defaultTheme="light" switchable>
         <I18nProvider>
           <TooltipProvider>
             <Toaster />

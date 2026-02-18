@@ -236,6 +236,32 @@ const translations: TranslationMap = {
   "verify.status.pending": { th: "รอตรวจสอบ", en: "Pending" },
   "verify.runAll": { th: "ตรวจสอบทั้งหมด", en: "Verify All" },
   "verify.description": { th: "ระบบจะตรวจสอบคุณสมบัติผู้ยื่นคำขอจากหน่วยงานที่เกี่ยวข้อง", en: "System will verify applicant qualifications from relevant agencies" },
+
+  // Tools & AI
+  "nav.tools": { th: "เครื่องมือ", en: "Tools" },
+  "nav.forestAI": { th: "ป่าไม้ AI", en: "Forest AI" },
+  "ai.title": { th: "ป่าไม้ AI - ผู้ช่วยอัจฉริยะ", en: "Forest AI - Smart Assistant" },
+  "ai.subtitle": { th: "ถามคำถามเกี่ยวกับกฎหมายป่าไม้และขั้นตอนการยื่นคำขอ", en: "Ask about forest law and application procedures" },
+  "ai.placeholder": { th: "พิมพ์คำถามของคุณ...", en: "Type your question..." },
+  "ai.send": { th: "ส่ง", en: "Send" },
+  "ai.thinking": { th: "กำลังคิด...", en: "Thinking..." },
+  "ai.welcome": { th: "สวัสดีครับ! ผมคือ ป่าไม้ AI ผู้ช่วยอัจฉริยะของกรมป่าไม้ สามารถช่วยตอบคำถามเกี่ยวกับกฎหมายป่าไม้ ขั้นตอนการยื่นคำขอ ค่าธรรมเนียม และอื่นๆ ได้ครับ", en: "Hello! I'm Forest AI, the smart assistant of the Royal Forest Department. I can help answer questions about forest law, application procedures, fees, and more." },
+  "ai.suggestQ1": { th: "ขั้นตอนการยื่นคำขอ ม.4(1) มีอะไรบ้าง?", en: "What are the steps for Sec.4(1) application?" },
+  "ai.suggestQ2": { th: "เอกสารที่ต้องใช้ยื่นคำขอ ม.16 มีอะไรบ้าง?", en: "What documents are needed for Sec.16?" },
+  "ai.suggestQ3": { th: "ค่าธรรมเนียมและค่าภาคหลวงคิดอย่างไร?", en: "How are fees and royalties calculated?" },
+  "ai.suggestQ4": { th: "ม.20 การปลูกสร้างสวนป่าคืออะไร?", en: "What is Sec.20 forest plantation about?" },
+
+  // Map
+  "map.title": { th: "แผนที่พื้นที่ป่าสงวน", en: "Forest Reserve Map" },
+  "map.subtitle": { th: "แสดงตำแหน่งพื้นที่ป่าสงวนแห่งชาติและพื้นที่ที่ขออนุญาต", en: "Showing national forest reserve locations and permitted areas" },
+  "map.legend": { th: "คำอธิบายสัญลักษณ์", en: "Legend" },
+  "map.forestReserve": { th: "ป่าสงวนแห่งชาติ", en: "National Forest Reserve" },
+  "map.permittedArea": { th: "พื้นที่ได้รับอนุญาต", en: "Permitted Area" },
+  "map.pendingArea": { th: "พื้นที่รออนุญาต", en: "Pending Area" },
+
+  // Theme
+  "theme.light": { th: "สว่าง", en: "Light" },
+  "theme.dark": { th: "มืด", en: "Dark" },
 };
 
 type I18nContextType = {

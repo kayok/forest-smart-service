@@ -3,6 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
 import { z } from "zod";
+import { invokeLLM } from "./_core/llm";
 import {
   createApplication, getApplicationsByUser, getApplicationById, getAllApplications,
   updateApplicationStatus, getWorkflowHistory, createPayment, getPaymentsByUser,
@@ -343,6 +344,50 @@ export const appRouter = router({
     }),
     monthlyTrend: protectedProcedure.query(async () => {
       return getMonthlyApplicationTrend();
+    }),
+  }),
+
+  // ─── AI Chatbot ───
+  ai: router({
+    chat: publicProcedure.input(z.object({
+      messages: z.array(z.object({
+        role: z.enum(["system", "user", "assistant"]),
+        content: z.string(),
+      })),
+    })).mutation(async ({ input }) => {
+      const systemPrompt = {
+        role: "system" as const,
+        content: `คุณคือ "ป่าไม้ AI" ผู้ช่วยอัจฉริยะของกรมป่าไม้ ประเทศไทย คุณมีความรู้เชี่ยวชาญเรื่อง:
+1. พ.ร.บ. ป่าไม้ พ.ศ. 2484 - มาตรา 4(1) การขออนุญาตทำประโยชน์ในเขตป่า
+2. พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507 - มาตรา 13/1, 16, 17, 18, 20
+3. กฎกระทรวงกำหนดค่าธรรมเนียม ค่าภาคหลวง (ป่าสงวน)
+4. ประกาศกระทรวงทรัพยากรฯ กำหนดอัตราค่าตอบแทน มาตรา 20
+5. ขั้นตอนการยื่นคำขอออนไลน์ผ่านระบบบริการอัจฉริยะ กรมป่าไม้
+6. เอกสารที่ต้องใช้ในการยื่นคำขอแต่ละประเภท
+7. ค่าธรรมเนียม ค่าภาคหลวง และค่าตอบแทนตามกฎหมาย
+
+บริการ 7 ประเภท:
+- ม.4(1) กรุงเทพฯ: ขออนุญาตทำประโยชน์ในเขตป่า (กรุงเทพฯ)
+- ม.4(1) ภูมิภาค: ขออนุญาตทำประโยชน์ในเขตป่า (ต่างจังหวัด ผ่านผู้ว่าราชการจังหวัด)
+- ม.13/1: ขอใช้พื้นที่ป่าสงวนของส่วนราชการ
+- ม.16: ขออนุญาตเข้าทำประโยชน์ในเขตป่าสงวน
+- ม.17: ขออนุญาตศึกษาหรือวิจัยในเขตป่าสงวน
+- ม.18: ขออนุญาตใช้ประโยชน์ในเขตป่าสงวน
+- ม.20: ขออนุญาตปลูกสร้างสวนป่า
+
+ตอบเป็นภาษาเดียวกับที่ผู้ใช้ถาม ถ้าถามภาษาไทยตอบภาษาไทย ถ้าถามภาษาอังกฤษตอบภาษาอังกฤษ
+ตอบอย่างสุภาพ กระชับ ชัดเจน ใช้ markdown format เมื่อเหมาะสม`,
+      };
+      const allMessages = [systemPrompt, ...input.messages.map(m => ({ role: m.role, content: m.content }))];
+      try {
+        const response = await invokeLLM({ messages: allMessages });
+        const rawContent = response.choices?.[0]?.message?.content;
+        const content = typeof rawContent === "string" ? rawContent : "ขออภัย ไม่สามารถตอบได้ในขณะนี้";
+        return { content };
+      } catch (error) {
+        console.error("AI Chat error:", error);
+        return { content: "ขออภัย ระบบ AI ไม่สามารถตอบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง" };
+      }
     }),
   }),
 

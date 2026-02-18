@@ -26,11 +26,12 @@ import {
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
 import { useI18n } from "@/lib/i18n";
+import { useTheme } from "@/contexts/ThemeContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import {
   LayoutDashboard, FileText, FilePlus, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
-  ChevronRight, Briefcase, BarChart3,
+  ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -71,6 +72,12 @@ const menuGroups: MenuGroup[] = [
     ],
   },
   {
+    labelKey: "nav.tools",
+    items: [
+      { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
+    ],
+  },
+  {
     labelKey: "nav.officerPanel",
     items: [
       { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer", roles: ["officer", "governor", "committee", "admin"] },
@@ -91,13 +98,33 @@ const menuGroups: MenuGroup[] = [
   },
 ];
 
+function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <Button
+      variant="ghost"
+      size={compact ? "icon" : "sm"}
+      onClick={toggleTheme}
+      className="gap-1.5 text-muted-foreground hover:text-foreground"
+    >
+      {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      {!compact && (
+        <span className="text-xs font-medium">
+          {theme === "dark" ? "Light" : "Dark"}
+        </span>
+      )}
+    </Button>
+  );
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
     return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
   });
   const { loading, user } = useAuth();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const { theme } = useTheme();
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_WIDTH_KEY, sidebarWidth.toString());
@@ -107,16 +134,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50">
-        <div className="flex flex-col items-center gap-8 p-10 max-w-md w-full bg-white rounded-2xl shadow-xl border border-green-100">
+      <div className={`flex items-center justify-center min-h-screen ${theme === 'dark' ? 'bg-background' : 'bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50'}`}>
+        <div className="flex flex-col items-center gap-8 p-10 max-w-md w-full bg-card text-card-foreground rounded-2xl shadow-xl border">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-lg">
             <TreePine className="h-8 w-8 text-white" />
           </div>
           <div className="flex flex-col items-center gap-3 text-center">
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+            <h1 className="text-2xl font-bold tracking-tight">
               {t("auth.signInTitle")}
             </h1>
-            <p className="text-sm text-gray-500 leading-relaxed">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               {t("auth.signInDesc")}
             </p>
           </div>
@@ -127,8 +154,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           >
             {t("auth.signIn")}
           </Button>
-          <div className="flex items-center justify-center">
+          <div className="flex items-center gap-2">
             <LanguageSwitcher />
+            <ThemeSwitcher />
           </div>
         </div>
       </div>
@@ -271,13 +299,14 @@ function DashboardLayoutContent({
             {!isCollapsed && (
               <div className="flex items-center justify-between px-1 mb-2">
                 <LanguageSwitcher />
+                <ThemeSwitcher />
               </div>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-sidebar-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <Avatar className="h-8 w-8 border border-green-200 shrink-0">
-                    <AvatarFallback className="text-xs font-semibold bg-gradient-to-br from-green-100 to-emerald-100 text-green-800">
+                  <Avatar className="h-8 w-8 border border-primary/20 shrink-0">
+                    <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
                       {user?.name?.charAt(0).toUpperCase() || "U"}
                     </AvatarFallback>
                   </Avatar>
@@ -300,8 +329,11 @@ function DashboardLayoutContent({
                 <DropdownMenuSeparator />
                 {isCollapsed && (
                   <>
-                    <DropdownMenuItem className="cursor-pointer">
+                    <DropdownMenuItem className="cursor-pointer" onSelect={(e) => e.preventDefault()}>
                       <LanguageSwitcher compact />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onSelect={(e) => e.preventDefault()}>
+                      <ThemeSwitcher compact />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                   </>
@@ -331,7 +363,10 @@ function DashboardLayoutContent({
               <SidebarTrigger className="h-9 w-9 rounded-lg" />
               <span className="font-medium text-sm">{activeLabel}</span>
             </div>
-            <LanguageSwitcher compact />
+            <div className="flex items-center gap-1">
+              <ThemeSwitcher compact />
+              <LanguageSwitcher compact />
+            </div>
           </div>
         )}
         <main className="flex-1 p-4 md:p-6">{children}</main>

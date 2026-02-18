@@ -88,3 +88,30 @@
 - [x] Unit tests for document upload, export, verification (14 tests)
 - [x] Unit tests for auth logout (1 test)
 - [x] TypeScript compilation check (0 errors)
+
+## Phase 12: AI Chatbot
+- [x] AI Chatbot backend route using LLM with forest law knowledge
+- [x] ForestAI page with chat interface and suggested questions
+- [x] Chat UI with message history and markdown rendering
+- [x] Forest law knowledge base (7 service types, fees, procedures)
+- [x] Bilingual chat support (Thai/English)
+
+## Phase 13: Map Integration
+- [x] Map page showing 10 national reserved forest areas
+- [x] Forest area markers with popup info
+- [x] Map integrated in ForestAI page (tabbed view)
+- [x] Map legend with color coding
+- [x] Bilingual map labels
+
+## Phase 14: Dark Mode
+- [x] Dark theme CSS variables in index.css (OKLCH)
+- [x] Theme switcher toggle in header, sidebar, and login page
+- [x] All pages compatible with dark mode
+- [x] Persistent theme preference (localStorage)
+
+## Phase 15: Unit Tests (Phase 12-14)
+- [x] AI Chatbot tests (3 tests)
+- [x] Forest Reserve Map data tests (4 tests)
+- [x] Dark Mode theme tests (2 tests)
+- [x] i18n new translations tests (3 tests)
+- [x] All 39 tests passing across 4 test files
