@@ -707,3 +707,28 @@
 - [x] Support Thai language (Sarabun font) in PDF print
 - [x] Add route /inspections/report and nav link in sidebar
 - [x] 158 tests passing across 12 test files (8 new tests added)
+
+## Phase 89: Remove Manus References
+- [x] Search all user-facing files for "Manus" or "manus" references
+- [x] Replace/remove Manus branding from FAQ (2 entries), ManusDialog (login text)
+- [x] Keep only internal system references (OAuth config, env vars, component name) unchanged
+
+## Phase 90: Real-time Chat with Polling
+- [x] Add auto-refresh polling to ChatPage (every 3 seconds for messages, 5 seconds for conversations)
+- [x] Show new messages without manual refresh (auto-scroll or "new messages" banner)
+- [x] Add "Live" indicator in chat header with green pulse dot
+- [x] Smart scroll: auto-scroll when at bottom, show banner when scrolled up
+
+## Phase 91: File Attachment in Chat
+- [x] Add file upload button (paperclip icon) in chat input
+- [x] Upload files to S3 via document.upload tRPC route
+- [x] Store file metadata in messages (fileUrl, fileName, messageType=file)
+- [x] Display file attachments: images inline with preview, files as download cards
+- [x] Pending file preview with remove button before sending
+- [x] 16MB file size limit validation
+
+## Phase 92: Email Notification System
+- [x] Create sendNewMessageNotification in emailNotification.ts
+- [x] Send in-app notification when new chat message received (auto-triggered in chat.send)
+- [x] Existing notifications for status change, payment, permit already working
+- [x] 166 tests passing across 12 test files (8 new tests for chat + notification)

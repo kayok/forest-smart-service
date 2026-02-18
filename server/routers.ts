@@ -36,7 +36,7 @@ import {
   markMessagesAsRead, getUnreadMessageCount, getConversationParticipants,
 } from "./db";
 import { storagePut } from "./storage";
-import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
+import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
 import { sendLineStatusChangeNotify } from "./lineNotify";
 import { generateVerificationCode, generateSignatureHash, getVerificationUrl, verifySignature } from "./digitalSignature";
 import QRCode from "qrcode";
@@ -1157,6 +1157,16 @@ export const appRouter = router({
         fileUrl: input.fileUrl,
         fileName: input.fileName,
       });
+      // Send notification to receiver
+      if (input.receiverId) {
+        sendNewMessageNotification({
+          receiverId: input.receiverId,
+          senderName: ctx.user.name || "ผู้ใช้",
+          conversationKey: input.conversationKey,
+          messagePreview: input.messageType === "file" ? `📎 ${input.fileName || "ไฟล์แนบ"}` : input.content,
+          applicationId: input.applicationId,
+        }).catch(e => console.warn("[Chat] Failed to send message notification:", e));
+      }
       return { id: msgId };
     }),
 

@@ -39,8 +39,8 @@ const FAQ_DATA: FAQItem[] = [
     id: "g3", category: "general",
     question: { th: "ต้องลงทะเบียนก่อนใช้งานหรือไม่?", en: "Do I need to register first?" },
     answer: {
-      th: "ใช่ คุณต้องเข้าสู่ระบบผ่าน Manus OAuth เพื่อยืนยันตัวตนก่อนยื่นคำขอ แต่สามารถเรียกดูข้อมูลบริการและตรวจสอบใบอนุญาตได้โดยไม่ต้องเข้าสู่ระบบ",
-      en: "Yes, you need to sign in via Manus OAuth to verify your identity before submitting applications. However, you can browse service information and verify permits without signing in."
+      th: "ใช่ คุณต้องเข้าสู่ระบบเพื่อยืนยันตัวตนก่อนยื่นคำขอ แต่สามารถเรียกดูข้อมูลบริการและตรวจสอบใบอนุญาตได้โดยไม่ต้องเข้าสู่ระบบ",
+      en: "Yes, you need to sign in to verify your identity before submitting applications. However, you can browse service information and verify permits without signing in."
     },
   },
   // Application Process
@@ -140,8 +140,8 @@ const FAQ_DATA: FAQItem[] = [
     id: "ac2", category: "account",
     question: { th: "ลืมรหัสผ่านหรือเข้าสู่ระบบไม่ได้?", en: "Forgot password or can't sign in?" },
     answer: {
-      th: "ระบบใช้การเข้าสู่ระบบผ่าน Manus OAuth ดังนั้นการจัดการรหัสผ่านจะอยู่ที่ระบบ Manus หากเข้าสู่ระบบไม่ได้ กรุณาตรวจสอบบัญชี Manus ของคุณ หรือติดต่อฝ่ายสนับสนุน",
-      en: "The system uses Manus OAuth for authentication. Password management is handled by Manus. If you can't sign in, please check your Manus account or contact support."
+      th: "ระบบใช้การเข้าสู่ระบบผ่าน OAuth ดังนั้นการจัดการรหัสผ่านจะอยู่ที่ระบบบัญชีกลาง หากเข้าสู่ระบบไม่ได้ กรุณาตรวจสอบบัญชีของคุณ หรือติดต่อฝ่ายสนับสนุน",
+      en: "The system uses OAuth for authentication. Password management is handled by the central account system. If you can't sign in, please check your account or contact support."
     },
   },
 ];

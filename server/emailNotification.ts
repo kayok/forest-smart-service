@@ -220,3 +220,27 @@ export async function sendPermitExpiryReminder(params: {
 
   return true;
 }
+
+/**
+ * Send notification when a new chat message is received
+ */
+export async function sendNewMessageNotification(params: {
+  receiverId: number;
+  senderName: string;
+  conversationKey: string;
+  messagePreview: string;
+  applicationId?: number;
+}): Promise<boolean> {
+  const { receiverId, senderName, conversationKey, messagePreview, applicationId } = params;
+  const preview = messagePreview.length > 100 ? messagePreview.slice(0, 100) + "..." : messagePreview;
+  await createNotification({
+    userId: receiverId,
+    type: "system",
+    titleTh: `ข้อความใหม่จาก ${senderName}`,
+    titleEn: `New message from ${senderName}`,
+    messageTh: `${senderName} ส่งข้อความถึงคุณ: "${preview}"`,
+    messageEn: `${senderName} sent you a message: "${preview}"`,
+    relatedApplicationId: applicationId,
+  });
+  return true;
+}

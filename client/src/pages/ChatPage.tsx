@@ -1,16 +1,15 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import {
   MessageCircle, Send, Loader2, ArrowLeft, User, Clock, FileText,
-  Search, Inbox, ChevronRight,
+  Search, Inbox, ChevronRight, Paperclip, Image, Download, X, Bell,
 } from "lucide-react";
 import { useLocation, useParams } from "wouter";
 import { toast } from "sonner";
@@ -41,10 +40,10 @@ export default function ChatPage() {
 function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh: boolean; setLocation: (path: string) => void }) {
   const [search, setSearch] = useState("");
   const { data: conversations, isLoading } = trpc.chat.conversations.useQuery(undefined, {
-    refetchInterval: 10000,
+    refetchInterval: 5000,
   });
   const { data: unreadCount } = trpc.chat.unreadCount.useQuery(undefined, {
-    refetchInterval: 10000,
+    refetchInterval: 5000,
   });
 
   const filtered = useMemo(() => {
@@ -153,38 +152,128 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
   conversationKey: string; userId: number; userName: string; userRole: string; isTh: boolean; setLocation: (path: string) => void;
 }) {
   const [message, setMessage] = useState("");
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [prevMsgCount, setPrevMsgCount] = useState(0);
+  const [showNewMsgBanner, setShowNewMsgBanner] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const isAtBottomRef = useRef(true);
   const isOfficer = window.location.pathname.startsWith("/officer");
   const basePath = isOfficer ? "/officer/chat" : "/chat";
 
+  // Real-time polling every 3 seconds
   const { data: msgs, isLoading, refetch } = trpc.chat.messages.useQuery(
     { conversationKey, limit: 100 },
-    { refetchInterval: 5000 }
+    { refetchInterval: 3000 }
   );
   const { data: participants } = trpc.chat.participants.useQuery({ conversationKey });
 
   const sendMutation = trpc.chat.send.useMutation({
     onSuccess: () => {
       setMessage("");
+      setPendingFile(null);
       refetch();
     },
     onError: (err) => toast.error(isTh ? "ส่งข้อความไม่สำเร็จ" : "Failed to send", { description: err.message }),
   });
 
-  // Auto-scroll to bottom
+  // File upload mutation
+  const uploadMutation = trpc.document.upload.useMutation();
+
+  // Track scroll position
+  const handleScroll = useCallback(() => {
+    if (!scrollRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+    isAtBottomRef.current = scrollHeight - scrollTop - clientHeight < 50;
+    if (isAtBottomRef.current) setShowNewMsgBanner(false);
+  }, []);
+
+  // Auto-scroll or show new message banner
   useEffect(() => {
+    if (!msgs) return;
+    const currentCount = msgs.length;
+    if (currentCount > prevMsgCount && prevMsgCount > 0) {
+      // New messages arrived
+      const latestMsg = msgs[0]; // newest first from API
+      if (latestMsg && latestMsg.senderId === userId) {
+        // My own message - always scroll
+        setTimeout(() => {
+          if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }, 50);
+      } else if (isAtBottomRef.current) {
+        setTimeout(() => {
+          if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }, 50);
+      } else {
+        setShowNewMsgBanner(true);
+      }
+    } else if (prevMsgCount === 0 && currentCount > 0) {
+      // Initial load
+      setTimeout(() => {
+        if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }, 100);
+    }
+    setPrevMsgCount(currentCount);
+  }, [msgs, userId, prevMsgCount]);
+
+  const scrollToBottom = () => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      setShowNewMsgBanner(false);
     }
-  }, [msgs]);
+  };
 
   // Extract applicationId from conversationKey
   const appIdMatch = conversationKey.match(/^app-(\d+)/);
   const applicationId = appIdMatch ? parseInt(appIdMatch[1]) : undefined;
 
-  const handleSend = () => {
+  const handleSend = async () => {
+    if (uploading) return;
+
+    // If there's a pending file, upload it first
+    if (pendingFile) {
+      setUploading(true);
+      try {
+        const reader = new FileReader();
+        const base64 = await new Promise<string>((resolve, reject) => {
+          reader.onload = () => {
+            const result = reader.result as string;
+            resolve(result.split(",")[1]);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(pendingFile);
+        });
+
+        const uploadResult = await uploadMutation.mutateAsync({
+          applicationId: applicationId || 0,
+          documentType: "chat_attachment",
+          fileName: pendingFile.name,
+          fileBase64: base64,
+          mimeType: pendingFile.type,
+        });
+
+        // Send file message
+        const otherParticipant = participants?.find((p: any) => p.userId !== userId);
+        sendMutation.mutate({
+          conversationKey,
+          applicationId,
+          receiverId: otherParticipant?.userId,
+          content: message.trim() || pendingFile.name,
+          messageType: "file",
+          fileUrl: uploadResult.url,
+          fileName: pendingFile.name,
+        });
+      } catch (err: any) {
+        toast.error(isTh ? "อัปโหลดไฟล์ไม่สำเร็จ" : "File upload failed", { description: err.message });
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
+
+    // Text-only message
     if (!message.trim()) return;
-    // Find receiver (the other participant)
     const otherParticipant = participants?.find((p: any) => p.userId !== userId);
     sendMutation.mutate({
       conversationKey,
@@ -199,6 +288,22 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
       e.preventDefault();
       handleSend();
     }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 16 * 1024 * 1024) {
+      toast.error(isTh ? "ไฟล์ใหญ่เกินไป (สูงสุด 16MB)" : "File too large (max 16MB)");
+      return;
+    }
+    setPendingFile(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const isImageFile = (url: string, name: string) => {
+    const ext = (name || url || "").toLowerCase();
+    return ext.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)$/);
   };
 
   // Reverse messages for display (newest first from API)
@@ -223,8 +328,12 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             </p>
           )}
         </div>
+        <div className="flex items-center gap-1">
+          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" title={isTh ? "อัปเดตอัตโนมัติ" : "Auto-refreshing"} />
+          <span className="text-[10px] text-muted-foreground">{isTh ? "สด" : "Live"}</span>
+        </div>
         {applicationId && (
-          <Button variant="outline" size="sm" onClick={() => setLocation(isOfficer ? `/officer/application/${applicationId}` : `/application/${applicationId}`)}>
+          <Button variant="outline" size="sm" onClick={() => setLocation(isOfficer ? `/officer/applications/${applicationId}` : `/applications/${applicationId}`)}>
             <FileText className="h-4 w-4 mr-1" />
             {isTh ? "ดูคำขอ" : "View App"}
           </Button>
@@ -232,7 +341,7 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto space-y-3 pr-2 mb-4">
+      <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto space-y-3 pr-2 mb-4 relative">
         {isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-green-600" />
@@ -262,17 +371,47 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
                       : "bg-muted text-foreground rounded-bl-md"
                   }`}>
                     {msg.messageType === "file" && msg.fileUrl ? (
-                      <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 underline">
-                        <FileText className="h-4 w-4" />
-                        {msg.fileName || isTh ? "ดาวน์โหลดไฟล์" : "Download file"}
-                      </a>
+                      <div className="space-y-2">
+                        {isImageFile(msg.fileUrl, msg.fileName || "") ? (
+                          <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer">
+                            <img
+                              src={msg.fileUrl}
+                              alt={msg.fileName || "image"}
+                              className="max-w-full max-h-48 rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+                              loading="lazy"
+                            />
+                          </a>
+                        ) : (
+                          <a
+                            href={msg.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`flex items-center gap-2 ${isMe ? "text-white hover:text-white/80" : "text-foreground hover:text-foreground/80"}`}
+                          >
+                            <div className={`p-2 rounded-lg ${isMe ? "bg-green-700" : "bg-background"}`}>
+                              <FileText className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium truncate">{msg.fileName || (isTh ? "ไฟล์แนบ" : "Attachment")}</p>
+                              <p className="text-[10px] opacity-70">{isTh ? "คลิกเพื่อดาวน์โหลด" : "Click to download"}</p>
+                            </div>
+                            <Download className="h-4 w-4 shrink-0" />
+                          </a>
+                        )}
+                        {msg.content && msg.content !== msg.fileName && (
+                          <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                        )}
+                      </div>
+                    ) : msg.messageType === "system" ? (
+                      <p className="text-xs italic opacity-80">{msg.content}</p>
                     ) : (
                       <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                     )}
                   </div>
                   <p className={`text-[10px] text-muted-foreground mt-0.5 ${isMe ? "text-right mr-1" : "ml-1"}`}>
                     {new Date(msg.createdAt).toLocaleTimeString(isTh ? "th-TH" : "en-US", { hour: "2-digit", minute: "2-digit" })}
-                    {isMe && msg.readAt && <span className="ml-1 text-green-600">✓</span>}
+                    {isMe && msg.readAt && <span className="ml-1 text-green-600">✓✓</span>}
+                    {isMe && !msg.readAt && <span className="ml-1 opacity-50">✓</span>}
                   </p>
                 </div>
               </div>
@@ -281,9 +420,61 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
         )}
       </div>
 
+      {/* New message banner */}
+      {showNewMsgBanner && (
+        <div className="flex justify-center mb-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="rounded-full shadow-lg animate-bounce text-xs gap-1"
+            onClick={scrollToBottom}
+          >
+            <Bell className="h-3 w-3" />
+            {isTh ? "ข้อความใหม่" : "New messages"}
+          </Button>
+        </div>
+      )}
+
+      {/* Pending file preview */}
+      {pendingFile && (
+        <div className="border rounded-lg p-2 mb-2 flex items-center gap-2 bg-muted/50">
+          {pendingFile.type.startsWith("image/") ? (
+            <Image className="h-5 w-5 text-blue-500 shrink-0" />
+          ) : (
+            <FileText className="h-5 w-5 text-orange-500 shrink-0" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium truncate">{pendingFile.name}</p>
+            <p className="text-[10px] text-muted-foreground">
+              {(pendingFile.size / 1024).toFixed(1)} KB
+            </p>
+          </div>
+          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setPendingFile(null)}>
+            <X className="h-3 w-3" />
+          </Button>
+        </div>
+      )}
+
       {/* Input */}
       <div className="border-t pt-3">
         <div className="flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"
+            onChange={handleFileSelect}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 h-10 w-10 p-0"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            title={isTh ? "แนบไฟล์" : "Attach file"}
+          >
+            <Paperclip className="h-4 w-4" />
+          </Button>
           <Textarea
             value={message}
             onChange={e => setMessage(e.target.value)}
@@ -294,10 +485,10 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
           />
           <Button
             onClick={handleSend}
-            disabled={!message.trim() || sendMutation.isPending}
+            disabled={(!message.trim() && !pendingFile) || sendMutation.isPending || uploading}
             className="shrink-0 bg-green-600 hover:bg-green-700"
           >
-            {sendMutation.isPending ? (
+            {sendMutation.isPending || uploading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Send className="h-4 w-4" />

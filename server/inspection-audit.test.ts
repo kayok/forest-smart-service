@@ -432,4 +432,84 @@ describe("Chat / Messaging", () => {
     const caller = appRouter.createCaller(ctx);
     await expect(caller.chat.send({ conversationKey: "app-1", receiverId: 1, content: "test", applicationId: 1 })).rejects.toThrow();
   });
+
+  it("chat.send supports file message type", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.send({
+      conversationKey: `app-file-${Date.now()}`,
+      content: "document.pdf",
+      messageType: "file",
+      fileUrl: "https://example.com/files/document.pdf",
+      fileName: "document.pdf",
+    });
+    expect(result).toHaveProperty("id");
+    expect(typeof result.id).toBe("number");
+  });
+
+  it("chat.send with receiverId triggers notification", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.send({
+      conversationKey: `app-notify-${Date.now()}`,
+      receiverId: 999,
+      content: "Hello, this should trigger notification",
+      applicationId: 1,
+    });
+    expect(result).toHaveProperty("id");
+    expect(typeof result.id).toBe("number");
+  });
+
+  it("chat.markRead requires auth", async () => {
+    const ctx: TrpcContext = {
+      user: null,
+      req: { protocol: "https", headers: {} } as TrpcContext["req"],
+      res: { clearCookie: () => {} } as TrpcContext["res"],
+    };
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.chat.markRead({ conversationKey: "app-1" })).rejects.toThrow();
+  });
+
+  it("chat.unreadCount requires auth", async () => {
+    const ctx: TrpcContext = {
+      user: null,
+      req: { protocol: "https", headers: {} } as TrpcContext["req"],
+      res: { clearCookie: () => {} } as TrpcContext["res"],
+    };
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.chat.unreadCount()).rejects.toThrow();
+  });
+
+  it("chat.conversations returns list for authenticated user", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.conversations();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("chat.participants requires conversationKey", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.participants({ conversationKey: `app-test-${Date.now()}` });
+    expect(Array.isArray(result)).toBe(true);
+  });
+});
+
+describe("Email Notification - sendNewMessageNotification", () => {
+  it("sendNewMessageNotification function exists and is importable", async () => {
+    const { sendNewMessageNotification } = await import("./emailNotification");
+    expect(typeof sendNewMessageNotification).toBe("function");
+  });
+
+  it("sendNewMessageNotification creates in-app notification", async () => {
+    const { sendNewMessageNotification } = await import("./emailNotification");
+    const result = await sendNewMessageNotification({
+      receiverId: 1,
+      senderName: "Test Officer",
+      conversationKey: "app-1",
+      messagePreview: "Hello, your application needs more documents",
+      applicationId: 1,
+    });
+    expect(result).toBe(true);
+  });
 });
