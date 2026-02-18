@@ -85,6 +85,25 @@ export default function SiteInspections() {
     page, pageSize: 20,
   });
 
+  // Fetch applications that may need inspection (under_review, officer_approved, etc.)
+  const { data: appList } = trpc.application.list.useQuery({
+    status: undefined, // get all statuses
+  });
+  const availableApps = useMemo(() => {
+    if (!appList) return [];
+    const apps = Array.isArray(appList) ? appList : (appList as any)?.applications || [];
+    return apps.filter((a: any) => ["submitted", "under_review", "officer_approved", "governor_review", "committee_review"].includes(a.status));
+  }, [appList]);
+  const [appSearchTerm, setAppSearchTerm] = useState("");
+  const filteredApps = useMemo(() => {
+    if (!appSearchTerm) return availableApps.slice(0, 10);
+    const term = appSearchTerm.toLowerCase();
+    return availableApps.filter((a: any) =>
+      (a.applicationNumber || "").toLowerCase().includes(term) ||
+      (a.applicantName || "").toLowerCase().includes(term)
+    ).slice(0, 10);
+  }, [availableApps, appSearchTerm]);
+
   const upcomingQuery = trpc.inspection.upcoming.useQuery({ days: 7 });
 
   const reminderMutation = trpc.inspection.sendReminders.useMutation({
@@ -282,26 +301,87 @@ export default function SiteInspections() {
               <DialogTitle>{isTh ? "สร้างนัดหมายตรวจพื้นที่" : "Schedule Site Inspection"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>{isTh ? "เลขคำขอ *" : "Application No. *"}</Label>
-                  <Input value={createForm.applicationNumber} onChange={e => setCreateForm(p => ({ ...p, applicationNumber: e.target.value }))} placeholder="APP-XXXXXXXX" />
+              {/* Application Selector */}
+              <div>
+                <Label className="flex items-center gap-2 mb-2">
+                  <FileText className="h-4 w-4 text-green-600" />
+                  {isTh ? "เลือกคำขอที่ต้องตรวจพื้นที่" : "Select Application for Inspection"}
+                </Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    className="pl-9"
+                    placeholder={isTh ? "ค้นหาเลขคำขอหรือชื่อผู้ยื่น..." : "Search application number or applicant name..."}
+                    value={appSearchTerm}
+                    onChange={e => setAppSearchTerm(e.target.value)}
+                  />
                 </div>
-                <div>
-                  <Label>{isTh ? "รหัสคำขอ" : "Application ID"}</Label>
-                  <Input type="number" value={createForm.applicationId || ""} onChange={e => setCreateForm(p => ({ ...p, applicationId: Number(e.target.value) }))} />
-                </div>
+                {filteredApps.length > 0 && (
+                  <div className="mt-2 border rounded-lg max-h-[180px] overflow-y-auto divide-y">
+                    {filteredApps.map((app: any) => (
+                      <button
+                        key={app.id}
+                        type="button"
+                        className={`w-full text-left px-3 py-2 hover:bg-accent/50 transition-colors text-sm ${
+                          createForm.applicationId === app.id ? "bg-green-50 dark:bg-green-950/30 border-l-2 border-green-500" : ""
+                        }`}
+                        onClick={() => {
+                          setCreateForm(p => ({
+                            ...p,
+                            applicationId: app.id,
+                            applicationNumber: app.applicationNumber || "",
+                            applicantId: app.userId || app.applicantId || 0,
+                            applicantName: app.applicantName || "",
+                            locationProvince: app.province || p.locationProvince,
+                            locationDistrict: app.district || p.locationDistrict,
+                          }));
+                          setAppSearchTerm("");
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium text-foreground">{app.applicationNumber}</span>
+                          <Badge variant="outline" className="text-[10px]">{app.status}</Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {app.applicantName}{app.province ? ` • ${app.province}` : ""}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {availableApps.length === 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">{isTh ? "ไม่พบคำขอที่รอตรวจพื้นที่" : "No applications pending inspection"}</p>
+                )}
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>{isTh ? "รหัสผู้ยื่นคำขอ" : "Applicant ID"}</Label>
-                  <Input type="number" value={createForm.applicantId || ""} onChange={e => setCreateForm(p => ({ ...p, applicantId: Number(e.target.value) }))} />
+
+              {/* Selected application info */}
+              {createForm.applicationId > 0 && (
+                <div className="p-3 rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-green-800 dark:text-green-200">{createForm.applicationNumber}</p>
+                      <p className="text-xs text-green-600 dark:text-green-400">{createForm.applicantName}</p>
+                    </div>
+                    <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setCreateForm(p => ({ ...p, applicationId: 0, applicationNumber: "", applicantId: 0, applicantName: "" }))}>
+                      {isTh ? "เปลี่ยน" : "Change"}
+                    </Button>
+                  </div>
                 </div>
-                <div>
-                  <Label>{isTh ? "ชื่อผู้ยื่นคำขอ" : "Applicant Name"}</Label>
-                  <Input value={createForm.applicantName} onChange={e => setCreateForm(p => ({ ...p, applicantName: e.target.value }))} />
+              )}
+
+              {/* Manual entry fallback */}
+              {createForm.applicationId === 0 && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>{isTh ? "เลขคำขอ *" : "Application No. *"}</Label>
+                    <Input value={createForm.applicationNumber} onChange={e => setCreateForm(p => ({ ...p, applicationNumber: e.target.value }))} placeholder="APP-XXXXXXXX" />
+                  </div>
+                  <div>
+                    <Label>{isTh ? "ชื่อผู้ยื่นคำขอ" : "Applicant Name"}</Label>
+                    <Input value={createForm.applicantName} onChange={e => setCreateForm(p => ({ ...p, applicantName: e.target.value }))} />
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label>{isTh ? "วันเวลานัด *" : "Scheduled Date *"}</Label>

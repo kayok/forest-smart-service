@@ -192,10 +192,8 @@ export default function ApplicationDetail() {
             </Card>
           )}
 
-          {/* Activity Timeline - contained with overflow protection */}
-          <div className="overflow-hidden">
-            <ActivityTimeline applicationId={app.id} />
-          </div>
+          {/* Activity Timeline */}
+          <ActivityTimeline applicationId={app.id} />
 
           {app.status === "payment_pending" && (
             <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-700 text-white"

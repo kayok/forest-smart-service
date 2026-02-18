@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Loader2, TrendingUp, TrendingDown, Users, FileText, Award, DollarSign,
   Clock, CheckCircle, Download, BarChart3, PieChart, Activity, MapPin,
-  Calendar, Printer, Target, Zap,
+  Calendar, Printer, Target, Zap, ClipboardCheck, Eye,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -30,6 +30,7 @@ export default function Executive() {
   const { data: topOfficers } = trpc.executive.topOfficers.useQuery();
   const { data: yearlyData } = trpc.executive.yearlyComparison.useQuery();
   const { data: sla } = trpc.executive.slaCompliance.useQuery();
+  const { data: inspectionStats } = trpc.inspection.stats.useQuery();
   const { data: byStatus } = trpc.reports.byStatus.useQuery();
   const { data: byProvince } = trpc.reports.byProvince.useQuery();
   const { data: byService } = trpc.dashboard.byServiceType.useQuery();
@@ -194,14 +195,16 @@ export default function Executive() {
         </div>
       </div>
 
-      {/* KPI Cards - 6 cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* KPI Cards - 8 cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
         <KPICard title={isTh ? "คำขอทั้งหมด" : "Total Applications"} value={kpis?.totalApplications || 0} icon={FileText} change={appChange} color="green" />
         <KPICard title={isTh ? "รอดำเนินการ" : "Pending"} value={kpis?.pendingCount || 0} icon={Clock} color="amber" />
         <KPICard title={isTh ? "ใบอนุญาตออก" : "Permits Issued"} value={kpis?.totalPermits || 0} icon={Award} color="blue" />
         <KPICard title={isTh ? "อัตราอนุมัติ" : "Approval Rate"} value={kpis?.approvalRate || 0} icon={Target} color="emerald" suffix="%" />
         <KPICard title={isTh ? "รายรับรวม" : "Total Revenue"} value={kpis?.totalRevenue || 0} icon={DollarSign} change={revChange} color="teal" isCurrency />
         <KPICard title={isTh ? "SLA ตรงเวลา" : "SLA On-Time"} value={sla?.complianceRate || 0} icon={Zap} color={sla && sla.complianceRate >= 80 ? "green" : "red"} suffix="%" />
+        <KPICard title={isTh ? "ตรวจพื้นที่" : "Inspections"} value={inspectionStats?.total || 0} icon={ClipboardCheck} color="blue" />
+        <KPICard title={isTh ? "ผ่านตรวจ" : "Pass Rate"} value={inspectionStats?.total ? Math.round(((inspectionStats.byResult.find((r: any) => r.result === "passed")?.count || 0) / inspectionStats.total) * 100) : 0} icon={Eye} color="emerald" suffix="%" />
       </div>
 
       {/* Quick Stats Row */}

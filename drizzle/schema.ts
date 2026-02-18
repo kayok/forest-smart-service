@@ -275,3 +275,23 @@ export const siteInspections = mysqlTable("site_inspections", {
 });
 export type SiteInspection = typeof siteInspections.$inferSelect;
 export type InsertSiteInspection = typeof siteInspections.$inferInsert;
+
+
+// ─── Messages / Chat ───
+export const messages = mysqlTable("messages", {
+  id: int("id").autoincrement().primaryKey(),
+  conversationKey: varchar("conversationKey", { length: 100 }).notNull(), // e.g. "app-{applicationId}" or "user-{userId1}-{userId2}"
+  applicationId: int("applicationId"),
+  senderId: int("senderId").notNull(),
+  senderName: varchar("senderName", { length: 255 }),
+  senderRole: varchar("senderRole", { length: 50 }),
+  receiverId: int("receiverId"),
+  content: text("content").notNull(),
+  messageType: mysqlEnum("messageType", ["text", "file", "system"]).default("text").notNull(),
+  fileUrl: text("fileUrl"),
+  fileName: varchar("fileName", { length: 255 }),
+  readAt: timestamp("readAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = typeof messages.$inferInsert;

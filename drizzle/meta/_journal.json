@@ -71,6 +71,13 @@
       "when": 1771448533316,
       "tag": "0009_exotic_owl",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1771450672190,
+      "tag": "0010_wet_terrax",
+      "breakpoints": true
     }
   ]
 }

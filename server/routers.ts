@@ -32,6 +32,8 @@ import {
   getSiteInspectionsByApplicant, getAllSiteInspections, updateSiteInspection,
   getSiteInspectionById, getUpcomingInspections, getInspectionStats,
   getInspectionsForExport, getInspectionsNeedingReminder,
+  sendMessage, getMessagesByConversation, getConversationsForUser,
+  markMessagesAsRead, getUnreadMessageCount, getConversationParticipants,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
@@ -1024,6 +1026,68 @@ export const appRouter = router({
       }
       return { data: JSON.stringify(data, null, 2), format: "json", count: data.length };
     }),
+    generatePdfReport: protectedProcedure.input(z.object({
+      status: z.string().optional(),
+      province: z.string().optional(),
+      result: z.string().optional(),
+      startDate: z.date().optional(),
+      endDate: z.date().optional(),
+    })).query(async ({ input }) => {
+      const data = await getInspectionsForExport(input);
+      const stats = await getInspectionStats();
+      // Generate HTML report for PDF rendering on client
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric" });
+      const totalInspections = data.length;
+      const passed = data.filter(d => d.result === "passed").length;
+      const failed = data.filter(d => d.result === "failed").length;
+      const conditional = data.filter(d => d.result === "conditional").length;
+      const pending = data.filter(d => !d.result || d.result === "pending").length;
+      const passRate = totalInspections > 0 ? Math.round((passed / totalInspections) * 100) : 0;
+
+      // Group by province
+      const byProvince: Record<string, { total: number; passed: number; failed: number; conditional: number }> = {};
+      data.forEach(d => {
+        const prov = d.locationProvince || "\u0e44\u0e21\u0e48\u0e23\u0e30\u0e1a\u0e38";
+        if (!byProvince[prov]) byProvince[prov] = { total: 0, passed: 0, failed: 0, conditional: 0 };
+        byProvince[prov].total++;
+        if (d.result === "passed") byProvince[prov].passed++;
+        if (d.result === "failed") byProvince[prov].failed++;
+        if (d.result === "conditional") byProvince[prov].conditional++;
+      });
+
+      return {
+        reportDate: dateStr,
+        totalInspections,
+        passed,
+        failed,
+        conditional,
+        pending,
+        passRate,
+        byProvince,
+        inspections: data.map(d => ({
+          id: d.id,
+          applicationNumber: d.applicationNumber,
+          inspectorName: d.inspectorName || "-",
+          applicantName: d.applicantName || "-",
+          scheduledDate: d.scheduledDate ? new Date(d.scheduledDate).toLocaleDateString("th-TH") : "-",
+          location: d.location || "-",
+          province: d.locationProvince || "-",
+          status: d.status,
+          result: d.result || "pending",
+          resultNotes: d.resultNotes || "-",
+        })),
+        filters: {
+          status: input.status || "\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14",
+          province: input.province || "\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14",
+          result: input.result || "\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14",
+          dateRange: input.startDate && input.endDate
+            ? `${new Date(input.startDate).toLocaleDateString("th-TH")} - ${new Date(input.endDate).toLocaleDateString("th-TH")}`
+            : "\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14",
+        },
+      };
+    }),
+
     sendReminders: protectedProcedure.mutation(async ({ ctx }) => {
       // Send reminders for inspections within next 24 hours
       const upcoming = await getInspectionsNeedingReminder(24);
@@ -1067,6 +1131,64 @@ export const appRouter = router({
         details: { count: sent },
       });
       return { success: true, sent, total: upcoming.length };
+    }),
+  }),
+
+  // ─── Chat / Messaging ───
+  chat: router({
+    send: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+      applicationId: z.number().optional(),
+      receiverId: z.number().optional(),
+      content: z.string().min(1).max(2000),
+      messageType: z.enum(["text", "file", "system"]).optional(),
+      fileUrl: z.string().optional(),
+      fileName: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const msgId = await sendMessage({
+        conversationKey: input.conversationKey,
+        applicationId: input.applicationId,
+        senderId: ctx.user.id,
+        senderName: ctx.user.name || undefined,
+        senderRole: (ctx.user as any).role || "citizen",
+        receiverId: input.receiverId,
+        content: input.content,
+        messageType: input.messageType || "text",
+        fileUrl: input.fileUrl,
+        fileName: input.fileName,
+      });
+      return { id: msgId };
+    }),
+
+    messages: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+      limit: z.number().min(1).max(100).optional(),
+      offset: z.number().min(0).optional(),
+    })).query(async ({ ctx, input }) => {
+      // Mark messages as read when fetching
+      await markMessagesAsRead(input.conversationKey, ctx.user.id);
+      return getMessagesByConversation(input.conversationKey, input.limit || 50, input.offset || 0);
+    }),
+
+    conversations: protectedProcedure.query(async ({ ctx }) => {
+      return getConversationsForUser(ctx.user.id);
+    }),
+
+    unreadCount: protectedProcedure.query(async ({ ctx }) => {
+      return getUnreadMessageCount(ctx.user.id);
+    }),
+
+    participants: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+    })).query(async ({ input }) => {
+      return getConversationParticipants(input.conversationKey);
+    }),
+
+    markRead: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await markMessagesAsRead(input.conversationKey, ctx.user.id);
+      return { success: true };
     }),
   }),
 });

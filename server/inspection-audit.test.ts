@@ -340,3 +340,96 @@ describe("admin.auditLogs routes", () => {
     expect(Array.isArray(result.logs)).toBe(true);
   });
 });
+
+// ─── PDF Report Tests ───
+describe("Inspection PDF Report", () => {
+  it("inspection.generatePdfReport returns report data", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.generatePdfReport({});
+    expect(result).toHaveProperty("reportDate");
+    expect(result).toHaveProperty("totalInspections");
+    expect(typeof result.totalInspections).toBe("number");
+    expect(result).toHaveProperty("passed");
+    expect(result).toHaveProperty("failed");
+    expect(result).toHaveProperty("conditional");
+    expect(result).toHaveProperty("pending");
+    expect(result).toHaveProperty("passRate");
+    expect(result).toHaveProperty("byProvince");
+    expect(result).toHaveProperty("inspections");
+    expect(Array.isArray(result.inspections)).toBe(true);
+    expect(result).toHaveProperty("filters");
+  });
+
+  it("inspection.generatePdfReport with filters", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.inspection.generatePdfReport({
+      status: "completed",
+      result: "passed",
+    });
+    expect(result).toHaveProperty("reportDate");
+    expect(result.filters.status).toBe("completed");
+    expect(result.filters.result).toBe("passed");
+  });
+
+  it("inspection.generatePdfReport requires auth", async () => {
+    const ctx: TrpcContext = {
+      user: null,
+      req: { protocol: "https", headers: {} } as TrpcContext["req"],
+      res: { clearCookie: () => {} } as TrpcContext["res"],
+    };
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.inspection.generatePdfReport({})).rejects.toThrow();
+  });
+});
+
+// ─── Chat / Messaging Tests ───
+describe("Chat / Messaging", () => {
+  it("chat.conversations returns list for authenticated user", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.conversations();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("chat.conversations requires auth", async () => {
+    const ctx: TrpcContext = {
+      user: null,
+      req: { protocol: "https", headers: {} } as TrpcContext["req"],
+      res: { clearCookie: () => {} } as TrpcContext["res"],
+    };
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.chat.conversations()).rejects.toThrow();
+  });
+
+  it("chat.messages returns messages for conversation key", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.messages({ conversationKey: "test-convo", limit: 20, offset: 0 });
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("chat.send creates a new message", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.send({
+      conversationKey: "app-1",
+      receiverId: 999,
+      content: "Hello test message",
+      applicationId: 1,
+    });
+    expect(result).toHaveProperty("id");
+    expect(typeof result.id).toBe("number");
+  });
+
+  it("chat.send requires auth", async () => {
+    const ctx: TrpcContext = {
+      user: null,
+      req: { protocol: "https", headers: {} } as TrpcContext["req"],
+      res: { clearCookie: () => {} } as TrpcContext["res"],
+    };
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.chat.send({ conversationKey: "app-1", receiverId: 1, content: "test", applicationId: 1 })).rejects.toThrow();
+  });
+});

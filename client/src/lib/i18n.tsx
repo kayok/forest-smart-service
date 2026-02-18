@@ -290,6 +290,8 @@ const translations: TranslationMap = {
   "nav.userManagement": { th: "จัดการผู้ใช้", en: "User Management" },
   "nav.rolePermissions": { th: "สิทธิ์และบทบาท", en: "Roles & Permissions" },
   "nav.inspectionDashboard": { th: "สรุปผลตรวจพื้นที่", en: "Inspection Dashboard" },
+  "nav.messages": { th: "ข้อความ", en: "Messages" },
+  "nav.inspectionReport": { th: "รายงานตรวจพื้นที่", en: "Inspection Report" },
   "reports.title": { th: "ศูนย์รายงาน", en: "Reports Center" },
   "reports.subtitle": { th: "รายงานสรุปข้อมูลคำขอ ใบอนุญาต และรายได้ สำหรับผู้บริหาร", en: "Comprehensive reports on applications, permits, and revenue for executives" },
   "reports.overview": { th: "ภาพรวม", en: "Overview" },

@@ -190,12 +190,12 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
             <p className="text-sm">{language === "th" ? "ยังไม่มีประวัติการดำเนินการ" : "No activity history yet"}</p>
           </div>
         ) : (
-          <ScrollArea className="max-h-[280px] sm:max-h-[350px] pr-1 sm:pr-2">
-            <div className="relative overflow-hidden">
+          <ScrollArea className="max-h-[60vh] sm:max-h-[400px] pr-1 sm:pr-2">
+            <div className="relative">
               {/* Timeline line */}
               <div className="absolute left-[15px] top-2 bottom-2 w-[2px] bg-border" />
 
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 pb-4">
                 {timelineEvents.map((event) => {
                   const IconComp = actionIcons[event.action] || Clock;
                   const colorClass = actionColors[event.action] || "bg-slate-500";

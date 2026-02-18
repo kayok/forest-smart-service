@@ -674,3 +674,36 @@
 - [x] Create inspection.sendReminders mutation endpoint
 - [x] Add "Send Reminders" button in both SiteInspections and InspectionDashboard
 - [x] 150 tests passing across 12 test files (7 new tests added)
+
+## Phase 84: Fix Activity Timeline Mobile Scroll
+- [x] Fix Activity Timeline on mobile - content cut off at bottom, cannot scroll
+- [x] Ensure full timeline is visible and scrollable on all mobile viewports
+- [x] Test on various mobile screen sizes
+
+## Phase 85: Link Inspection Form to Existing Applications
+- [x] Fetch list of applications that need inspection in create inspection dialog
+- [x] Add application selector/dropdown in create inspection form
+- [x] Auto-fill applicationId, applicationNumber, applicantId, applicantName from selected application
+- [x] Reduce manual data entry for officers
+
+## Phase 86: Executive Dashboard
+- [x] Create unified KPI dashboard for executives (added inspection KPIs to existing Executive page)
+- [x] Show combined statistics: applications, inspections, permits, pass rate
+- [x] Add charts for trends across all systems
+- [x] Already had route and navigation link in officer sidebar
+
+## Phase 87: Chat/Messaging System
+- [x] Create messages database table (senderId, receiverId, applicationId, conversationKey, content, readAt)
+- [x] Create tRPC routes (chat.send, chat.messages, chat.conversations, chat.markRead, chat.unreadCount)
+- [x] Create ChatPage UI component for officer-applicant communication
+- [x] Add unread message count display
+- [x] Link messages to specific applications
+- [x] Add nav links in both CitizenLayout and DashboardLayout
+
+## Phase 88: PDF Report for Inspection Results
+- [x] Create inspection.generatePdfReport tRPC route with filters
+- [x] Create InspectionReport page with printable HTML report
+- [x] Include summary stats, by-province breakdown, detailed table
+- [x] Support Thai language (Sarabun font) in PDF print
+- [x] Add route /inspections/report and nav link in sidebar
+- [x] 158 tests passing across 12 test files (8 new tests added)

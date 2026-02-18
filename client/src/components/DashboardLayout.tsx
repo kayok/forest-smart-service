@@ -33,7 +33,7 @@ import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
-  User as UserIcon,
+  User as UserIcon, MessageCircle,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -71,6 +71,7 @@ const menuGroups: MenuGroup[] = [
       { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer" },
       { icon: ScrollText, labelKey: "nav.permits", path: "/permits" },
       { icon: MapPin, labelKey: "nav.inspections", path: "/inspections" },
+      { icon: MessageCircle, labelKey: "nav.messages", path: "/officer/chat" },
     ],
   },
   {
@@ -79,6 +80,7 @@ const menuGroups: MenuGroup[] = [
       { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard" },
       { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports" },
       { icon: MapPin, labelKey: "nav.inspectionDashboard", path: "/inspections/dashboard" },
+      { icon: FileText, labelKey: "nav.inspectionReport", path: "/inspections/report" },
     ],
   },
   {

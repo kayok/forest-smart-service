@@ -28,6 +28,8 @@ import Feedback from "./pages/Feedback";
 import AuditLog from "./pages/AuditLog";
 import SiteInspections from "./pages/SiteInspections";
 import InspectionDashboard from "./pages/InspectionDashboard";
+import ChatPage from "./pages/ChatPage";
+import InspectionReport from "./pages/InspectionReport";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -74,6 +76,8 @@ function Router() {
       <Route path={"/continue-documents"}>{() => <CitizenRoute component={ContinueDocuments} />}</Route>
       <Route path={"/faq"}>{() => <CitizenRoute component={FAQ} />}</Route>
       <Route path={"/feedback"}>{() => <CitizenRoute component={Feedback} />}</Route>
+      <Route path={"/chat/:conversationKey"}>{() => <CitizenRoute component={ChatPage} />}</Route>
+      <Route path={"/chat"}>{() => <CitizenRoute component={ChatPage} />}</Route>
 
       {/* Officer Portal (requires officer/governor/committee/admin role) */}
       <Route path={"/officer"}>{() => <OfficerRoute component={OfficerPending} />}</Route>
@@ -87,6 +91,9 @@ function Router() {
       <Route path={"/admin/audit-log"}>{() => <OfficerRoute component={AuditLog} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={InspectionDashboard} />}</Route>
+      <Route path={"/inspections/report"}>{() => <OfficerRoute component={InspectionReport} />}</Route>
+      <Route path={"/officer/chat/:conversationKey"}>{() => <OfficerRoute component={ChatPage} />}</Route>
+      <Route path={"/officer/chat"}>{() => <OfficerRoute component={ChatPage} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

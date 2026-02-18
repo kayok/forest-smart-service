@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
-  notificationPreferences, feedback, siteInspections,
+  notificationPreferences, feedback, siteInspections, messages,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -994,4 +994,89 @@ export async function getInspectionsNeedingReminder(hoursAhead = 24) {
       or(eq(siteInspections.status, "scheduled"), eq(siteInspections.status, "confirmed")),
     ))
     .orderBy(siteInspections.scheduledDate);
+}
+
+// ─── Messages / Chat ───
+
+export async function sendMessage(data: {
+  conversationKey: string;
+  applicationId?: number;
+  senderId: number;
+  senderName?: string;
+  senderRole?: string;
+  receiverId?: number;
+  content: string;
+  messageType?: "text" | "file" | "system";
+  fileUrl?: string;
+  fileName?: string;
+}) {
+  const db = await getDb(); if (!db) return null;
+  const [result] = await db.insert(messages).values({
+    conversationKey: data.conversationKey,
+    applicationId: data.applicationId || null,
+    senderId: data.senderId,
+    senderName: data.senderName || null,
+    senderRole: data.senderRole || null,
+    receiverId: data.receiverId || null,
+    content: data.content,
+    messageType: data.messageType || "text",
+    fileUrl: data.fileUrl || null,
+    fileName: data.fileName || null,
+  });
+  return result.insertId;
+}
+
+export async function getMessagesByConversation(conversationKey: string, limit = 50, offset = 0) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(messages)
+    .where(eq(messages.conversationKey, conversationKey))
+    .orderBy(desc(messages.createdAt))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function getConversationsForUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  // Get distinct conversations where user is sender or receiver
+  const rows = await db.select({
+    conversationKey: messages.conversationKey,
+    applicationId: messages.applicationId,
+    lastMessage: sql<string>`(SELECT content FROM messages m2 WHERE m2.conversationKey = messages.conversationKey ORDER BY m2.createdAt DESC LIMIT 1)`,
+    lastMessageAt: sql<Date>`MAX(messages.createdAt)`,
+    unreadCount: sql<number>`SUM(CASE WHEN messages.receiverId = ${userId} AND messages.readAt IS NULL THEN 1 ELSE 0 END)`,
+  }).from(messages)
+    .where(or(eq(messages.senderId, userId), eq(messages.receiverId, userId)))
+    .groupBy(messages.conversationKey, messages.applicationId)
+    .orderBy(desc(sql`MAX(messages.createdAt)`));
+  return rows;
+}
+
+export async function markMessagesAsRead(conversationKey: string, userId: number) {
+  const db = await getDb(); if (!db) return;
+  await db.update(messages)
+    .set({ readAt: new Date() })
+    .where(and(
+      eq(messages.conversationKey, conversationKey),
+      eq(messages.receiverId, userId),
+      sql`readAt IS NULL`
+    ));
+}
+
+export async function getUnreadMessageCount(userId: number) {
+  const db = await getDb(); if (!db) return 0;
+  const [result] = await db.select({ count: sql<number>`count(*)` })
+    .from(messages)
+    .where(and(eq(messages.receiverId, userId), sql`readAt IS NULL`));
+  return Number(result?.count || 0);
+}
+
+export async function getConversationParticipants(conversationKey: string) {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.selectDistinct({
+    userId: messages.senderId,
+    name: messages.senderName,
+    role: messages.senderRole,
+  }).from(messages)
+    .where(eq(messages.conversationKey, conversationKey));
+  return rows;
 }
