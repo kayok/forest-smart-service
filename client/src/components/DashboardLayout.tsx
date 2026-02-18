@@ -28,10 +28,12 @@ import { useIsMobile } from "@/hooks/useMobile";
 import { useI18n } from "@/lib/i18n";
 import { useTheme } from "@/contexts/ThemeContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { NotificationBell } from "./NotificationBell";
 import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map,
+  User as UserIcon,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -174,7 +176,7 @@ function DashboardLayoutContent({
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
 
   const userRole = (user as any)?.role || "citizen";
 
@@ -315,6 +317,14 @@ function DashboardLayoutContent({
                   <p className="text-xs text-muted-foreground">{user?.email}</p>
                 </div>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => setLocation("/profile")}
+                  className="cursor-pointer"
+                >
+                  <UserIcon className="mr-2 h-4 w-4" />
+                  <span>{language === "th" ? "โปรไฟล์" : "Profile"}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 {isCollapsed && (
                   <>
                     <DropdownMenuItem className="cursor-pointer" onSelect={(e) => e.preventDefault()}>
@@ -352,6 +362,7 @@ function DashboardLayoutContent({
               <span className="font-medium text-sm">{activeLabel}</span>
             </div>
             <div className="flex items-center gap-1">
+              <NotificationBell />
               <ThemeSwitcher compact />
               <LanguageSwitcher compact />
             </div>

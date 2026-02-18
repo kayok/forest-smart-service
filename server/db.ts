@@ -192,6 +192,11 @@ export async function markNotificationRead(id: number) {
   await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
 }
 
+export async function markAllNotificationsRead(userId: number) {
+  const db = await getDb(); if (!db) return;
+  await db.update(notifications).set({ isRead: true }).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+}
+
 export async function getUnreadNotificationCount(userId: number) {
   const db = await getDb(); if (!db) return 0;
   const result = await db.select({ count: count() }).from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
@@ -539,5 +544,59 @@ export async function getSLACompliance() {
     overdue,
     total: totalCount,
     complianceRate: totalCount > 0 ? Math.round((onTime / totalCount) * 100) : 0,
+  };
+}
+
+// ===== User Profile =====
+export async function getUserProfile(userId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return user || null;
+}
+
+export async function updateUserProfile(userId: number, data: {
+  name?: string;
+  email?: string;
+  phone?: string;
+  citizenId?: string;
+  department?: string;
+  position?: string;
+  province?: string;
+  preferredLanguage?: string;
+}) {
+  const db = await getDb();
+  if (!db) return null;
+  await db.update(users).set(data).where(eq(users.id, userId));
+  const [updated] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return updated;
+}
+
+export async function getUserLoginHistory(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const logs = await db.select({
+    id: auditLogs.id,
+    action: auditLogs.action,
+    ipAddress: auditLogs.ipAddress,
+    userAgent: auditLogs.userAgent,
+    createdAt: auditLogs.createdAt,
+  }).from(auditLogs)
+    .where(and(eq(auditLogs.userId, userId), eq(auditLogs.action, "login")))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(20);
+  return logs;
+}
+
+export async function getUserActivityStats(userId: number) {
+  const db = await getDb();
+  if (!db) return { totalApplications: 0, totalPermits: 0, totalPayments: 0 };
+  const [appCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(applications).where(eq(applications.applicantId, userId));
+  const [permitCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(permits).where(eq(permits.holderId, userId));
+  const [paymentCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(payments);
+  return {
+    totalApplications: appCount?.count || 0,
+    totalPermits: permitCount?.count || 0,
+    totalPayments: paymentCount?.count || 0,
   };
 }

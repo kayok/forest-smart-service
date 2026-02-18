@@ -74,10 +74,79 @@ export default function ApplicationForm() {
   const uploadDoc = trpc.document.upload.useMutation();
 
   const handleSubmit = () => {
-    if (!formData.fullName) {
-      toast.error(language === "th" ? "กรุณากรอกชื่อ-นามสกุล" : "Please enter your full name");
+    const errors: string[] = [];
+    const isTh = language === "th";
+
+    // Required: Full Name / Agency Name
+    if (serviceType === "section_13_1") {
+      if (!formData.agencyName.trim()) errors.push(isTh ? "กรุณากรอกชื่อหน่วยงาน" : "Please enter agency name");
+      if (!formData.agencyType) errors.push(isTh ? "กรุณาเลือกประเภทหน่วยงาน" : "Please select agency type");
+    }
+    if (!formData.fullName.trim()) {
+      errors.push(isTh ? "กรุณากรอกชื่อ-นามสกุล" : "Please enter your full name");
+    }
+
+    // Citizen ID validation (13 digits)
+    if (formData.citizenId && !/^\d{13}$/.test(formData.citizenId)) {
+      errors.push(isTh ? "เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก" : "Citizen ID must be 13 digits");
+    }
+
+    // Phone validation
+    if (formData.phone && !/^0\d{8,9}$/.test(formData.phone.replace(/[-\s]/g, ""))) {
+      errors.push(isTh ? "เบอร์โทรศัพท์ไม่ถูกต้อง (เช่น 0812345678)" : "Invalid phone number (e.g. 0812345678)");
+    }
+
+    // Email validation
+    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      errors.push(isTh ? "รูปแบบอีเมลไม่ถูกต้อง" : "Invalid email format");
+    }
+
+    // Company name required for juristic
+    if (formData.applicantType === "juristic" && !formData.companyName.trim()) {
+      errors.push(isTh ? "กรุณากรอกชื่อบริษัท/นิติบุคคล" : "Please enter company name");
+    }
+
+    // Required: Province
+    if (!formData.province.trim()) {
+      errors.push(isTh ? "กรุณากรอกจังหวัด" : "Please enter province");
+    }
+
+    // Required: Purpose
+    if (!formData.purpose.trim()) {
+      errors.push(isTh ? "กรุณากรอกวัตถุประสงค์" : "Please enter purpose");
+    }
+
+    // Area size validation
+    if (formData.areaSize && (parseFloat(formData.areaSize) <= 0 || parseFloat(formData.areaSize) > 100000)) {
+      errors.push(isTh ? "พื้นที่ต้องอยู่ระหว่าง 0.01 - 100,000 ไร่" : "Area must be between 0.01 - 100,000 Rai");
+    }
+
+    // Duration validation
+    if (formData.duration && (parseInt(formData.duration) < 1 || parseInt(formData.duration) > 30)) {
+      errors.push(isTh ? "ระยะเวลาต้องอยู่ระหว่าง 1-30 ปี" : "Duration must be between 1-30 years");
+    }
+
+    // Section 17 specific
+    if (serviceType === "section_17") {
+      if (!formData.researchTopic.trim()) errors.push(isTh ? "กรุณากรอกหัวข้อวิจัย" : "Please enter research topic");
+      if (formData.researchDuration && (parseInt(formData.researchDuration) < 1 || parseInt(formData.researchDuration) > 120)) {
+        errors.push(isTh ? "ระยะเวลาวิจัยต้องอยู่ระหว่าง 1-120 เดือน" : "Research duration must be 1-120 months");
+      }
+    }
+
+    // Section 20 specific
+    if (serviceType === "section_20") {
+      if (!formData.treeSpecies.trim()) errors.push(isTh ? "กรุณากรอกชนิดไม้ที่ปลูก" : "Please enter tree species");
+      if (formData.plantationArea && parseFloat(formData.plantationArea) <= 0) {
+        errors.push(isTh ? "พื้นที่ปลูกต้องมากกว่า 0" : "Plantation area must be greater than 0");
+      }
+    }
+
+    if (errors.length > 0) {
+      errors.forEach(e => toast.error(e));
       return;
     }
+
     createApp.mutate({
       serviceType,
       applicantType: formData.applicantType,
@@ -197,12 +266,12 @@ export default function ApplicationForm() {
                 </RadioGroup>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label>{t("form.fullName")} *</Label>
-                    <Input value={formData.fullName} onChange={e => update("fullName", e.target.value)} />
+                    <Label>{t("form.fullName")} <span className="text-red-500">*</span></Label>
+                    <Input value={formData.fullName} onChange={e => update("fullName", e.target.value)} placeholder={language === "th" ? "ชื่อ-นามสกุล" : "Full name"} />
                   </div>
                   <div>
                     <Label>{t("form.citizenId")}</Label>
-                    <Input value={formData.citizenId} onChange={e => update("citizenId", e.target.value)} maxLength={13} />
+                    <Input value={formData.citizenId} onChange={e => update("citizenId", e.target.value.replace(/\D/g, ""))} maxLength={13} placeholder="X-XXXX-XXXXX-XX-X" />
                   </div>
                   {formData.applicantType === "juristic" && (
                     <div className="md:col-span-2">
@@ -212,11 +281,11 @@ export default function ApplicationForm() {
                   )}
                   <div>
                     <Label>{t("form.phone")}</Label>
-                    <Input value={formData.phone} onChange={e => update("phone", e.target.value)} />
+                    <Input value={formData.phone} onChange={e => update("phone", e.target.value.replace(/[^\d-]/g, ""))} maxLength={12} placeholder="08X-XXX-XXXX" />
                   </div>
                   <div>
                     <Label>{t("form.email")}</Label>
-                    <Input type="email" value={formData.email} onChange={e => update("email", e.target.value)} />
+                    <Input type="email" value={formData.email} onChange={e => update("email", e.target.value)} placeholder="example@email.com" />
                   </div>
                 </div>
               </>
@@ -230,16 +299,16 @@ export default function ApplicationForm() {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <Label>{t("form.province")}</Label>
-                <Input value={formData.province} onChange={e => update("province", e.target.value)} />
+                <Label>{t("form.province")} <span className="text-red-500">*</span></Label>
+                <Input value={formData.province} onChange={e => update("province", e.target.value)} placeholder={language === "th" ? "เช่น เชียงใหม่" : "e.g. Chiang Mai"} />
               </div>
               <div>
                 <Label>{t("form.district")}</Label>
-                <Input value={formData.district} onChange={e => update("district", e.target.value)} />
+                <Input value={formData.district} onChange={e => update("district", e.target.value)} placeholder={language === "th" ? "อำเภอ" : "District"} />
               </div>
               <div>
                 <Label>{t("form.subdistrict")}</Label>
-                <Input value={formData.subdistrict} onChange={e => update("subdistrict", e.target.value)} />
+                <Input value={formData.subdistrict} onChange={e => update("subdistrict", e.target.value)} placeholder={language === "th" ? "ตำบล" : "Subdistrict"} />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -249,7 +318,7 @@ export default function ApplicationForm() {
               </div>
               <div>
                 <Label>{t("form.areaSize")}</Label>
-                <Input type="number" value={formData.areaSize} onChange={e => update("areaSize", e.target.value)} />
+                <Input type="number" value={formData.areaSize} onChange={e => update("areaSize", e.target.value)} min={0.01} max={100000} step={0.01} placeholder={language === "th" ? "ไร่" : "Rai"} />
               </div>
             </div>
 
@@ -290,8 +359,8 @@ export default function ApplicationForm() {
             )}
 
             <div>
-              <Label>{t("form.purpose")}</Label>
-              <Textarea value={formData.purpose} onChange={e => update("purpose", e.target.value)} rows={3} />
+              <Label>{t("form.purpose")} <span className="text-red-500">*</span></Label>
+              <Textarea value={formData.purpose} onChange={e => update("purpose", e.target.value)} rows={3} maxLength={2000} placeholder={language === "th" ? "ระบุวัตถุประสงค์ในการขออนุญาต (สูงสุด 2,000 ตัวอักษร)" : "Describe the purpose of your application (max 2,000 characters)"} />
             </div>
             <div className="w-48">
               <Label>{t("form.duration")}</Label>

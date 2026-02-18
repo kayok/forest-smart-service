@@ -226,3 +226,88 @@
 - [x] Digital signature badge on permit cards
 - [x] Database migration: added digitalSignatureHash, verificationCode, signedBy, signedAt to permits
 - [x] Unit tests (8 tests for signature utilities + 3 for routes)
+
+## Phase 28: Document Management System
+- [ ] Document upload endpoint with S3 storage
+- [ ] File type validation (PDF, JPG, PNG, DOC)
+- [ ] File size limit enforcement (10MB)
+- [ ] Document list per application with download links
+- [ ] Document viewer/preview in application detail
+- [ ] Delete document functionality
+- [ ] Database schema for documents table
+
+## Phase 29: Real-time Notification Center
+- [ ] Bell icon with unread badge in both CitizenLayout and DashboardLayout
+- [ ] Notification dropdown/popover with recent notifications
+- [ ] Mark as read / Mark all as read
+- [ ] Notification types with icons (status change, payment, permit, system)
+- [ ] Auto-refresh notification count (polling)
+- [ ] Link notifications to relevant pages
+
+## Phase 30: User Profile & Settings
+- [ ] Profile page with user info display
+- [ ] Edit profile (name, email, phone)
+- [ ] Language preference setting
+- [ ] Notification preferences (toggle on/off by type)
+- [ ] Activity history / login history
+- [ ] Profile page accessible from both citizen and officer portals
+
+## Phase 31: Update Service Labels to Official Format
+- [x] Change all 7 service labels to format "ขออนุญาต ……..(ม.xxx….)" with legal references
+- [x] Update i18n translations (Thai and English) - full and short labels
+- [x] Update shared/services.ts SERVICE_LAWS
+- [x] Update Permits.tsx SERVICE_LABELS
+- [x] Update Reports.tsx SERVICE_LABELS
+- [x] Update VerifyPermit.tsx SERVICE_LABELS
+- [x] All pages using t(`service.*`) automatically updated via i18n
+
+## Phase 32: Form Restrictions & Constraints
+- [x] ApplicationForm: comprehensive validation (name, citizenId 13-digit, phone 0XXXXXXXXX, email format)
+- [x] ApplicationForm: required fields marked with * (fullName, province, purpose)
+- [x] ApplicationForm: input restrictions (maxLength, number min/max, input masks)
+- [x] ApplicationForm: service-specific validation (section_13_1 agency, section_17 research, section_20 plantation)
+- [x] ApplicationForm: placeholders for all fields
+- [x] UserProfile: form validation for email, phone, citizenId
+- [x] Backend Zod validation: application.create (min/max, int, required fields)
+- [x] Backend Zod validation: profile.update (email format, phone regex, citizenId regex, enum language)
+- [x] Error messages in Thai and English
+- [x] File upload validation already present (10MB limit, allowed types)
+
+## Phase 33: Seed Data
+- [x] Create seed script with realistic Thai test data
+- [x] Seed users: 24 (15 citizens, 5 officers, 1 admin, 1 governor, 1 committee, 1 existing)
+- [x] Seed 35 applications across all 7 service types and various statuses
+- [x] Seed 143 workflow entries with realistic status transitions
+- [x] Seed 8 payments (pending + completed)
+- [x] Seed 2 permits (active)
+- [x] Seed 59 notifications (5 types)
+- [x] Seed 56 audit logs
+- [x] Seed 6 system configs
+
+## Phase 34: Fix All Broken Links
+- [x] Audit all href and Link targets across all pages
+- [x] Fix Home.tsx service card links to go directly to /apply/:serviceType
+- [x] Fix NotificationBell to navigate based on user role (citizen vs officer)
+- [x] Fix UserProfile Quick Link /permits (officer-only) changed to /apply
+- [x] Verified all sidebar navigation links work correctly
+- [x] Verified all citizen and officer portal links work correctly
+- [x] All CTA buttons navigate to correct routes
+- [x] ApplicationDetail back button works from both portals
+
+## Phase 35: Update Service Menu Labels (Single-line Format)
+- [x] Change all 7 service labels to format "ขออนุญาตทำประโยชน์ในเขตป่า - ม.X(X) ..." single line
+- [x] Update i18n translations (Thai and English)
+- [x] Update Permits.tsx, Reports.tsx, VerifyPermit.tsx SERVICE_LABELS
+- [x] Update shared/services.ts
+
+## Phase 36: Seed Data Cleanup Script
+- [x] Create cleanup script to delete all seed data (cleanup-seed.mjs)
+- [x] Supports --delete-users flag to optionally remove users
+- [x] Supports --dry-run flag to preview without deleting
+- [x] Deletes in correct order respecting foreign key constraints
+
+## Phase 37: Direct Click Service Menu
+- [x] Make service menu items clickable directly to application form (skip intermediate step)
+- [x] Remove step wizard from Apply page - now direct click to /apply/:serviceType
+- [x] Simplified Apply.tsx to service selector only
+- [x] Preselected service via query param redirects directly to form

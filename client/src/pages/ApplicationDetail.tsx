@@ -6,10 +6,11 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
-  Download, File, Image, Shield, ExternalLink, Upload, X, AlertTriangle,
+  Shield,
 } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { ActivityTimeline } from "@/components/ActivityTimeline";
+import { DocumentManager } from "@/components/DocumentManager";
 import { toast } from "sonner";
 
 export default function ApplicationDetail() {
@@ -22,26 +23,8 @@ export default function ApplicationDetail() {
 
   const { data: app, isLoading } = trpc.application.getById.useQuery({ id: appId }, { enabled: appId > 0 });
   const { data: workflow } = trpc.application.workflow.useQuery({ applicationId: appId }, { enabled: appId > 0 });
-  const { data: docs, refetch: refetchDocs } = trpc.document.list.useQuery({ applicationId: appId }, { enabled: appId > 0 });
-
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState<any>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const uploadDoc = trpc.document.upload.useMutation({
-    onSuccess: () => {
-      toast.success(language === "th" ? "อัปโหลดเอกสารสำเร็จ" : "Document uploaded successfully");
-      refetchDocs();
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  const deleteDoc = trpc.document.delete.useMutation({
-    onSuccess: () => {
-      toast.success(language === "th" ? "ลบเอกสารสำเร็จ" : "Document deleted");
-      refetchDocs();
-    },
-  });
 
   const verifyAll = trpc.verification.verifyAll.useMutation({
     onSuccess: (result) => {
@@ -56,24 +39,6 @@ export default function ApplicationDetail() {
     onError: () => setVerifying(false),
   });
 
-  const handleFileUpload = async (files: FileList | null) => {
-    if (!files || !app) return;
-    for (const file of Array.from(files)) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error(language === "th" ? `ไฟล์ ${file.name} เกิน 10MB` : `File ${file.name} exceeds 10MB`);
-        continue;
-      }
-      const base64 = await fileToBase64(file);
-      uploadDoc.mutate({
-        applicationId: app.id,
-        documentType: "supplementary",
-        fileName: file.name,
-        fileBase64: base64,
-        mimeType: file.type,
-      });
-    }
-  };
-
   const handleVerify = () => {
     if (!app) return;
     setVerifying(true);
@@ -84,13 +49,6 @@ export default function ApplicationDetail() {
       taxId: app.applicantType === "juristic" ? ((app.formData as any)?.citizenId || "1234567890123") : undefined,
       companyName: app.companyName || undefined,
     });
-  };
-
-  const formatFileSize = (bytes?: number | null) => {
-    if (!bytes) return "";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
   if (isLoading) {
@@ -175,55 +133,8 @@ export default function ApplicationDetail() {
             </CardContent>
           </Card>
 
-          {/* Documents */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-green-600" /> {t("form.attachments")}
-                </CardTitle>
-                <Button size="sm" variant="outline" className="border-green-300 text-green-700"
-                  onClick={() => fileInputRef.current?.click()}>
-                  <Upload className="h-3.5 w-3.5 mr-1" /> {t("common.upload")}
-                </Button>
-                <input ref={fileInputRef} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" className="hidden"
-                  onChange={e => handleFileUpload(e.target.files)} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              {(!docs || docs.length === 0) ? (
-                <div className="text-center py-8 text-gray-400">
-                  <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">{language === "th" ? "ยังไม่มีเอกสารแนบ" : "No documents attached"}</p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {docs.map((doc: any) => (
-                    <div key={doc.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border">
-                      {doc.mimeType?.startsWith("image/") ? <Image className="h-4 w-4 text-blue-500" /> : <File className="h-4 w-4 text-red-500" />}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{doc.fileName}</p>
-                        <p className="text-xs text-gray-400">
-                          {doc.documentType} · {formatFileSize(doc.fileSize)} · {new Date(doc.createdAt).toLocaleDateString(language === "th" ? "th-TH" : "en-US")}
-                        </p>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild>
-                          <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink className="h-3.5 w-3.5 text-gray-500" />
-                          </a>
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-gray-400 hover:text-red-500"
-                          onClick={() => deleteDoc.mutate({ id: doc.id })}>
-                          <X className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          {/* Documents - Enhanced Document Manager */}
+          <DocumentManager applicationId={app.id} />
 
           {/* Qualification Verification */}
           <Card>

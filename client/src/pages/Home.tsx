@@ -147,7 +147,7 @@ export default function Home() {
               >
                 <Card
                   className="group cursor-pointer hover:shadow-lg transition-all duration-300 border-border hover:border-primary/30 overflow-hidden bg-card"
-                  onClick={() => user ? setLocation(`/apply?service=${svc.key}`) : (window.location.href = getLoginUrl())}
+                  onClick={() => { user ? setLocation(`/apply/${svc.key}`) : (window.location.href = getLoginUrl()); }}
                 >
                   <CardContent className="p-5">
                     <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${svc.color} flex items-center justify-center mb-4 shadow-md group-hover:scale-110 transition-transform`}>

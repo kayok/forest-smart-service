@@ -8,13 +8,13 @@ import { toast } from "sonner";
 import { useState, useRef } from "react";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
-  section_4: { th: "มาตรา 4 - ใช้ประโยชน์ที่ดินในเขตป่าสงวน", en: "Section 4 - Land Use in Forest Reserve" },
-  section_6: { th: "มาตรา 6 - เข้าทำประโยชน์ในเขตป่าสงวน", en: "Section 6 - Utilization in Forest Reserve" },
-  section_9: { th: "มาตรา 9 - สำรวจและศึกษาวิจัย", en: "Section 9 - Survey and Research" },
-  section_13_1: { th: "มาตรา 13/1 - หน่วยงานรัฐใช้ประโยชน์", en: "Section 13/1 - Government Agency Use" },
-  section_16: { th: "มาตรา 16 - เก็บหาของป่า", en: "Section 16 - Forest Product Collection" },
-  section_17: { th: "มาตรา 17 - ศึกษาวิจัยทางวิชาการ", en: "Section 17 - Academic Research" },
-  section_20: { th: "มาตรา 20 - สวนป่า", en: "Section 20 - Forest Plantation" },
+  section_4_1_bangkok: { th: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) กรุงเทพฯ", en: "Forest Area Utilization Permit - Sec.4(1) Bangkok" },
+  section_4_1_regional: { th: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) ภูมิภาค", en: "Forest Area Utilization Permit - Sec.4(1) Regional" },
+  section_13_1: { th: "ขอใช้พื้นที่ป่าสงวนของส่วนราชการ - ม.13/1", en: "Government Agency Forest Reserve Use - Sec.13/1" },
+  section_16: { th: "ขออนุญาตเข้าทำประโยชน์ในเขตป่าสงวน - ม.16", en: "Forest Reserve Utilization Permit - Sec.16" },
+  section_17: { th: "ขออนุญาตศึกษาหรือวิจัยในเขตป่าสงวน - ม.17", en: "Forest Reserve Research Permit - Sec.17" },
+  section_18: { th: "ขออนุญาตใช้ประโยชน์ในเขตป่าสงวน - ม.18", en: "Forest Reserve Use Permit - Sec.18" },
+  section_20: { th: "ขออนุญาตปลูกสร้างสวนป่า - ม.20", en: "Forest Plantation Permit - Sec.20" },
 };
 
 export default function Permits() {

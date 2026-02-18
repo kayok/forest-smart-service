@@ -9,7 +9,7 @@ import { invokeLLM } from "./_core/llm";
 import {
   createApplication, getApplicationsByUser, getApplicationById, getAllApplications,
   updateApplicationStatus, getWorkflowHistory, createPayment, getPaymentsByUser,
-  getPaymentByApplication, getNotificationsByUser, markNotificationRead,
+  getPaymentByApplication, getNotificationsByUser, markNotificationRead, markAllNotificationsRead,
   getUnreadNotificationCount, createNotification, getPermitsByUser, getAllPermits,
   getDashboardStats, getApplicationsByServiceType, getMonthlyApplicationTrend,
   getAllUsers, updateUserRole, updateUserStatus, getAuditLogs, createAuditLog,
@@ -21,6 +21,7 @@ import {
   getReportsByProvince, getReportsByStatus, getReportsByMonth,
   getReportsByServiceAndProvince, getRevenueByMonth, getReportSummary,
   getExecutiveKPIs, getTopOfficers, getYearlyComparison, getSLACompliance,
+  getUserProfile, updateUserProfile, getUserLoginHistory, getUserActivityStats,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
@@ -45,15 +46,15 @@ export const appRouter = router({
     create: protectedProcedure.input(z.object({
       serviceType: z.enum(SERVICE_TYPES),
       applicantType: z.string().optional(),
-      applicantName: z.string().optional(),
-      companyName: z.string().optional(),
-      purpose: z.string().optional(),
-      locationProvince: z.string().optional(),
-      locationDistrict: z.string().optional(),
-      locationSubdistrict: z.string().optional(),
-      forestAreaName: z.string().optional(),
-      areaSize: z.number().optional(),
-      permitDuration: z.number().optional(),
+      applicantName: z.string().min(1, "Applicant name is required").max(200),
+      companyName: z.string().max(200).optional(),
+      purpose: z.string().min(1, "Purpose is required").max(2000),
+      locationProvince: z.string().min(1, "Province is required").max(100),
+      locationDistrict: z.string().max(100).optional(),
+      locationSubdistrict: z.string().max(100).optional(),
+      forestAreaName: z.string().max(200).optional(),
+      areaSize: z.number().min(0.01).max(100000).optional(),
+      permitDuration: z.number().int().min(1).max(30).optional(),
       formData: z.any().optional(),
     })).mutation(async ({ ctx, input }) => {
       const result = await createApplication({ ...input, applicantId: ctx.user.id });
@@ -363,6 +364,36 @@ export const appRouter = router({
     }),
   }),
 
+  profile: router({
+    get: protectedProcedure.query(async ({ ctx }) => {
+      return getUserProfile(ctx.user.id);
+    }),
+    update: protectedProcedure.input(z.object({
+      name: z.string().min(1).max(200).optional(),
+      email: z.string().email("Invalid email format").max(200).optional(),
+      phone: z.string().regex(/^0\d{8,9}$/, "Invalid phone number").optional().or(z.literal("")),
+      citizenId: z.string().regex(/^\d{13}$/, "Citizen ID must be 13 digits").optional().or(z.literal("")),
+      department: z.string().max(200).optional(),
+      position: z.string().max(200).optional(),
+      province: z.string().max(100).optional(),
+      preferredLanguage: z.enum(["th", "en"]).optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const updated = await updateUserProfile(ctx.user.id, input);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_profile", resource: "user", resourceId: ctx.user.id.toString(),
+        details: { fields: Object.keys(input) },
+      });
+      return updated;
+    }),
+    loginHistory: protectedProcedure.query(async ({ ctx }) => {
+      return getUserLoginHistory(ctx.user.id);
+    }),
+    activityStats: protectedProcedure.query(async ({ ctx }) => {
+      return getUserActivityStats(ctx.user.id);
+    }),
+  }),
+
   notification: router({
     list: protectedProcedure.query(async ({ ctx }) => {
       return getNotificationsByUser(ctx.user.id);
@@ -372,6 +403,10 @@ export const appRouter = router({
     }),
     markRead: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
       await markNotificationRead(input.id);
+      return { success: true };
+    }),
+    markAllRead: protectedProcedure.mutation(async ({ ctx }) => {
+      await markAllNotificationsRead(ctx.user.id);
       return { success: true };
     }),
   }),

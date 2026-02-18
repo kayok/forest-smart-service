@@ -12,32 +12,32 @@ export type ServiceType = (typeof SERVICE_TYPES)[number];
 
 export const SERVICE_LAWS: Record<ServiceType, { lawTh: string; lawEn: string }> = {
   section_4_1_bangkok: {
-    lawTh: "พ.ร.บ. ป่าไม้ พ.ศ. 2484 มาตรา 4(1) - กรุงเทพมหานคร",
-    lawEn: "Forest Act B.E. 2484 Section 4(1) - Bangkok",
+    lawTh: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) กรุงเทพฯ - พ.ร.บ. ป่าไม้ พ.ศ. 2484",
+    lawEn: "Forest Area Utilization Permit - Sec.4(1) Bangkok - Forest Act B.E. 2484",
   },
   section_4_1_regional: {
-    lawTh: "พ.ร.บ. ป่าไม้ พ.ศ. 2484 มาตรา 4(1) - ภูมิภาค",
-    lawEn: "Forest Act B.E. 2484 Section 4(1) - Regional",
+    lawTh: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) ภูมิภาค - พ.ร.บ. ป่าไม้ พ.ศ. 2484",
+    lawEn: "Forest Area Utilization Permit - Sec.4(1) Regional - Forest Act B.E. 2484",
   },
   section_13_1: {
-    lawTh: "พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507 มาตรา 13/1",
-    lawEn: "National Reserved Forest Act B.E. 2507 Section 13/1",
+    lawTh: "ขอใช้พื้นที่ป่าสงวนของส่วนราชการ - ม.13/1 - พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507",
+    lawEn: "Government Agency Forest Reserve Use - Sec.13/1 - National Reserved Forest Act B.E. 2507",
   },
   section_16: {
-    lawTh: "พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507 มาตรา 16",
-    lawEn: "National Reserved Forest Act B.E. 2507 Section 16",
+    lawTh: "ขออนุญาตเข้าทำประโยชน์ในเขตป่าสงวน - ม.16 - พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507",
+    lawEn: "Forest Reserve Utilization Permit - Sec.16 - National Reserved Forest Act B.E. 2507",
   },
   section_17: {
-    lawTh: "พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507 มาตรา 17",
-    lawEn: "National Reserved Forest Act B.E. 2507 Section 17",
+    lawTh: "ขออนุญาตศึกษาหรือวิจัยในเขตป่าสงวน - ม.17 - พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507",
+    lawEn: "Forest Reserve Research Permit - Sec.17 - National Reserved Forest Act B.E. 2507",
   },
   section_18: {
-    lawTh: "พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507 มาตรา 18",
-    lawEn: "National Reserved Forest Act B.E. 2507 Section 18",
+    lawTh: "ขออนุญาตใช้ประโยชน์ในเขตป่าสงวน - ม.18 - พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507",
+    lawEn: "Forest Reserve Use Permit - Sec.18 - National Reserved Forest Act B.E. 2507",
   },
   section_20: {
-    lawTh: "พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507 มาตรา 20",
-    lawEn: "National Reserved Forest Act B.E. 2507 Section 20",
+    lawTh: "ขออนุญาตปลูกสร้างสวนป่า - ม.20 - พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507",
+    lawEn: "Forest Plantation Permit - Sec.20 - National Reserved Forest Act B.E. 2507",
   },
 };
 

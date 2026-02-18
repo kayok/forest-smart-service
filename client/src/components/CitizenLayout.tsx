@@ -15,9 +15,10 @@ import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
-  Sun, Moon, LogOut, ChevronDown, Menu, X, Home,
+  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User,
 } from "lucide-react";
 import { useState } from "react";
+import { NotificationBell } from "./NotificationBell";
 
 type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
@@ -127,6 +128,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
             <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9 text-muted-foreground">
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
+            <NotificationBell />
 
             {/* User Menu */}
             <DropdownMenu>
@@ -147,6 +149,14 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
                   <p className="text-xs text-muted-foreground">{user?.email}</p>
                   <p className="text-xs text-primary mt-1">{t("role.citizen")}</p>
                 </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => setLocation("/profile")}
+                  className="cursor-pointer"
+                >
+                  <User className="mr-2 h-4 w-4" />
+                  <span>{language === "th" ? "โปรไฟล์" : "Profile"}</span>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={logout}

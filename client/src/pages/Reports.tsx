@@ -20,13 +20,13 @@ import { toast } from "sonner";
 const COLORS = ["#059669", "#0d9488", "#0891b2", "#2563eb", "#7c3aed", "#c026d3", "#e11d48", "#ea580c", "#ca8a04", "#65a30d"];
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
-  section_4_1_bangkok: { th: "ม.4(1) กทม.", en: "Sec.4(1) BKK" },
-  section_4_1_regional: { th: "ม.4(1) ภูมิภาค", en: "Sec.4(1) Regional" },
-  section_13_1: { th: "ม.13/1", en: "Sec.13/1" },
-  section_16: { th: "ม.16", en: "Sec.16" },
-  section_17: { th: "ม.17", en: "Sec.17" },
-  section_18: { th: "ม.18", en: "Sec.18" },
-  section_20: { th: "ม.20", en: "Sec.20" },
+  section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ - ทำประโยชน์ในเขตป่า", en: "Sec.4(1) BKK - Forest Utilization" },
+  section_4_1_regional: { th: "ม.4(1) ภูมิภาค - ทำประโยชน์ในเขตป่า", en: "Sec.4(1) Regional - Forest Utilization" },
+  section_13_1: { th: "ม.13/1 - ใช้พื้นที่ป่าสงวน (ส่วนราชการ)", en: "Sec.13/1 - Gov. Forest Reserve Use" },
+  section_16: { th: "ม.16 - ทำประโยชน์ในเขตป่าสงวน", en: "Sec.16 - Forest Reserve Utilization" },
+  section_17: { th: "ม.17 - ศึกษาวิจัยในเขตป่าสงวน", en: "Sec.17 - Forest Reserve Research" },
+  section_18: { th: "ม.18 - ใช้ประโยชน์ในเขตป่าสงวน", en: "Sec.18 - Forest Reserve Use" },
+  section_20: { th: "ม.20 - ปลูกสร้างสวนป่า", en: "Sec.20 - Forest Plantation" },
 };
 
 const STATUS_LABELS: Record<string, Record<string, string>> = {
