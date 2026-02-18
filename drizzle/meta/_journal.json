@@ -43,6 +43,13 @@
       "when": 1771429622928,
       "tag": "0005_loud_crusher_hogan",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1771432724042,
+      "tag": "0006_cloudy_jean_grey",
+      "breakpoints": true
     }
   ]
 }

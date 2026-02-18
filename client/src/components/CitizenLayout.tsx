@@ -15,7 +15,7 @@ import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
-  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, FileUp,
+  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, FileUp, HelpCircle, Star,
 } from "lucide-react";
 import { useState } from "react";
 import { NotificationBell } from "./NotificationBell";
@@ -34,6 +34,8 @@ const citizenNavItems: NavItem[] = [
   { icon: CreditCard, labelKey: "nav.payments", path: "/payments" },
   { icon: Bell, labelKey: "nav.notifications", path: "/notifications" },
   { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
+  { icon: HelpCircle, labelKey: "nav.faq", path: "/faq" },
+  { icon: Star, labelKey: "nav.feedback", path: "/feedback" },
 ];
 
 export default function CitizenLayout({ children }: { children: React.ReactNode }) {

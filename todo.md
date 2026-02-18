@@ -515,3 +515,45 @@
 - [x] Write permit-filter.test.ts (8 tests)
 - [x] Fix features.test.ts status count (15 → 16)
 - [x] All 100 tests passing
+
+## Phase 62: LINE Notify Integration
+- [x] Create LINE Notify settings UI in user profile (token input)
+- [x] Store LINE Notify token in notification_preferences table
+- [x] Create server-side LINE Notify helper function
+- [x] Send LINE notification on application status change
+- [x] Add LINE Notify toggle in notification preferences
+- [x] Test LINE Notify integration
+
+## Phase 63: FAQ / User Guide Page
+- [x] Create FAQ page with searchable accordion-style content
+- [x] Include citizen FAQ (how to apply, required documents, fees, timelines)
+- [x] Include officer FAQ (how to review, workflow steps, SLA)
+- [x] Add search/filter functionality
+- [x] Add route and navigation link
+- [x] Bilingual content (Thai/English)
+
+## Phase 64: Rating/Feedback System
+- [x] Create feedback database table (rating, comment, applicationId, userId)
+- [x] Create tRPC routes for submit and list feedback
+- [x] Create feedback form UI (star rating + comment)
+- [x] Show feedback prompt after permit is issued
+- [x] Create admin feedback dashboard/summary
+- [x] Add route and navigation integration
+
+## Phase 65: Document Upload Revamp
+- [x] Move upload button to right side of each document item row
+- [x] Allow 1 file for document types, multiple files for image types
+- [x] Add file restrictions (size limit, allowed file types)
+- [x] Show upload success/fail icon with thumbnail preview
+- [x] Beautiful layout for document list with status indicators
+- [x] Allow form submission with incomplete documents (pending_documents status)
+- [x] Allow users to continue uploading documents after re-login
+- [x] Update ContinueDocuments page to work with new upload flow
+
+## Phase 66: Tests
+- [x] Write feedback.test.ts (12 tests)
+- [x] All 112 tests passing across 10 test files
+
+## Phase 67: UI Fixes
+- [ ] Fix history/timeline display overlapping SLA box in ApplicationDetail
+- [ ] Remove "Why use this system" section from Landing Page (Home.tsx)

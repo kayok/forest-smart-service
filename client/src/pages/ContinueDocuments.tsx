@@ -56,7 +56,7 @@ export default function ContinueDocuments() {
   // Filter only applications that need additional documents
   const pendingDocApps = useMemo(() => {
     if (!apps) return [];
-    return apps.filter((a: any) => a.status === "additional_docs_required");
+    return apps.filter((a: any) => a.status === "additional_docs_required" || a.status === "pending_documents");
   }, [apps]);
 
   const selectedApp = useMemo(() => {

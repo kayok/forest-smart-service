@@ -31,6 +31,8 @@ const translations: TranslationMap = {
   "nav.citizenPortal": { th: "ระบบประชาชน", en: "Citizen Portal" },
   "nav.officerPortal": { th: "ระบบเจ้าหน้าที่", en: "Officer Portal" },
   "nav.backToHome": { th: "กลับหน้าหลัก", en: "Back to Home" },
+  "nav.faq": { th: "คำถามที่พบบ่อย", en: "FAQ & Guide" },
+  "nav.feedback": { th: "ประเมินความพึงพอใจ", en: "Feedback" },
 
   // Auth
   "auth.signIn": { th: "เข้าสู่ระบบ", en: "Sign In" },

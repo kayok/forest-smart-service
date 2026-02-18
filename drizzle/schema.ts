@@ -191,6 +191,8 @@ export const notificationPreferences = mysqlTable("notification_preferences", {
   emailEnabled: boolean("emailEnabled").default(true).notNull(),
   smsEnabled: boolean("smsEnabled").default(false).notNull(),
   inAppEnabled: boolean("inAppEnabled").default(true).notNull(),
+  lineNotifyEnabled: boolean("lineNotifyEnabled").default(false).notNull(),
+  lineNotifyToken: varchar("lineNotifyToken", { length: 255 }),
   statusChangeNotify: boolean("statusChangeNotify").default(true).notNull(),
   paymentNotify: boolean("paymentNotify").default(true).notNull(),
   permitExpiryNotify: boolean("permitExpiryNotify").default(true).notNull(),
@@ -199,6 +201,18 @@ export const notificationPreferences = mysqlTable("notification_preferences", {
   emailAddress: varchar("emailAddress", { length: 320 }),
   phoneNumber: varchar("phoneNumber", { length: 20 }),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const feedback = mysqlTable("feedback", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  userId: int("userId").notNull(),
+  rating: int("rating").notNull(),
+  comment: text("comment"),
+  serviceType: varchar("serviceType", { length: 50 }),
+  category: mysqlEnum("category", ["service_quality", "speed", "officer_attitude", "system_usability", "overall"]).default("overall").notNull(),
+  isAnonymous: boolean("isAnonymous").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
 export const systemConfig = mysqlTable("system_config", {
@@ -219,3 +233,5 @@ export type Notification = typeof notifications.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type Permit = typeof permits.$inferSelect;
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
+export type Feedback = typeof feedback.$inferSelect;
+export type InsertFeedback = typeof feedback.$inferInsert;

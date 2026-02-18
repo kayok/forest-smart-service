@@ -224,10 +224,10 @@ export default function ApplicationForm() {
   });
 
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
-  const [isDragOver, setIsDragOver] = useState(false);
   const [selectedMapLocation, setSelectedMapLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [checkedDocs, setCheckedDocs] = useState<Set<string>>(new Set());
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Per-document-type file tracking: key = doc.key, value = array of files
+  const [docFiles, setDocFiles] = useState<Record<string, UploadedFile[]>>({});
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const docRequirements = useMemo(
     () => getDocRequirements(serviceType, formData.applicantType),
@@ -236,26 +236,41 @@ export default function ApplicationForm() {
 
   const createApp = trpc.application.create.useMutation({
     onSuccess: async (result) => {
-      const pendingFiles = uploadedFiles.filter(f => f.status === "pending" && f.file);
-      if (pendingFiles.length > 0) {
-        for (const uf of pendingFiles) {
+      // Upload all per-doc files
+      const allFiles = Object.entries(docFiles).flatMap(([docKey, files]) =>
+        files.filter(f => f.status === "pending" && f.file).map(f => ({ ...f, docKey }))
+      );
+      if (allFiles.length > 0) {
+        for (const uf of allFiles) {
           try {
-            setUploadedFiles(prev => prev.map(f => f === uf ? { ...f, status: "uploading" as const } : f));
+            setDocFiles(prev => ({
+              ...prev,
+              [uf.docKey]: prev[uf.docKey]?.map(f => f.fileName === uf.fileName ? { ...f, status: "uploading" as const } : f) || [],
+            }));
             const base64 = await fileToBase64(uf.file!);
-            await uploadDoc.mutateAsync({
+            const res = await uploadDoc.mutateAsync({
               applicationId: result.id,
-              documentType: uf.documentType,
+              documentType: uf.docKey,
               fileName: uf.fileName,
               fileBase64: base64,
               mimeType: uf.mimeType,
             });
-            setUploadedFiles(prev => prev.map(f => f === uf ? { ...f, status: "done" as const } : f));
+            setDocFiles(prev => ({
+              ...prev,
+              [uf.docKey]: prev[uf.docKey]?.map(f => f.fileName === uf.fileName ? { ...f, status: "done" as const, fileUrl: res.url } : f) || [],
+            }));
           } catch {
-            setUploadedFiles(prev => prev.map(f => f === uf ? { ...f, status: "error" as const } : f));
+            setDocFiles(prev => ({
+              ...prev,
+              [uf.docKey]: prev[uf.docKey]?.map(f => f.fileName === uf.fileName ? { ...f, status: "error" as const } : f) || [],
+            }));
           }
         }
       }
-      toast.success(isTh ? "ยื่นคำขอสำเร็จ" : "Application submitted successfully");
+      const hasIncomplete = !hasAllRequiredDocs;
+      toast.success(isTh
+        ? (hasIncomplete ? "บันทึกคำขอแล้ว กรุณาอัปโหลดเอกสารให้ครบถ้วน" : "ยื่นคำขอสำเร็จ")
+        : (hasIncomplete ? "Application saved. Please upload all required documents." : "Application submitted successfully"));
       setLocation("/applications");
     },
     onError: (err) => toast.error(err.message),
@@ -323,14 +338,6 @@ export default function ApplicationForm() {
       if (!formData.treeSpecies.trim()) errors.push(isTh ? "กรุณากรอกชนิดไม้ที่ปลูก" : "Please enter tree species");
     }
 
-    const requiredDocs = docRequirements.filter(d => d.required);
-    const missingDocs = requiredDocs.filter(d => !checkedDocs.has(d.key));
-    if (missingDocs.length > 0) {
-      errors.push(isTh
-        ? `กรุณายืนยันว่าได้เตรียมเอกสารที่จำเป็นครบถ้วน (ขาด ${missingDocs.length} รายการ)`
-        : `Please confirm all required documents are prepared (${missingDocs.length} missing)`);
-    }
-
     if (errors.length > 0) {
       errors.forEach(e => toast.error(e));
       return;
@@ -353,39 +360,66 @@ export default function ApplicationForm() {
       areaSize: formData.areaSize ? parseFloat(formData.areaSize) : undefined,
       permitDuration: formData.duration ? parseInt(formData.duration) : undefined,
       formData,
+      hasAllDocuments: hasAllRequiredDocs ? true : false,
     });
   };
 
+  // Check if all required docs have at least one file uploaded
+  const hasAllRequiredDocs = useMemo(() => {
+    const requiredDocs = docRequirements.filter(d => d.required);
+    return requiredDocs.every(d => (docFiles[d.key]?.length || 0) > 0);
+  }, [docRequirements, docFiles]);
+
   const update = (key: string, value: string) => setFormData(prev => ({ ...prev, [key]: value }));
 
-  const handleFileSelect = useCallback((files: FileList | null) => {
+  const handleDocFileSelect = useCallback((docKey: string, doc: DocRequirement, files: FileList | null) => {
     if (!files) return;
-    const maxSize = 10 * 1024 * 1024;
-    const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
-    Array.from(files).forEach(file => {
+    const isImageType = doc.fileType === "image";
+    const maxFiles = doc.maxFiles || (isImageType ? 10 : 1);
+    const maxSizeMB = doc.maxSizeMB || 10;
+    const maxSize = maxSizeMB * 1024 * 1024;
+
+    const docAllowed = isImageType
+      ? ["image/jpeg", "image/png", "image/webp"]
+      : ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/msword",
+         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+
+    const currentCount = docFiles[docKey]?.length || 0;
+
+    Array.from(files).forEach((file, idx) => {
+      if (currentCount + idx >= maxFiles) {
+        toast.error(isTh
+          ? `อัปโหลดได้สูงสุด ${maxFiles} ไฟล์สำหรับรายการนี้`
+          : `Maximum ${maxFiles} file(s) allowed for this item`);
+        return;
+      }
       if (file.size > maxSize) {
-        toast.error(isTh ? `ไฟล์ ${file.name} มีขนาดเกิน 10MB` : `File ${file.name} exceeds 10MB limit`);
+        toast.error(isTh ? `ไฟล์ ${file.name} มีขนาดเกิน ${maxSizeMB}MB` : `File ${file.name} exceeds ${maxSizeMB}MB limit`);
         return;
       }
-      if (!allowed.includes(file.type) && !file.name.endsWith(".pdf")) {
-        toast.error(isTh ? `ไม่รองรับไฟล์ประเภท ${file.type}` : `Unsupported file type: ${file.type}`);
+      if (!docAllowed.includes(file.type)) {
+        toast.error(isTh
+          ? `ไม่รองรับไฟล์ประเภท ${file.type || file.name.split('.').pop()} สำหรับรายการนี้`
+          : `Unsupported file type: ${file.type || file.name.split('.').pop()} for this item`);
         return;
       }
-      setUploadedFiles(prev => [...prev, {
-        fileName: file.name, documentType: guessDocType(file.name),
-        fileSize: file.size, mimeType: file.type, status: "pending", file,
-      }]);
+      setDocFiles(prev => {
+        const existing = prev[docKey] || [];
+        // For single-file doc types, replace the existing file
+        if (!isImageType && existing.length > 0) {
+          return { ...prev, [docKey]: [{ fileName: file.name, documentType: docKey, fileSize: file.size, mimeType: file.type, status: "pending", file }] };
+        }
+        return { ...prev, [docKey]: [...existing, { fileName: file.name, documentType: docKey, fileSize: file.size, mimeType: file.type, status: "pending", file }] };
+      });
     });
-  }, [isTh]);
+  }, [isTh, docFiles]);
 
-  const removeFile = (index: number) => setUploadedFiles(prev => prev.filter((_, i) => i !== index));
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    handleFileSelect(e.dataTransfer.files);
-  }, [handleFileSelect]);
+  const removeDocFile = (docKey: string, fileIndex: number) => {
+    setDocFiles(prev => ({
+      ...prev,
+      [docKey]: (prev[docKey] || []).filter((_, i) => i !== fileIndex),
+    }));
+  };
 
   const getFileIcon = (mimeType?: string) => {
     if (mimeType?.startsWith("image/")) return <Image className="h-4 w-4 text-blue-500" />;
@@ -397,6 +431,12 @@ export default function ApplicationForm() {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const createThumbnailUrl = (file?: File) => {
+    if (!file) return null;
+    if (file.type.startsWith("image/")) return URL.createObjectURL(file);
+    return null;
   };
 
   const juristicTypes = [
@@ -902,108 +942,193 @@ export default function ApplicationForm() {
                 : "Please review required documents and upload supporting files"}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Document Checklist */}
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">
-                {isTh ? "รายการเอกสารที่ต้องใช้" : "Required Document Checklist"}
-              </p>
-              <div className="space-y-2">
-                {docRequirements.map((doc, i) => (
-                  <label key={doc.key + i} className="flex items-start gap-3 p-2.5 rounded-lg border hover:bg-gray-50 cursor-pointer transition-colors">
-                    <Checkbox
-                      checked={checkedDocs.has(doc.key)}
-                      onCheckedChange={(checked) => {
-                        setCheckedDocs(prev => {
-                          const next = new Set(prev);
-                          if (checked) next.add(doc.key); else next.delete(doc.key);
-                          return next;
-                        });
-                      }}
-                      className="mt-0.5"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <span className="text-sm text-gray-700">{isTh ? doc.th : doc.en}</span>
-                      {doc.required && (
-                        <span className="ml-1.5 text-[10px] font-medium text-red-500 bg-red-50 px-1.5 py-0.5 rounded">
-                          {isTh ? "จำเป็น" : "Required"}
-                        </span>
-                      )}
-                    </div>
-                  </label>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                <Info className="h-3 w-3" />
-                {isTh
-                  ? `ยืนยันแล้ว ${checkedDocs.size}/${docRequirements.length} รายการ (จำเป็น ${docRequirements.filter(d => d.required).length} รายการ)`
-                  : `Confirmed ${checkedDocs.size}/${docRequirements.length} items (${docRequirements.filter(d => d.required).length} required)`}
-              </p>
-            </div>
+          <CardContent className="space-y-4">
+            {/* Per-item document upload */}
+            <div className="space-y-3">
+              {docRequirements.map((doc, i) => {
+                const files = docFiles[doc.key] || [];
+                const isImageType = doc.fileType === "image";
+                const maxFiles = doc.maxFiles || (isImageType ? 10 : 1);
+                const maxSizeMB = doc.maxSizeMB || 10;
+                const hasFile = files.length > 0;
+                const canAddMore = files.length < maxFiles;
+                const acceptStr = isImageType ? ".jpg,.jpeg,.png,.webp" : ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx";
 
-            {/* File Upload Area */}
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">
-                {isTh ? "อัปโหลดเอกสาร" : "Upload Documents"}
-              </p>
-              <div
-                className={`border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer mb-4 ${
-                  isDragOver
-                    ? "border-green-500 bg-green-50 scale-[1.01]"
-                    : "border-green-200 bg-green-50/30 hover:border-green-400 hover:bg-green-50/50"
-                }`}
-                onDragOver={e => { e.preventDefault(); setIsDragOver(true); }}
-                onDragLeave={() => setIsDragOver(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className={`h-8 w-8 mx-auto mb-3 ${isDragOver ? "text-green-600" : "text-green-400"}`} />
-                <p className="text-sm font-medium text-gray-700 mb-1">
-                  {isTh ? "ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์" : "Drag files here or click to browse"}
-                </p>
-                <p className="text-xs text-gray-400">
-                  {isTh ? "รองรับ PDF, JPG, PNG, DOC (สูงสุด 10MB ต่อไฟล์)" : "Supports PDF, JPG, PNG, DOC (max 10MB per file)"}
-                </p>
-                <input ref={fileInputRef} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
-                  className="hidden" onChange={e => handleFileSelect(e.target.files)} />
-              </div>
-
-              {uploadedFiles.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    {isTh ? `ไฟล์ที่เลือก (${uploadedFiles.length})` : `Selected Files (${uploadedFiles.length})`}
-                  </p>
-                  {uploadedFiles.map((uf, i) => (
-                    <div key={i} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border">
-                      {getFileIcon(uf.mimeType)}
+                return (
+                  <div key={doc.key + i} className={`rounded-lg border transition-colors ${
+                    hasFile ? "border-green-200 bg-green-50/30" : doc.required ? "border-amber-200 bg-amber-50/20" : "border-gray-200"
+                  }`}>
+                    {/* Document row: info left, upload button right */}
+                    <div className="flex items-center gap-3 p-3">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{uf.fileName}</p>
-                        <p className="text-xs text-gray-400">{formatFileSize(uf.fileSize)}</p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm text-gray-800 font-medium">
+                            {i + 1}. {isTh ? doc.th : doc.en}
+                          </span>
+                          {doc.required && (
+                            <span className="text-[10px] font-medium text-red-500 bg-red-50 px-1.5 py-0.5 rounded shrink-0">
+                              {isTh ? "จำเป็น" : "Required"}
+                            </span>
+                          )}
+                          {hasFile && (
+                            <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          {isImageType
+                            ? (isTh ? `รูปภาพ JPG/PNG สูงสุด ${maxFiles} ไฟล์ (ไม่เกิน ${maxSizeMB}MB/ไฟล์)` : `Images JPG/PNG, max ${maxFiles} files (${maxSizeMB}MB each)`)
+                            : (isTh ? `PDF/DOC/รูปภาพ 1 ไฟล์ (ไม่เกิน ${maxSizeMB}MB)` : `PDF/DOC/Image, 1 file (max ${maxSizeMB}MB)`)}
+                        </p>
                       </div>
-                      {uf.status === "uploading" && <Loader2 className="h-4 w-4 animate-spin text-green-600" />}
-                      {uf.status === "done" && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                      {uf.status === "error" && <span className="text-xs text-red-500">{isTh ? "ผิดพลาด" : "Error"}</span>}
-                      {uf.status === "pending" && (
-                        <Button variant="ghost" size="sm" onClick={() => removeFile(i)} className="h-7 w-7 p-0 text-gray-400 hover:text-red-500">
-                          <X className="h-3.5 w-3.5" />
+                      {/* Upload button on the right */}
+                      {canAddMore && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0 gap-1.5 text-green-700 border-green-300 hover:bg-green-50"
+                          onClick={() => fileInputRefs.current[doc.key]?.click()}
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          {isTh ? (hasFile && isImageType ? "เพิ่มรูป" : "อัปโหลด") : (hasFile && isImageType ? "Add" : "Upload")}
                         </Button>
                       )}
+                      <input
+                        ref={el => { fileInputRefs.current[doc.key] = el; }}
+                        type="file"
+                        multiple={isImageType}
+                        accept={acceptStr}
+                        className="hidden"
+                        onChange={e => { handleDocFileSelect(doc.key, doc, e.target.files); e.target.value = ""; }}
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+
+                    {/* Uploaded files preview */}
+                    {files.length > 0 && (
+                      <div className={`px-3 pb-3 ${isImageType ? "" : ""}`}>
+                        {isImageType ? (
+                          /* Image grid thumbnails */
+                          <div className="flex flex-wrap gap-2">
+                            {files.map((uf, fi) => {
+                              const thumbUrl = createThumbnailUrl(uf.file);
+                              return (
+                                <div key={fi} className="relative group w-16 h-16 rounded-lg overflow-hidden border bg-white">
+                                  {thumbUrl ? (
+                                    <img src={uf.fileUrl || thumbUrl} alt={uf.fileName} className="w-full h-full object-cover" />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                                      <Image className="h-5 w-5 text-gray-400" />
+                                    </div>
+                                  )}
+                                  {/* Status overlay */}
+                                  {uf.status === "uploading" && (
+                                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                                      <Loader2 className="h-4 w-4 animate-spin text-white" />
+                                    </div>
+                                  )}
+                                  {uf.status === "done" && (
+                                    <div className="absolute top-0.5 right-0.5">
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-green-500 bg-white rounded-full" />
+                                    </div>
+                                  )}
+                                  {uf.status === "error" && (
+                                    <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center">
+                                      <AlertCircle className="h-4 w-4 text-red-600" />
+                                    </div>
+                                  )}
+                                  {/* Remove button */}
+                                  {uf.status === "pending" && (
+                                    <button
+                                      onClick={() => removeDocFile(doc.key, fi)}
+                                      className="absolute top-0 right-0 bg-red-500 text-white rounded-bl-md p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          /* Single document file row */
+                          files.map((uf, fi) => {
+                            const thumbUrl = createThumbnailUrl(uf.file);
+                            return (
+                              <div key={fi} className="flex items-center gap-2.5 p-2 bg-white rounded-md border">
+                                {thumbUrl ? (
+                                  <img src={uf.fileUrl || thumbUrl} alt={uf.fileName} className="w-10 h-10 rounded object-cover border" />
+                                ) : (
+                                  <div className="w-10 h-10 rounded bg-red-50 flex items-center justify-center border">
+                                    <File className="h-5 w-5 text-red-500" />
+                                  </div>
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-medium truncate text-gray-700">{uf.fileName}</p>
+                                  <p className="text-[10px] text-gray-400">{formatFileSize(uf.fileSize)}</p>
+                                </div>
+                                {uf.status === "uploading" && <Loader2 className="h-4 w-4 animate-spin text-green-600" />}
+                                {uf.status === "done" && <CheckCircle2 className="h-4 w-4 text-green-600" />}
+                                {uf.status === "error" && <AlertCircle className="h-4 w-4 text-red-500" />}
+                                {uf.status === "pending" && (
+                                  <Button variant="ghost" size="sm" onClick={() => removeDocFile(doc.key, fi)} className="h-7 w-7 p-0 text-gray-400 hover:text-red-500">
+                                    <X className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Upload summary */}
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-gray-50 border">
+              <Info className="h-4 w-4 text-gray-400 shrink-0" />
+              <p className="text-xs text-gray-500">
+                {isTh
+                  ? `อัปโหลดแล้ว ${Object.values(docFiles).filter(f => f.length > 0).length}/${docRequirements.length} รายการ (จำเป็น ${docRequirements.filter(d => d.required).length} รายการ) • สามารถยื่นคำขอได้แม้เอกสารไม่ครบ แล้วกลับมาอัปโหลดภายหลัง`
+                  : `Uploaded ${Object.values(docFiles).filter(f => f.length > 0).length}/${docRequirements.length} items (${docRequirements.filter(d => d.required).length} required) • You can submit even with incomplete documents and upload later`}
+              </p>
             </div>
           </CardContent>
         </Card>
+
+        {/* Warning if docs incomplete */}
+        {!hasAllRequiredDocs && Object.values(docFiles).some(f => f.length > 0) && (
+          <div className="flex items-start gap-3 p-4 rounded-lg bg-amber-50 border border-amber-200">
+            <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-amber-800">
+                {isTh ? "เอกสารยังไม่ครบถ้วน" : "Documents are incomplete"}
+              </p>
+              <p className="text-xs text-amber-600 mt-1">
+                {isTh
+                  ? "คุณสามารถยื่นคำขอได้เลย แล้วกลับมาอัปโหลดเอกสารที่เหลือภายหลัง คำขอจะมีสถานะ \u0022รอเอกสารครบ\u0022"
+                  : "You can submit now and upload remaining documents later. The application will have \u0022Pending Documents\u0022 status."}
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="flex justify-between pb-8">
           <Button variant="outline" onClick={() => setLocation("/apply")}>
             <ArrowLeft className="h-4 w-4 mr-2" /> {t("common.back")}
           </Button>
           <Button onClick={handleSubmit} disabled={createApp.isPending}
-            className="bg-gradient-to-r from-green-600 to-emerald-700 text-white px-8">
+            className={hasAllRequiredDocs
+              ? "bg-gradient-to-r from-green-600 to-emerald-700 text-white px-8"
+              : "bg-gradient-to-r from-amber-500 to-amber-600 text-white px-8"
+            }>
             {createApp.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            {createApp.isPending ? t("common.loading") : t("common.submit")}
+            {createApp.isPending
+              ? t("common.loading")
+              : hasAllRequiredDocs
+                ? t("common.submit")
+                : (isTh ? "ยื่นคำขอ (เอกสารยังไม่ครบ)" : "Submit (Docs Incomplete)")}
           </Button>
         </div>
       </div>

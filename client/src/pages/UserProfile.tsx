@@ -10,8 +10,9 @@ import { useState, useEffect } from "react";
 import {
   User, Mail, Phone, IdCard, Building2, Briefcase, MapPin,
   Globe, Shield, FileText, CreditCard, Save, ChevronLeft,
-  Activity, Clock, Calendar,
+  Activity, Clock, Calendar, Bell, MessageSquare, Eye, EyeOff,
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { useLocation } from "wouter";
 
 const PROVINCES = [
@@ -55,6 +56,24 @@ export default function UserProfile() {
     department: "", position: "", province: "", preferredLanguage: "th",
   });
   const [editing, setEditing] = useState(false);
+
+  // LINE Notify settings
+  const { data: notifPrefs, isLoading: notifLoading } = trpc.notificationPrefs.get.useQuery();
+  const updateNotifPrefs = trpc.notificationPrefs.update.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "บันทึกการตั้งค่าแจ้งเตือนแล้ว" : "Notification settings saved");
+      utils.notificationPrefs.get.invalidate();
+    },
+    onError: () => toast.error(isTh ? "เกิดข้อผิดพลาด" : "An error occurred"),
+  });
+  const [lineToken, setLineToken] = useState("");
+  const [showToken, setShowToken] = useState(false);
+
+  useEffect(() => {
+    if (notifPrefs) {
+      setLineToken(notifPrefs.lineNotifyToken || "");
+    }
+  }, [notifPrefs]);
 
   useEffect(() => {
     if (profile) {
@@ -409,6 +428,95 @@ export default function UserProfile() {
                 <span className={`font-medium ${profile?.twoFactorEnabled ? "text-green-600" : "text-muted-foreground"}`}>
                   {profile?.twoFactorEnabled ? (isTh ? "เปิดใช้งาน" : "Enabled") : (isTh ? "ปิดใช้งาน" : "Disabled")}
                 </span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* LINE Notify Settings */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <MessageSquare className="h-4 w-4 text-green-600" />
+                {isTh ? "การแจ้งเตือน LINE" : "LINE Notifications"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Bell className="h-4 w-4 text-gray-500" />
+                  <span className="text-sm">{isTh ? "เปิดแจ้งเตือน LINE" : "Enable LINE Notify"}</span>
+                </div>
+                <Switch
+                  checked={notifPrefs?.lineNotifyEnabled || false}
+                  onCheckedChange={(checked) => {
+                    updateNotifPrefs.mutate({ lineNotifyEnabled: checked });
+                  }}
+                  disabled={notifLoading}
+                />
+              </div>
+              {notifPrefs?.lineNotifyEnabled && (
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">
+                    {isTh ? "LINE Notify Token" : "LINE Notify Token"}
+                  </Label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Input
+                        type={showToken ? "text" : "password"}
+                        value={lineToken}
+                        onChange={(e) => setLineToken(e.target.value)}
+                        placeholder={isTh ? "วาง Token ที่นี่" : "Paste your token here"}
+                        className="pr-10 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowToken(!showToken)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {showToken ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!lineToken || updateNotifPrefs.isPending}
+                      onClick={() => updateNotifPrefs.mutate({ lineNotifyToken: lineToken })}
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {isTh
+                      ? "รับ Token ได้ที่ notify-bot.line.me/my • ระบบจะแจ้งเตือนเมื่อสถานะคำขอเปลี่ยนแปลง"
+                      : "Get your token at notify-bot.line.me/my • Notifications sent when application status changes"}
+                  </p>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-gray-500" />
+                  <span className="text-sm">{isTh ? "แจ้งเตือนทางอีเมล" : "Email Notifications"}</span>
+                </div>
+                <Switch
+                  checked={notifPrefs?.emailEnabled !== false}
+                  onCheckedChange={(checked) => {
+                    updateNotifPrefs.mutate({ emailEnabled: checked });
+                  }}
+                  disabled={notifLoading}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Bell className="h-4 w-4 text-gray-500" />
+                  <span className="text-sm">{isTh ? "แจ้งเตือนในระบบ" : "In-app Notifications"}</span>
+                </div>
+                <Switch
+                  checked={notifPrefs?.inAppEnabled !== false}
+                  onCheckedChange={(checked) => {
+                    updateNotifPrefs.mutate({ inAppEnabled: checked });
+                  }}
+                  disabled={notifLoading}
+                />
               </div>
             </CardContent>
           </Card>

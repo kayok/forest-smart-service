@@ -9,6 +9,7 @@ import { createNotification } from "./db";
 // ─── Status Labels ───
 const STATUS_LABELS_TH: Record<string, string> = {
   draft: "ร่าง",
+  pending_documents: "รอเอกสารครบ",
   submitted: "ยื่นแล้ว",
   under_review: "อยู่ระหว่างพิจารณา",
   additional_docs_required: "ต้องส่งเอกสารเพิ่ม",
@@ -27,6 +28,7 @@ const STATUS_LABELS_TH: Record<string, string> = {
 
 const STATUS_LABELS_EN: Record<string, string> = {
   draft: "Draft",
+  pending_documents: "Pending Documents",
   submitted: "Submitted",
   under_review: "Under Review",
   additional_docs_required: "Additional Documents Required",

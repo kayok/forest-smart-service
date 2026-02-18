@@ -26,9 +26,12 @@ import {
   updateUserCentralOfficer, updateUserProvince, getDashboardStatsFiltered,
   getApplicationsByServiceTypeFiltered, getMonthlyTrendFiltered,
   getReportsByStatusFiltered, getReportsByProvinceFiltered, getServiceByProvinceFiltered,
+  getNotificationPreferences, upsertNotificationPreferences,
+  createFeedback, getFeedbackByApplication, getFeedbackByUser, getAllFeedback, getFeedbackStats,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification } from "./emailNotification";
+import { sendLineStatusChangeNotify } from "./lineNotify";
 import { generateVerificationCode, generateSignatureHash, getVerificationUrl, verifySignature } from "./digitalSignature";
 import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
@@ -60,13 +63,20 @@ export const appRouter = router({
       areaSize: z.number().min(0.01).max(100000).optional(),
       permitDuration: z.number().int().min(1).max(30).optional(),
       formData: z.any().optional(),
+      hasAllDocuments: z.boolean().optional(),
     })).mutation(async ({ ctx, input }) => {
       const result = await createApplication({ ...input, applicantId: ctx.user.id });
+      const statusLabel = input.hasAllDocuments === false ? "รอเอกสารครบ" : "ยื่นคำขอสำเร็จ";
+      const statusLabelEn = input.hasAllDocuments === false ? "Pending Documents" : "Application Submitted";
       await createNotification({
         userId: ctx.user.id, type: "status_change",
-        titleTh: "ยื่นคำขอสำเร็จ", titleEn: "Application Submitted",
-        messageTh: `คำขอหมายเลข ${result.applicationNumber} ได้รับการยื่นเรียบร้อยแล้ว`,
-        messageEn: `Application ${result.applicationNumber} has been submitted successfully`,
+        titleTh: statusLabel, titleEn: statusLabelEn,
+        messageTh: input.hasAllDocuments === false
+          ? `คำขอหมายเลข ${result.applicationNumber} ถูกบันทึกแล้ว กรุณาอัปโหลดเอกสารให้ครบถ้วน`
+          : `คำขอหมายเลข ${result.applicationNumber} ได้รับการยื่นเรียบร้อยแล้ว`,
+        messageEn: input.hasAllDocuments === false
+          ? `Application ${result.applicationNumber} has been saved. Please upload all required documents.`
+          : `Application ${result.applicationNumber} has been submitted successfully`,
       });
       await createAuditLog({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
@@ -158,6 +168,19 @@ export const appRouter = router({
           comments: input.comments,
           applicationId: app.id,
         });
+        // LINE Notify
+        try {
+          const prefs = await getNotificationPreferences(app.applicantId);
+          if (prefs?.lineNotifyEnabled && prefs?.lineNotifyToken) {
+            await sendLineStatusChangeNotify({
+              token: prefs.lineNotifyToken,
+              applicationNumber: app.applicationNumber,
+              applicantName: app.applicantName || "",
+              newStatus: input.status,
+              comments: input.comments,
+            });
+          }
+        } catch (e) { console.warn("[LINE Notify] Failed:", e); }
       }
       await createAuditLog({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
@@ -740,6 +763,61 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => {
       await upsertSystemConfig(input.key, input.value, input.description, ctx.user.id);
       return { success: true };
+    }),
+  }),
+
+  // ─── Notification Preferences ───
+  notificationPrefs: router({
+    get: protectedProcedure.query(async ({ ctx }) => {
+      return getNotificationPreferences(ctx.user.id);
+    }),
+    update: protectedProcedure.input(z.object({
+      emailEnabled: z.boolean().optional(),
+      smsEnabled: z.boolean().optional(),
+      inAppEnabled: z.boolean().optional(),
+      lineNotifyEnabled: z.boolean().optional(),
+      lineNotifyToken: z.string().nullable().optional(),
+      statusChangeNotify: z.boolean().optional(),
+      paymentNotify: z.boolean().optional(),
+      permitExpiryNotify: z.boolean().optional(),
+      slaWarningNotify: z.boolean().optional(),
+      documentRequestNotify: z.boolean().optional(),
+      emailAddress: z.string().nullable().optional(),
+      phoneNumber: z.string().nullable().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      return upsertNotificationPreferences(ctx.user.id, input);
+    }),
+  }),
+
+  // ─── Feedback / Rating ───
+  feedback: router({
+    submit: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      rating: z.number().min(1).max(5),
+      comment: z.string().optional(),
+      serviceType: z.string().optional(),
+      category: z.enum(["service_quality", "speed", "officer_attitude", "system_usability", "overall"]).optional(),
+      isAnonymous: z.boolean().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await createFeedback({ ...input, userId: ctx.user.id });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "submit_feedback", resource: "feedback",
+        details: { applicationId: input.applicationId, rating: input.rating },
+      });
+      return result;
+    }),
+    byApplication: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return getFeedbackByApplication(input.applicationId);
+    }),
+    myFeedback: protectedProcedure.query(async ({ ctx }) => {
+      return getFeedbackByUser(ctx.user.id);
+    }),
+    list: protectedProcedure.query(async () => {
+      return getAllFeedback();
+    }),
+    stats: protectedProcedure.query(async () => {
+      return getFeedbackStats();
     }),
   }),
 });

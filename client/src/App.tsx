@@ -23,6 +23,8 @@ import VerifyPermit from "./pages/VerifyPermit";
 import UserProfile from "./pages/UserProfile";
 import PermissionManagement from "./pages/PermissionManagement";
 import ContinueDocuments from "./pages/ContinueDocuments";
+import FAQ from "./pages/FAQ";
+import Feedback from "./pages/Feedback";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -67,6 +69,8 @@ function Router() {
       <Route path={"/forest-ai"}>{() => <CitizenRoute component={ForestAI} />}</Route>
       <Route path={"/profile"}>{() => <CitizenRoute component={UserProfile} />}</Route>
       <Route path={"/continue-documents"}>{() => <CitizenRoute component={ContinueDocuments} />}</Route>
+      <Route path={"/faq"}>{() => <CitizenRoute component={FAQ} />}</Route>
+      <Route path={"/feedback"}>{() => <CitizenRoute component={Feedback} />}</Route>
 
       {/* Officer Portal (requires officer/governor/committee/admin role) */}
       <Route path={"/officer"}>{() => <OfficerRoute component={OfficerPending} />}</Route>

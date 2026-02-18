@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `feedback` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`applicationId` int NOT NULL,\n\t`userId` int NOT NULL,\n\t`rating` int NOT NULL,\n\t`comment` text,\n\t`serviceType` varchar(50),\n\t`category` enum('service_quality','speed','officer_attitude','system_usability','overall') NOT NULL DEFAULT 'overall',\n\t`isAnonymous` boolean NOT NULL DEFAULT false,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `feedback_id` PRIMARY KEY(`id`)\n);\nALTER TABLE `notification_preferences` ADD `lineNotifyEnabled` boolean DEFAULT false NOT NULL;\nALTER TABLE `notification_preferences` ADD `lineNotifyToken` varchar(255);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute CREATE TABLE `feedback` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`applicationId` int NOT NULL,\n\t`userId` int NOT NULL,\n\t`rating` int NOT NULL,\n\t`comment` text,\n\t`serviceType` varchar(50),\n\t`category` enum('service_quality','speed','officer_attitude','system_usability','overall') NOT NULL DEFAULT 'overall',\n\t`isAnonymous` boolean NOT NULL DEFAULT false,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `feedback_id` PRIMARY KEY(`id`)\n);\nALTER TABLE `notification_preferences` ADD `lineNotifyEnabled` boolean DEFAULT false NOT NULL;\nALTER TABLE `notification_preferences` ADD `lineNotifyToken` varchar(255);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 3257
+}

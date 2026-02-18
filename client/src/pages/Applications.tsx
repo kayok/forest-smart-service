@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useLocation } from "wouter";
-import { FileText, Plus, Search, Eye, CreditCard, Clock, Loader2 } from "lucide-react";
+import { FileText, Plus, Search, Eye, CreditCard, Clock, Loader2, Upload } from "lucide-react";
 import { useState } from "react";
 
 export default function Applications() {
@@ -87,6 +87,17 @@ export default function Applications() {
                         {new Date(app.createdAt).toLocaleDateString(language === "th" ? "th-TH" : "en-US")}
                       </div>
                     </div>
+                    {(app.status === "pending_documents" || app.status === "additional_docs_required") && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-orange-700 border-orange-300 hover:bg-orange-50"
+                        onClick={(e) => { e.stopPropagation(); setLocation("/continue-documents"); }}
+                      >
+                        <Upload className="h-3.5 w-3.5 mr-1" />
+                        {language === "th" ? "ส่งเอกสาร" : "Upload Docs"}
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity">
                       <Eye className="h-4 w-4" />
                     </Button>

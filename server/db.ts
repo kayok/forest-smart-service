@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
+  notificationPreferences, feedback,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -736,5 +737,82 @@ export async function getUserActivityStats(userId: number) {
     totalApplications: appCount?.count || 0,
     totalPermits: permitCount?.count || 0,
     totalPayments: paymentCount?.count || 0,
+  };
+}
+
+// ─── Notification Preferences Helpers ───
+export async function getNotificationPreferences(userId: number) {
+  const db = await getDb(); if (!db) return null;
+  const [pref] = await db.select().from(notificationPreferences).where(eq(notificationPreferences.userId, userId)).limit(1);
+  return pref || null;
+}
+
+export async function upsertNotificationPreferences(userId: number, data: Partial<{
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  inAppEnabled: boolean;
+  lineNotifyEnabled: boolean;
+  lineNotifyToken: string | null;
+  statusChangeNotify: boolean;
+  paymentNotify: boolean;
+  permitExpiryNotify: boolean;
+  slaWarningNotify: boolean;
+  documentRequestNotify: boolean;
+  emailAddress: string | null;
+  phoneNumber: string | null;
+}>) {
+  const db = await getDb(); if (!db) return null;
+  const existing = await getNotificationPreferences(userId);
+  if (existing) {
+    await db.update(notificationPreferences).set(data).where(eq(notificationPreferences.userId, userId));
+    return { ...existing, ...data };
+  } else {
+    const [result] = await db.insert(notificationPreferences).values({ userId, ...data } as any);
+    return { id: result.insertId, userId, ...data };
+  }
+}
+
+// ─── Feedback Helpers ───
+export async function createFeedback(data: {
+  applicationId: number;
+  userId: number;
+  rating: number;
+  comment?: string;
+  serviceType?: string;
+  category?: string;
+  isAnonymous?: boolean;
+}) {
+  const db = await getDb(); if (!db) return null;
+  const [result] = await db.insert(feedback).values(data as any);
+  return { id: result.insertId, ...data };
+}
+
+export async function getFeedbackByApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(feedback).where(eq(feedback.applicationId, applicationId)).orderBy(desc(feedback.createdAt));
+}
+
+export async function getFeedbackByUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(feedback).where(eq(feedback.userId, userId)).orderBy(desc(feedback.createdAt));
+}
+
+export async function getAllFeedback(limit = 100) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(feedback).orderBy(desc(feedback.createdAt)).limit(limit);
+}
+
+export async function getFeedbackStats() {
+  const db = await getDb(); if (!db) return { total: 0, avgRating: 0, distribution: {} as Record<number, number> };
+  const [totalResult] = await db.select({ count: count(), avg: sql<number>`COALESCE(AVG(rating), 0)` }).from(feedback);
+  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const distRows = await db.select({ rating: feedback.rating, count: count() }).from(feedback).groupBy(feedback.rating);
+  for (const row of distRows) {
+    distribution[row.rating] = row.count;
+  }
+  return {
+    total: totalResult?.count || 0,
+    avgRating: Number(totalResult?.avg || 0),
+    distribution,
   };
 }
