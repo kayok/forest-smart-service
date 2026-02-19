@@ -956,3 +956,12 @@
 - [x] 5. Add "ประกาศ" (announcement) category in canned responses + filter tabs in picker
 - [x] 6. Preview before send - formatted preview with green header, content, sender, recipient list
 - [x] 7. Scheduled Announcement - toggle + date/time picker, validation for future dates
+
+## Phase 120: Dashboard Redesign + Chat Enhancements + Compression
+
+- [ ] 1. Sync to GitHub
+- [ ] 2. Redesign dashboard/report sidebar: merge multiple dashboard/report menus into one menu with tabs/submenu/filters inside
+- [ ] 3. Floating chat window: open inline chat popup instead of navigating to messages page
+- [ ] 4. Chat Bot FAQ: auto-respond to common questions before forwarding to officer
+- [ ] 5. Online Status Indicator: green/gray dot with heartbeat every 30s in floating chat
+- [ ] 6. Attachment Compression: auto-compress images before upload to save storage
