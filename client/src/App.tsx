@@ -29,6 +29,7 @@ import AuditLog from "./pages/AuditLog";
 import SiteInspections from "./pages/SiteInspections";
 import InspectionDashboard from "./pages/InspectionDashboard";
 import ChatPage from "./pages/ChatPage";
+import Announcements from "./pages/Announcements";
 import InspectionReport from "./pages/InspectionReport";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -94,6 +95,7 @@ function Router() {
       <Route path={"/inspections/report"}>{() => <OfficerRoute component={InspectionReport} />}</Route>
       <Route path={"/officer/chat/:conversationKey"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/chat"}>{() => <OfficerRoute component={ChatPage} />}</Route>
+      <Route path={"/officer/announcements"}>{() => <OfficerRoute component={Announcements} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

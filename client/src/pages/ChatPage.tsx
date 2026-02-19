@@ -148,6 +148,17 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
   );
 }
 
+// Typing indicator dots animation component
+function TypingDots() {
+  return (
+    <span className="inline-flex items-center gap-0.5 ml-1">
+      <span className="w-1 h-1 rounded-full bg-current animate-bounce" style={{ animationDelay: "0ms" }} />
+      <span className="w-1 h-1 rounded-full bg-current animate-bounce" style={{ animationDelay: "150ms" }} />
+      <span className="w-1 h-1 rounded-full bg-current animate-bounce" style={{ animationDelay: "300ms" }} />
+    </span>
+  );
+}
+
 function ChatConversation({ conversationKey, userId, userName, userRole, isTh, setLocation }: {
   conversationKey: string; userId: number; userName: string; userRole: string; isTh: boolean; setLocation: (path: string) => void;
 }) {
@@ -159,6 +170,7 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isAtBottomRef = useRef(true);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isOfficer = window.location.pathname.startsWith("/officer");
   const basePath = isOfficer ? "/officer/chat" : "/chat";
 
@@ -169,10 +181,23 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
   );
   const { data: participants } = trpc.chat.participants.useQuery({ conversationKey });
 
+  // Typing indicator - poll every 2 seconds
+  const { data: typingUsers } = trpc.chat.getTyping.useQuery(
+    { conversationKey },
+    { refetchInterval: 2000 }
+  );
+  const setTypingMutation = trpc.chat.setTyping.useMutation();
+
   const sendMutation = trpc.chat.send.useMutation({
     onSuccess: () => {
       setMessage("");
       setPendingFile(null);
+      // Clear typing status when message is sent
+      setTypingMutation.mutate({ conversationKey, isTyping: false });
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
+      }
       refetch();
     },
     onError: (err) => toast.error(isTh ? "ส่งข้อความไม่สำเร็จ" : "Failed to send", { description: err.message }),
@@ -180,6 +205,31 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
 
   // File upload mutation
   const uploadMutation = trpc.document.upload.useMutation();
+
+  // Handle typing indicator on input change
+  const handleTyping = useCallback(() => {
+    setTypingMutation.mutate({ conversationKey, isTyping: true });
+    // Clear previous timeout
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+    // Set timeout to clear typing after 4 seconds of inactivity
+    typingTimeoutRef.current = setTimeout(() => {
+      setTypingMutation.mutate({ conversationKey, isTyping: false });
+      typingTimeoutRef.current = null;
+    }, 4000);
+  }, [conversationKey, setTypingMutation]);
+
+  // Cleanup typing timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      // Clear typing status when leaving conversation
+      setTypingMutation.mutate({ conversationKey, isTyping: false });
+    };
+  }, [conversationKey]);
 
   // Track scroll position
   const handleScroll = useCallback(() => {
@@ -194,10 +244,8 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
     if (!msgs) return;
     const currentCount = msgs.length;
     if (currentCount > prevMsgCount && prevMsgCount > 0) {
-      // New messages arrived
-      const latestMsg = msgs[0]; // newest first from API
+      const latestMsg = msgs[0];
       if (latestMsg && latestMsg.senderId === userId) {
-        // My own message - always scroll
         setTimeout(() => {
           if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         }, 50);
@@ -209,7 +257,6 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
         setShowNewMsgBanner(true);
       }
     } else if (prevMsgCount === 0 && currentCount > 0) {
-      // Initial load
       setTimeout(() => {
         if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
       }, 100);
@@ -224,14 +271,12 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
     }
   };
 
-  // Extract applicationId from conversationKey
   const appIdMatch = conversationKey.match(/^app-(\d+)/);
   const applicationId = appIdMatch ? parseInt(appIdMatch[1]) : undefined;
 
   const handleSend = async () => {
     if (uploading) return;
 
-    // If there's a pending file, upload it first
     if (pendingFile) {
       setUploading(true);
       try {
@@ -253,7 +298,6 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
           mimeType: pendingFile.type,
         });
 
-        // Send file message
         const otherParticipant = participants?.find((p: any) => p.userId !== userId);
         sendMutation.mutate({
           conversationKey,
@@ -272,7 +316,6 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
       return;
     }
 
-    // Text-only message
     if (!message.trim()) return;
     const otherParticipant = participants?.find((p: any) => p.userId !== userId);
     sendMutation.mutate({
@@ -306,10 +349,18 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
     return ext.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)$/);
   };
 
-  // Reverse messages for display (newest first from API)
   const displayMessages = useMemo(() => {
     return [...(msgs || [])].reverse();
   }, [msgs]);
+
+  // Typing indicator text
+  const typingText = useMemo(() => {
+    if (!typingUsers || typingUsers.length === 0) return null;
+    if (typingUsers.length === 1) {
+      return `${typingUsers[0].userName} ${isTh ? "กำลังพิมพ์" : "is typing"}`;
+    }
+    return isTh ? "หลายคนกำลังพิมพ์" : "Several people are typing";
+  }, [typingUsers, isTh]);
 
   return (
     <div className="max-w-2xl mx-auto flex flex-col h-[calc(100vh-12rem)]">
@@ -418,6 +469,20 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             );
           })
         )}
+
+        {/* Typing indicator */}
+        {typingText && (
+          <div className="flex justify-start">
+            <div className="max-w-[75%]">
+              <div className="rounded-2xl px-4 py-2 bg-muted text-muted-foreground rounded-bl-md">
+                <p className="text-xs flex items-center">
+                  {typingText}
+                  <TypingDots />
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* New message banner */}
@@ -477,7 +542,12 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
           </Button>
           <Textarea
             value={message}
-            onChange={e => setMessage(e.target.value)}
+            onChange={e => {
+              setMessage(e.target.value);
+              if (e.target.value.trim()) {
+                handleTyping();
+              }
+            }}
             onKeyDown={handleKeyDown}
             placeholder={isTh ? "พิมพ์ข้อความ... (Enter เพื่อส่ง)" : "Type a message... (Enter to send)"}
             className="resize-none min-h-[44px] max-h-[120px]"

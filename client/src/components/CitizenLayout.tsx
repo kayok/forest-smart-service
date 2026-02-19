@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { NotificationBell } from "./NotificationBell";
+import { trpc } from "@/lib/trpc";
 
 type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
@@ -47,6 +48,12 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
   const { theme, toggleTheme } = useTheme();
   const [location, setLocation] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Unread chat message count
+  const { data: unreadCount } = trpc.chat.unreadCount.useQuery(undefined, {
+    refetchInterval: 5000,
+    enabled: !!user,
+  });
 
   if (loading) {
     return (
@@ -119,16 +126,22 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
           <nav className="hidden lg:flex items-center gap-1">
             {citizenNavItems.map((item) => {
               const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+              const showBadge = item.path === "/chat" && unreadCount && unreadCount > 0;
               return (
                 <Button
                   key={item.path}
                   variant={isActive ? "secondary" : "ghost"}
                   size="sm"
                   onClick={() => setLocation(item.path)}
-                  className={`gap-2 text-xs font-medium ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`gap-2 text-xs font-medium relative ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   <item.icon className="h-4 w-4" />
                   {t(item.labelKey)}
+                  {showBadge && (
+                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shadow-sm">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
                 </Button>
               );
             })}
@@ -208,16 +221,22 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
             <nav className="container py-3 flex flex-col gap-1">
               {[...citizenNavItems, faqNavItem].map((item) => {
                 const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+                const showBadge = item.path === "/chat" && unreadCount && unreadCount > 0;
                 return (
                   <Button
                     key={item.path}
                     variant={isActive ? "secondary" : "ghost"}
                     size="sm"
                     onClick={() => { setLocation(item.path); setMobileMenuOpen(false); }}
-                    className={`justify-start gap-3 h-10 ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+                    className={`justify-start gap-3 h-10 relative ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
                   >
                     <item.icon className="h-4 w-4" />
                     {t(item.labelKey)}
+                    {showBadge && (
+                      <span className="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    )}
                   </Button>
                 );
               })}

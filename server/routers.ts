@@ -45,6 +45,9 @@ import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
+// In-memory typing status store (auto-expires after 5 seconds)
+const typingStatus = new Map<string, { userId: number; userName: string; expiresAt: number }>();
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -1199,6 +1202,73 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => {
       await markMessagesAsRead(input.conversationKey, ctx.user.id);
       return { success: true };
+    }),
+
+    setTyping: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+      isTyping: z.boolean(),
+    })).mutation(async ({ ctx, input }) => {
+      const key = `${input.conversationKey}:${ctx.user.id}`;
+      if (input.isTyping) {
+        typingStatus.set(key, { userId: ctx.user.id, userName: ctx.user.name || "ผู้ใช้", expiresAt: Date.now() + 5000 });
+      } else {
+        typingStatus.delete(key);
+      }
+      return { success: true };
+    }),
+
+    getTyping: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+    })).query(async ({ ctx, input }) => {
+      const now = Date.now();
+      const typers: { userId: number; userName: string }[] = [];
+      for (const [key, val] of Array.from(typingStatus.entries())) {
+        if (key.startsWith(input.conversationKey + ":") && val.userId !== ctx.user.id) {
+          if (val.expiresAt > now) {
+            typers.push({ userId: val.userId, userName: val.userName });
+          } else {
+            typingStatus.delete(key);
+          }
+        }
+      }
+      return typers;
+    }),
+
+    sendAnnouncement: protectedProcedure.input(z.object({
+      subject: z.string().min(1).max(200),
+      content: z.string().min(1).max(2000),
+      recipientIds: z.array(z.number()).min(1).max(500),
+    })).mutation(async ({ ctx, input }) => {
+      const senderName = ctx.user.name || "เจ้าหน้าที่";
+      const senderRole = (ctx.user as any).role || "officer";
+      let sentCount = 0;
+      for (const recipientId of input.recipientIds) {
+        const conversationKey = `announcement-${Date.now()}-${recipientId}`;
+        await sendMessage({
+          conversationKey,
+          senderId: ctx.user.id,
+          senderName,
+          senderRole,
+          receiverId: recipientId,
+          content: `📢 ${input.subject}\n\n${input.content}`,
+          messageType: "system",
+        });
+        await createNotification({
+          userId: recipientId,
+          type: "system",
+          titleTh: `📢 ${input.subject}`,
+          titleEn: `📢 ${input.subject}`,
+          messageTh: input.content.length > 200 ? input.content.slice(0, 200) + "..." : input.content,
+          messageEn: input.content.length > 200 ? input.content.slice(0, 200) + "..." : input.content,
+        });
+        sentCount++;
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "send_announcement", resource: "chat",
+        details: { subject: input.subject, recipientCount: sentCount },
+      });
+      return { success: true, sentCount };
     }),
   }),
 });

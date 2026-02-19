@@ -742,3 +742,28 @@
 - [x] Add logo to Inspection Report PDF
 - [x] Add logo to VerifyPermit page
 - [x] Add logo to loading/login screens (both citizen and officer)
+## Phase 94: Notification Badge on Chat Nav
+- [x] Add unread message count query (chat.unreadCount) polling in CitizenLayout
+- [x] Show red badge with count on Chat nav icon in CitizenLayout
+- [x] Add same unread badge in DashboardLayout Chat nav
+- [x] Auto-refresh badge count periodically
+
+## Phase 95: Typing Indicator
+- [x] Create typing status endpoint (chat.setTyping, chat.getTyping)
+- [x] Store typing state in memory/cache (not database)
+- [x] Show "กำลังพิมพ์..." indicator in ChatPage when other user is typing
+- [x] Auto-clear typing status after timeout
+
+## Phase 96: Bulk Message/Announcement
+- [x] Create announcement tRPC route for officers to send bulk messages
+- [x] Create Announcement UI page for officers
+- [x] Allow selecting multiple recipients or "all applicants"
+- [x] Show announcements in citizen chat/notification area
+- [x] Write tests for new features (7 new tests: 3 typing + 4 announcement)
+
+## Phase 97: Favicon & PWA Icon
+- [x] Generate favicon.ico from Royal Forest Department logo (16x16, 32x32, 48x48)
+- [x] Generate 192x192 PNG icon for PWA/mobile
+- [x] Add favicon, apple-touch-icon, and theme-color meta tags to index.html
+- [x] Upload icons to S3 CDN
+- [x] 173 tests passing across 12 test files

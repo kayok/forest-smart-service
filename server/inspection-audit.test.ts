@@ -513,3 +513,79 @@ describe("Email Notification - sendNewMessageNotification", () => {
     expect(result).toBe(true);
   });
 });
+
+describe("Chat - Typing Indicator", () => {
+  it("setTyping mutation accepts isTyping boolean", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.setTyping({ conversationKey: "app-typing-test", isTyping: true });
+    expect(result).toEqual({ success: true });
+  });
+
+  it("setTyping can clear typing status", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    await caller.chat.setTyping({ conversationKey: "app-typing-test", isTyping: true });
+    const result = await caller.chat.setTyping({ conversationKey: "app-typing-test", isTyping: false });
+    expect(result).toEqual({ success: true });
+  });
+
+  it("getTyping returns empty array when no one is typing", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.getTyping({ conversationKey: `app-no-typers-${Date.now()}` });
+    expect(Array.isArray(result)).toBe(true);
+    expect(result.length).toBe(0);
+  });
+});
+
+describe("Chat - Announcements", () => {
+  it("sendAnnouncement route exists and requires subject, content, recipientIds", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    // Send to a single recipient
+    const result = await caller.chat.sendAnnouncement({
+      subject: "Test Announcement",
+      content: "This is a test announcement content",
+      recipientIds: [1],
+    });
+    expect(result.success).toBe(true);
+    expect(result.sentCount).toBe(1);
+  });
+
+  it("sendAnnouncement handles multiple recipients", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.chat.sendAnnouncement({
+      subject: "Multi-recipient Test",
+      content: "Announcement to multiple people",
+      recipientIds: [1, 2, 3],
+    });
+    expect(result.success).toBe(true);
+    expect(result.sentCount).toBe(3);
+  });
+
+  it("sendAnnouncement rejects empty subject", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.chat.sendAnnouncement({
+        subject: "",
+        content: "Some content",
+        recipientIds: [1],
+      })
+    ).rejects.toThrow();
+  });
+
+  it("sendAnnouncement rejects empty recipientIds", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.chat.sendAnnouncement({
+        subject: "Test",
+        content: "Some content",
+        recipientIds: [],
+      })
+    ).rejects.toThrow();
+  });
+});

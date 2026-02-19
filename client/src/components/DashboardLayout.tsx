@@ -33,12 +33,13 @@ import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
-  User as UserIcon, MessageCircle,
+  User as UserIcon, MessageCircle, Megaphone,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { Button } from "./ui/button";
+import { trpc } from "@/lib/trpc";
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 272;
@@ -72,6 +73,7 @@ const menuGroups: MenuGroup[] = [
       { icon: ScrollText, labelKey: "nav.permits", path: "/permits" },
       { icon: MapPin, labelKey: "nav.inspections", path: "/inspections" },
       { icon: MessageCircle, labelKey: "nav.messages", path: "/officer/chat" },
+      { icon: Megaphone, labelKey: "nav.announcements", path: "/officer/announcements" },
     ],
   },
   {
@@ -185,6 +187,12 @@ function DashboardLayoutContent({
   const isMobile = useIsMobile();
   const { t, language } = useI18n();
 
+  // Unread chat message count
+  const { data: unreadCount } = trpc.chat.unreadCount.useQuery(undefined, {
+    refetchInterval: 5000,
+    enabled: !!user,
+  });
+
   const userRole = (user as any)?.role || "citizen";
 
   const filteredGroups = useMemo(() => {
@@ -282,6 +290,11 @@ function DashboardLayoutContent({
                           >
                             <item.icon className={`h-4 w-4 ${isActive ? "text-primary" : ""}`} />
                             <span>{t(item.labelKey)}</span>
+                            {item.path.includes("/chat") && unreadCount && unreadCount > 0 && (
+                              <span className="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                                {unreadCount > 99 ? "99+" : unreadCount}
+                              </span>
+                            )}
                           </SidebarMenuButton>
                         </SidebarMenuItem>
                       );
