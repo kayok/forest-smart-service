@@ -1018,3 +1018,12 @@
 - [x] 2. Fix FAQ floating chat: keep FAQ menu visible (collapsible) during conversation + session history preserved
 - [x] 3. Fix FAQ admin form: auto-generate FAQ ID (category-timestamp-random, read-only field)
 - [x] 4. Fix corporate form: chain link address (AddressChainSelect) for authorized signer and proxy
+
+## Phase 126: Proxy Doc Requirements & Form Auto-save
+- [x] 1. Add "หนังสือมอบอำนาจ" (Power of Attorney) to required docs when proxy is filled
+- [x] 2. Add "สำเนาบัตรประชาชนผู้รับมอบอำนาจ" to required docs when proxy is filled
+- [x] 3. Display "จำเป็น" label + amber highlight on proxy-required documents (dynamic required)
+- [x] 4. Validate proxy docs on form submission (proxy_id + power_of_attorney)
+- [x] 5. Implement form draft auto-save every 30 seconds using localStorage
+- [x] 6. Add restore draft prompt when returning to form (blue banner with restore/dismiss buttons)
+- [x] 7. Clear draft on successful submission + auto-save timestamp indicator

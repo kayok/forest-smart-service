@@ -13,7 +13,7 @@ import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Bui
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ForestMapOverlay } from "@/components/ForestMapOverlay";
 import { AddressChainSelect } from "@/components/AddressChainSelect";
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import type { ServiceType } from "../../../shared/services";
 
@@ -45,9 +45,10 @@ type DocRequirement = {
   maxSizeMB?: number;
 };
 
-function getDocRequirements(serviceType: ServiceType, applicantType: string): DocRequirement[] {
+function getDocRequirements(serviceType: ServiceType, applicantType: string, proxyName?: string): DocRequirement[] {
   const isJuristic = applicantType === "juristic";
   const isGov = serviceType === "section_13_1";
+  const hasProxy = !!(proxyName && proxyName.trim());
 
   const commonIndividual: DocRequirement[] = [
     { key: "id_card", th: "สำเนาบัตรประจำตัวประชาชน (รับรองสำเนาถูกต้อง)", en: "Certified copy of National ID Card", required: true, individualOnly: true },
@@ -60,8 +61,8 @@ function getDocRequirements(serviceType: ServiceType, applicantType: string): Do
     { key: "shareholder_list", th: "สำเนาบัญชีรายชื่อผู้ถือหุ้น (บอจ.5) หรือบัญชีรายชื่อหุ้นส่วน", en: "Shareholder List (Bor.Or.Jor.5) or Partner List", required: true, juristicOnly: true },
     { key: "auth_id", th: "สำเนาบัตรประชาชนผู้มีอำนาจลงนาม (รับรองสำเนาถูกต้อง)", en: "Certified copy of Authorized Signatory's ID Card", required: true, juristicOnly: true },
     { key: "auth_house", th: "สำเนาทะเบียนบ้านผู้มีอำนาจลงนาม", en: "House Registration of Authorized Signatory", required: false, juristicOnly: true },
-    { key: "power_of_attorney", th: "หนังสือมอบอำนาจ (กรณีมอบอำนาจ) พร้อมติดอากรแสตมป์ 30 บาท", en: "Power of Attorney (if applicable) with 30 THB stamp duty", required: false, juristicOnly: true },
-    { key: "proxy_id", th: "สำเนาบัตรประชาชนผู้รับมอบอำนาจ (กรณีมอบอำนาจ)", en: "Proxy's ID Card copy (if applicable)", required: false, juristicOnly: true },
+    { key: "power_of_attorney", th: hasProxy ? "หนังสือมอบอำนาจ พร้อมติดอากรแสตมป์ 30 บาท" : "หนังสือมอบอำนาจ (กรณีมอบอำนาจ) พร้อมติดอากรแสตมป์ 30 บาท", en: hasProxy ? "Power of Attorney with 30 THB stamp duty" : "Power of Attorney (if applicable) with 30 THB stamp duty", required: hasProxy, juristicOnly: true },
+    { key: "proxy_id", th: hasProxy ? "สำเนาบัตรประชาชนผู้รับมอบอำนาจ" : "สำเนาบัตรประชาชนผู้รับมอบอำนาจ (กรณีมอบอำนาจ)", en: hasProxy ? "Proxy's ID Card copy" : "Proxy's ID Card copy (if applicable)", required: hasProxy, juristicOnly: true },
   ];
 
   const commonGov: DocRequirement[] = [
@@ -250,9 +251,75 @@ export default function ApplicationForm() {
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const docRequirements = useMemo(
-    () => getDocRequirements(serviceType, formData.applicantType),
-    [serviceType, formData.applicantType]
+    () => getDocRequirements(serviceType, formData.applicantType, formData.proxyName),
+    [serviceType, formData.applicantType, formData.proxyName]
   );
+
+  // ─── Auto-save Draft every 30 seconds ───
+  const DRAFT_KEY = `forest_app_draft_${serviceType}`;
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+  const [lastSaved, setLastSaved] = useState<Date | null>(null);
+
+  // Check for existing draft on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.formData && parsed.timestamp) {
+          const age = Date.now() - parsed.timestamp;
+          // Only show prompt if draft is less than 7 days old
+          if (age < 7 * 24 * 60 * 60 * 1000) {
+            setShowDraftPrompt(true);
+          } else {
+            localStorage.removeItem(DRAFT_KEY);
+          }
+        }
+      }
+    } catch { /* ignore parse errors */ }
+  }, [DRAFT_KEY]);
+
+  const restoreDraft = useCallback(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.formData) {
+          setFormData(prev => ({ ...prev, ...parsed.formData }));
+          setDraftRestored(true);
+          toast.success(isTh ? "กู้คืนแบบร่างแล้ว" : "Draft restored");
+        }
+      }
+    } catch { /* ignore */ }
+    setShowDraftPrompt(false);
+  }, [DRAFT_KEY, isTh]);
+
+  const dismissDraft = useCallback(() => {
+    localStorage.removeItem(DRAFT_KEY);
+    setShowDraftPrompt(false);
+  }, [DRAFT_KEY]);
+
+  // Auto-save every 30 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      try {
+        const data = {
+          formData,
+          timestamp: Date.now(),
+          serviceType,
+        };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+        setLastSaved(new Date());
+      } catch { /* localStorage full or unavailable */ }
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [formData, DRAFT_KEY, serviceType]);
+
+  // Clear draft on successful submission
+  const clearDraft = useCallback(() => {
+    localStorage.removeItem(DRAFT_KEY);
+  }, [DRAFT_KEY]);
 
   const createApp = trpc.application.create.useMutation({
     onSuccess: async (result) => {
@@ -288,6 +355,7 @@ export default function ApplicationForm() {
         }
       }
       const hasIncomplete = !hasAllRequiredDocs;
+      clearDraft();
       toast.success(isTh
         ? (hasIncomplete ? "บันทึกคำขอแล้ว กรุณาอัปโหลดเอกสารให้ครบถ้วน" : "ยื่นคำขอสำเร็จ")
         : (hasIncomplete ? "Application saved. Please upload all required documents." : "Application submitted successfully"));
@@ -372,6 +440,10 @@ export default function ApplicationForm() {
         // Check proxy ID card document is uploaded
         if (!(docFiles["proxy_id"]?.length > 0)) {
           errors.push(isTh ? "กรุณาแนบสำเนาบัตรประชาชนผู้รับมอบอำนาจ" : "Please upload proxy's ID card copy");
+        }
+        // Check power of attorney document is uploaded
+        if (!(docFiles["power_of_attorney"]?.length > 0)) {
+          errors.push(isTh ? "กรุณาแนบหนังสือมอบอำนาจ" : "Please upload Power of Attorney document");
         }
       }
     } else if (serviceType !== "section_13_1") {
@@ -536,6 +608,36 @@ export default function ApplicationForm() {
         <h1 className="text-2xl font-bold text-gray-900">{t(`service.${serviceType}`)}</h1>
         <p className="text-sm text-gray-500 mt-1">{t(`service.${serviceType}.short`)}</p>
       </div>
+
+      {/* Draft restore prompt */}
+      {showDraftPrompt && (
+        <div className="mb-4 flex items-center gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
+          <Info className="h-5 w-5 text-blue-600 shrink-0" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-blue-800">
+              {isTh ? "พบแบบร่างที่บันทึกไว้ก่อนหน้า" : "A saved draft was found"}
+            </p>
+            <p className="text-xs text-blue-600 mt-0.5">
+              {isTh ? "ต้องการกู้คืนข้อมูลที่กรอกไว้ก่อนหน้าหรือไม่?" : "Would you like to restore your previously entered data?"}
+            </p>
+          </div>
+          <Button size="sm" variant="default" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={restoreDraft}>
+            {isTh ? "กู้คืน" : "Restore"}
+          </Button>
+          <Button size="sm" variant="outline" onClick={dismissDraft}>
+            {isTh ? "ไม่ใช้" : "Dismiss"}
+          </Button>
+        </div>
+      )}
+
+      {/* Auto-save indicator */}
+      {lastSaved && (
+        <div className="mb-2 text-right">
+          <span className="text-xs text-gray-400">
+            {isTh ? `บันทึกร่างอัตโนมัติเมื่อ ${lastSaved.toLocaleTimeString("th-TH")}` : `Auto-saved at ${lastSaved.toLocaleTimeString()}`}
+          </span>
+        </div>
+      )}
 
       <div className="space-y-6">
         {/* ─── Applicant Info ─── */}
@@ -948,8 +1050,8 @@ export default function ApplicationForm() {
                           <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                           <p className="text-xs text-amber-700">
                             {isTh
-                              ? "เมื่อกรอกข้อมูลผู้รับมอบอำนาจ ต้องแนบสำเนาบัตรประชาชนผู้รับมอบอำนาจในส่วนเอกสารด้านล่างด้วย"
-                              : "When proxy information is provided, you must upload a copy of the proxy's ID card in the documents section below."}
+                              ? "เมื่อกรอกข้อมูลผู้รับมอบอำนาจ ต้องแนบเอกสาร 2 รายการในส่วนเอกสารด้านล่าง: (1) สำเนาบัตรประชาชนผู้รับมอบอำนาจ (2) หนังสือมอบอำนาจ"
+                              : "When proxy information is provided, you must upload 2 documents below: (1) Proxy's ID Card copy (2) Power of Attorney"}
                           </p>
                         </div>
                       )}
