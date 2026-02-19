@@ -752,3 +752,83 @@ describe("Workflow - Batch Document Verification", () => {
     await expect(caller.batchVerify.verify({ applicationIds: [] })).rejects.toThrow();
   });
 });
+
+
+// ===== Officer Performance Tests =====
+describe("Officer Performance", () => {
+  it("performance.officers returns array", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.performance.officers();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("performance.timeline returns array for officer", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.performance.timeline({ officerId: 1 });
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("performance.breakdown returns array for officer", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.performance.breakdown({ officerId: 1 });
+    expect(Array.isArray(result)).toBe(true);
+  });
+});
+
+// ===== Canned Responses Tests =====
+describe("Canned Responses", () => {
+  it("cannedResponse.list returns array", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.cannedResponse.list();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("cannedResponse.list returns seeded data", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.cannedResponse.list();
+    expect(result.length).toBeGreaterThan(0);
+    expect(result[0]).toHaveProperty("title");
+    expect(result[0]).toHaveProperty("content");
+    expect(result[0]).toHaveProperty("category");
+  });
+
+  it("cannedResponse.create requires title and content", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.cannedResponse.create({ title: "", content: "test" })).rejects.toThrow();
+    await expect(caller.cannedResponse.create({ title: "test", content: "" })).rejects.toThrow();
+  });
+});
+
+// ===== Scheduled Reports Tests =====
+describe("Scheduled Reports", () => {
+  it("scheduledReport.getData returns weekly and monthly data", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.scheduledReport.getData();
+    expect(result).toHaveProperty("weekly");
+    expect(result).toHaveProperty("monthly");
+  });
+
+  it("scheduledReport.generate returns report with type", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.scheduledReport.generate({ type: "weekly" });
+    expect(result.type).toBe("weekly");
+    expect(result).toHaveProperty("data");
+    expect(result).toHaveProperty("generatedAt");
+  });
+
+  it("scheduledReport.generate works for monthly type", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.scheduledReport.generate({ type: "monthly" });
+    expect(result.type).toBe("monthly");
+    expect(result).toHaveProperty("data");
+  });
+});

@@ -35,6 +35,9 @@ import AutoAssign from "./pages/AutoAssign";
 import SLAMonitor from "./pages/SLAMonitor";
 import MyTemplates from "./pages/MyTemplates";
 import BatchVerify from "./pages/BatchVerify";
+import OfficerPerformance from "./pages/OfficerPerformance";
+import CannedResponses from "./pages/CannedResponses";
+import ScheduledReports from "./pages/ScheduledReports";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -104,6 +107,9 @@ function Router() {
       <Route path={"/officer/auto-assign"}>{() => <OfficerRoute component={AutoAssign} />}</Route>
       <Route path={"/officer/sla-monitor"}>{() => <OfficerRoute component={SLAMonitor} />}</Route>
       <Route path={"/officer/batch-verify"}>{() => <OfficerRoute component={BatchVerify} />}</Route>
+      <Route path={"/officer/performance"}>{() => <OfficerRoute component={OfficerPerformance} />}</Route>
+      <Route path={"/officer/canned-responses"}>{() => <OfficerRoute component={CannedResponses} />}</Route>
+      <Route path={"/officer/scheduled-reports"}>{() => <OfficerRoute component={ScheduledReports} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

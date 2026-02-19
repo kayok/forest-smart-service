@@ -797,3 +797,28 @@
 - [x] Add BatchVerify page in officer sidebar
 - [x] Write tests for all new features (16 new tests: 5 auto-assign + 4 SLA + 4 template + 3 batch verify)
 - [x] All 189 tests passing across 12 test files
+
+## Phase 102: Fix Mobile Sidebar Menu Overlap & Overflow
+- [x] Fix sidebar nav items overlapping each other on mobile in DashboardLayout
+- [x] Fix workflow history / content overflowing below the page on mobile (cut off, cannot scroll)
+- [x] Ensure mobile sidebar menu is scrollable when items exceed viewport height
+- [x] Reorganized sidebar nav groups (Officer Panel, Workflow, Reports, Communication, System)
+
+## Phase 103: Officer Performance Dashboard
+- [x] Create officer performance tRPC routes (performance.officers, timeline, breakdown)
+- [x] Create OfficerPerformance page with stats cards, timeline, and action breakdown
+- [x] Add to officer/admin sidebar navigation under Reports & Analytics
+
+## Phase 104: Canned Responses for Chat
+- [x] Create canned_responses table in schema + migration
+- [x] Create CRUD tRPC routes for canned responses (list, create, update, delete)
+- [x] Add canned response picker UI in ChatPage for officers (Zap icon quick replies)
+- [x] Pre-populate with 10 common responses across 8 categories
+- [x] Create CannedResponses management page for officers
+
+## Phase 105: Scheduled Reports
+- [x] Create report generation tRPC routes (scheduledReport.getData, generate)
+- [x] Create ScheduledReports page with weekly/monthly summary cards
+- [x] Show top services, top provinces, revenue, and application stats
+- [x] Write tests for all new features (9 new tests: 3 performance + 3 canned + 3 reports)
+- [x] All 198 tests passing across 12 test files

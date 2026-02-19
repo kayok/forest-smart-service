@@ -1,9 +1,9 @@
-import { eq, desc, and, sql, count, like, or, inArray, gte, lte } from "drizzle-orm";
+import { eq, desc, asc, and, sql, count, like, or, inArray, gte, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
-  notificationPreferences, feedback, siteInspections, messages, applicationTemplates,
+  notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -1252,4 +1252,163 @@ export async function getApplicationsForBatchVerification(ids: number[]) {
     qualificationResult: applications.qualificationResult,
     formData: applications.formData,
   }).from(applications).where(inArray(applications.id, ids));
+}
+
+// ===== Officer Performance Dashboard =====
+export async function getOfficerPerformanceStats() {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT 
+       aw.actionBy as officerId,
+       u.name as officerName,
+       u.role,
+       u.province,
+       COUNT(*) as totalActions,
+       COUNT(DISTINCT aw.applicationId) as uniqueApplications,
+       SUM(CASE WHEN aw.actionType IN ('approve','officer_approve','governor_approve','committee_approve') THEN 1 ELSE 0 END) as approvedCount,
+       SUM(CASE WHEN aw.actionType = 'reject' THEN 1 ELSE 0 END) as rejectedCount,
+       SUM(CASE WHEN aw.actionType IN ('review','request_docs','assign') THEN 1 ELSE 0 END) as reviewedCount,
+       MIN(aw.createdAt) as firstAction,
+       MAX(aw.createdAt) as lastAction
+     FROM application_workflow aw
+     LEFT JOIN users u ON aw.actionBy = u.id
+     WHERE aw.actionByRole IN ('officer','admin','governor','committee')
+       AND aw.actionBy IS NOT NULL
+     GROUP BY aw.actionBy, u.name, u.role, u.province
+     ORDER BY totalActions DESC`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as any[];
+}
+
+export async function getOfficerActionTimeline(officerId: number) {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT 
+       DATE(aw.createdAt) as actionDate,
+       COUNT(*) as actionCount
+     FROM application_workflow aw
+     WHERE aw.actionBy = ${officerId}
+     GROUP BY DATE(aw.createdAt)
+     ORDER BY actionDate DESC
+     LIMIT 30`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { actionDate: string; actionCount: number }[];
+}
+
+export async function getOfficerActionBreakdown(officerId: number) {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT 
+       aw.actionType as action,
+       COUNT(*) as count
+     FROM application_workflow aw
+     WHERE aw.actionBy = ${officerId}
+     GROUP BY aw.actionType
+     ORDER BY count DESC`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { action: string; count: number }[];
+}
+
+// ===== Canned Responses =====
+export async function getCannedResponses() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(cannedResponses).orderBy(asc(cannedResponses.sortOrder));
+}
+
+export async function createCannedResponse(data: { title: string; content: string; category?: string; createdBy?: number }) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const [result] = await db.insert(cannedResponses).values({
+    title: data.title,
+    content: data.content,
+    category: data.category || "general",
+    createdBy: data.createdBy,
+  });
+  return { id: result.insertId };
+}
+
+export async function updateCannedResponse(id: number, data: { title?: string; content?: string; category?: string }) {
+  const db = await getDb(); if (!db) return;
+  const updateSet: Record<string, unknown> = {};
+  if (data.title) updateSet.title = data.title;
+  if (data.content) updateSet.content = data.content;
+  if (data.category) updateSet.category = data.category;
+  if (Object.keys(updateSet).length > 0) {
+    await db.update(cannedResponses).set(updateSet).where(eq(cannedResponses.id, id));
+  }
+}
+
+export async function deleteCannedResponse(id: number) {
+  const db = await getDb(); if (!db) return;
+  await db.delete(cannedResponses).where(eq(cannedResponses.id, id));
+}
+
+// ===== Scheduled Reports =====
+export async function getScheduledReportData() {
+  const db = await getDb();
+  if (!db) return { weekly: null, monthly: null };
+
+  const now = new Date();
+  
+  // Weekly data (last 7 days)
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const weekStart = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, "0")}-${String(weekAgo.getDate()).padStart(2, "0")}`;
+  
+  const weeklyAppsRows = await db.execute(sql.raw(
+    `SELECT COUNT(*) as newApps,
+       SUM(CASE WHEN status IN ('permit_issued','payment_completed') THEN 1 ELSE 0 END) as completed,
+       SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+       SUM(CASE WHEN status IN ('submitted','under_review','additional_docs_required') THEN 1 ELSE 0 END) as pending
+     FROM applications WHERE createdAt >= '${weekStart}'`
+  ));
+  
+  const weeklyRevenueRows = await db.execute(sql.raw(
+    `SELECT COALESCE(SUM(totalAmount), 0) as revenue FROM payments WHERE status = 'completed' AND createdAt >= '${weekStart}'`
+  ));
+
+  // Monthly data (last 30 days)
+  const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const monthStart = `${monthAgo.getFullYear()}-${String(monthAgo.getMonth() + 1).padStart(2, "0")}-${String(monthAgo.getDate()).padStart(2, "0")}`;
+  
+  const monthlyAppsRows = await db.execute(sql.raw(
+    `SELECT COUNT(*) as newApps,
+       SUM(CASE WHEN status IN ('permit_issued','payment_completed') THEN 1 ELSE 0 END) as completed,
+       SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+       SUM(CASE WHEN status IN ('submitted','under_review','additional_docs_required') THEN 1 ELSE 0 END) as pending
+     FROM applications WHERE createdAt >= '${monthStart}'`
+  ));
+  
+  const monthlyRevenueRows = await db.execute(sql.raw(
+    `SELECT COALESCE(SUM(totalAmount), 0) as revenue FROM payments WHERE status = 'completed' AND createdAt >= '${monthStart}'`
+  ));
+
+  // Top service types this month
+  const topServicesRows = await db.execute(sql.raw(
+    `SELECT serviceType, COUNT(*) as count FROM applications WHERE createdAt >= '${monthStart}' GROUP BY serviceType ORDER BY count DESC LIMIT 5`
+  ));
+
+  // Top provinces this month
+  const topProvincesRows = await db.execute(sql.raw(
+    `SELECT locationProvince, COUNT(*) as count FROM applications WHERE createdAt >= '${monthStart}' AND locationProvince IS NOT NULL GROUP BY locationProvince ORDER BY count DESC LIMIT 5`
+  ));
+
+  const extractFirst = (rows: any) => {
+    const arr = Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : [];
+    return arr.length > 0 ? arr[0] : {};
+  };
+  const extractAll = (rows: any) => {
+    return Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : [];
+  };
+
+  return {
+    weekly: {
+      ...extractFirst(weeklyAppsRows),
+      revenue: Number(extractFirst(weeklyRevenueRows).revenue) || 0,
+    },
+    monthly: {
+      ...extractFirst(monthlyAppsRows),
+      revenue: Number(extractFirst(monthlyRevenueRows).revenue) || 0,
+      topServices: extractAll(topServicesRows),
+      topProvinces: extractAll(topProvincesRows),
+    },
+  };
 }

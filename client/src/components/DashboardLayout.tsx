@@ -34,6 +34,7 @@ import {
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
+  TrendingUp, CalendarClock,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -72,8 +73,6 @@ const menuGroups: MenuGroup[] = [
       { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer" },
       { icon: ScrollText, labelKey: "nav.permits", path: "/permits" },
       { icon: MapPin, labelKey: "nav.inspections", path: "/inspections" },
-      { icon: MessageCircle, labelKey: "nav.messages", path: "/officer/chat" },
-      { icon: Megaphone, labelKey: "nav.announcements", path: "/officer/announcements" },
     ],
   },
   {
@@ -91,6 +90,16 @@ const menuGroups: MenuGroup[] = [
       { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports" },
       { icon: MapPin, labelKey: "nav.inspectionDashboard", path: "/inspections/dashboard" },
       { icon: FileText, labelKey: "nav.inspectionReport", path: "/inspections/report" },
+      { icon: TrendingUp, labelKey: "nav.officerPerformance", path: "/officer/performance" },
+      { icon: CalendarClock, labelKey: "nav.scheduledReports", path: "/officer/scheduled-reports" },
+    ],
+  },
+  {
+    labelKey: "nav.communication",
+    items: [
+      { icon: MessageCircle, labelKey: "nav.chat", path: "/officer/chat" },
+      { icon: Megaphone, labelKey: "nav.announcements", path: "/officer/announcements" },
+      { icon: Zap, labelKey: "nav.cannedResponses", path: "/officer/canned-responses" },
     ],
   },
   {
@@ -276,11 +285,11 @@ function DashboardLayoutContent({
             </div>
           </SidebarHeader>
 
-          <SidebarContent className="gap-0 pt-2">
+          <SidebarContent className="gap-0 pt-1 overflow-y-auto">
             {filteredGroups.map((group, gi) => (
-              <SidebarGroup key={gi} className="px-2 py-0.5">
+              <SidebarGroup key={gi} className="px-2 py-0">
                 {group.labelKey && !isCollapsed && (
-                  <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold px-2 mb-0.5">
+                  <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold px-2 mb-0 h-6 min-h-0">
                     {t(group.labelKey)}
                   </SidebarGroupLabel>
                 )}
@@ -292,9 +301,9 @@ function DashboardLayoutContent({
                         <SidebarMenuItem key={item.path}>
                           <SidebarMenuButton
                             isActive={isActive}
-                            onClick={() => setLocation(item.path)}
+                            onClick={() => { setLocation(item.path); if (isMobile) toggleSidebar(); }}
                             tooltip={t(item.labelKey)}
-                            className="h-9 transition-all font-normal text-[13px]"
+                            className="h-8 transition-all font-normal text-[13px]"
                           >
                             <item.icon className={`h-4 w-4 ${isActive ? "text-primary" : ""}`} />
                             <span>{t(item.labelKey)}</span>
@@ -313,9 +322,9 @@ function DashboardLayoutContent({
             ))}
           </SidebarContent>
 
-          <SidebarFooter className="p-3 border-t border-sidebar-border">
+          <SidebarFooter className="p-2 border-t border-sidebar-border shrink-0">
             {!isCollapsed && (
-              <div className="flex items-center justify-between px-1 mb-2">
+              <div className="flex items-center justify-between px-1 mb-1">
                 <LanguageSwitcher />
                 <ThemeSwitcher />
               </div>
@@ -396,7 +405,7 @@ function DashboardLayoutContent({
             </div>
           </div>
         )}
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
       </SidebarInset>
     </>
   );

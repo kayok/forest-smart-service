@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   MessageCircle, Send, Loader2, ArrowLeft, User, Clock, FileText,
   Search, Inbox, ChevronRight, Paperclip, Image, Download, X, Bell,
+  Zap,
 } from "lucide-react";
 import { useLocation, useParams } from "wouter";
 import { toast } from "sonner";
@@ -520,6 +521,9 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
         </div>
       )}
 
+      {/* Canned Responses Picker (officers only) */}
+      {isOfficer && <CannedResponsePicker isTh={isTh} onSelect={(content) => setMessage(prev => prev ? prev + "\n" + content : content)} />}
+
       {/* Input */}
       <div className="border-t pt-3">
         <div className="flex items-end gap-2">
@@ -565,6 +569,77 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             )}
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function CannedResponsePicker({ isTh, onSelect }: { isTh: boolean; onSelect: (content: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const { data: responses } = trpc.cannedResponse.list.useQuery(undefined, { enabled: open });
+
+  const CATEGORY_LABELS: Record<string, string> = {
+    general: isTh ? "ทั่วไป" : "General",
+    request_docs: isTh ? "ขอเอกสาร" : "Request Docs",
+    approval: isTh ? "อนุมัติ" : "Approval",
+    rejection: isTh ? "ปฏิเสธ" : "Rejection",
+    inspection: isTh ? "ตรวจพื้นที่" : "Inspection",
+    status_update: isTh ? "อัปเดตสถานะ" : "Status Update",
+    payment: isTh ? "ชำระเงิน" : "Payment",
+    permit: isTh ? "ใบอนุญาต" : "Permit",
+  };
+
+  if (!open) {
+    return (
+      <div className="border-t pt-2 pb-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs text-muted-foreground hover:text-primary gap-1"
+          onClick={() => setOpen(true)}
+        >
+          <Zap className="h-3 w-3" />
+          {isTh ? "ข้อความสำเร็จรูป" : "Quick Replies"}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-t pt-2 pb-1">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+          <Zap className="h-3 w-3" />
+          {isTh ? "เลือกข้อความสำเร็จรูป" : "Select Quick Reply"}
+        </span>
+        <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setOpen(false)}>
+          <X className="h-3 w-3" />
+        </Button>
+      </div>
+      <div className="max-h-[200px] overflow-y-auto space-y-1">
+        {(responses || []).map((r: any) => (
+          <button
+            key={r.id}
+            className="w-full text-left px-3 py-2 rounded-md hover:bg-accent transition-colors text-sm"
+            onClick={() => {
+              onSelect(r.content);
+              setOpen(false);
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
+                {CATEGORY_LABELS[r.category] || r.category}
+              </Badge>
+              <span className="font-medium text-xs">{r.title}</span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{r.content}</p>
+          </button>
+        ))}
+        {(!responses || responses.length === 0) && (
+          <p className="text-xs text-muted-foreground text-center py-4">
+            {isTh ? "ยังไม่มีข้อความสำเร็จรูป" : "No quick replies yet"}
+          </p>
+        )}
       </div>
     </div>
   );

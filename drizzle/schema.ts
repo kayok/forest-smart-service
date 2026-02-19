@@ -310,3 +310,18 @@ export const applicationTemplates = mysqlTable("application_templates", {
 });
 export type ApplicationTemplate = typeof applicationTemplates.$inferSelect;
 export type InsertApplicationTemplate = typeof applicationTemplates.$inferInsert;
+
+// ─── Canned Responses ───
+export const cannedResponses = mysqlTable("canned_responses", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  content: text("content").notNull(),
+  category: varchar("category", { length: 50 }).default("general"),
+  createdBy: int("createdBy"),
+  isGlobal: boolean("isGlobal").default(true),
+  sortOrder: int("sortOrder").default(0),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type CannedResponse = typeof cannedResponses.$inferSelect;
+export type InsertCannedResponse = typeof cannedResponses.$inferInsert;

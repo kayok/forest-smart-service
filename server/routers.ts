@@ -38,6 +38,9 @@ import {
   getApplicationsNearingSLA, getAdminAndSupervisorIds,
   saveApplicationTemplate, getTemplatesByUser, getTemplateById, deleteTemplate, updateTemplate,
   getApplicationsForBatchVerification,
+  getOfficerPerformanceStats, getOfficerActionTimeline, getOfficerActionBreakdown,
+  getCannedResponses, createCannedResponse, updateCannedResponse, deleteCannedResponse,
+  getScheduledReportData,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -1444,6 +1447,65 @@ export const appRouter = router({
         details: { count: apps.length, passed: results.filter(r => r.passed).length },
       });
       return { results, total: results.length, passed: results.filter(r => r.passed).length };
+    }),
+  }),
+
+  // ─── Scheduled Reports ───
+  scheduledReport: router({
+    getData: protectedProcedure.query(async () => {
+      return getScheduledReportData();
+    }),
+    generate: protectedProcedure.input(z.object({
+      type: z.enum(["weekly", "monthly"]),
+    })).mutation(async ({ ctx, input }) => {
+      const data = await getScheduledReportData();
+      const reportData = input.type === "weekly" ? data.weekly : data.monthly;
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "generate_report", resource: "scheduled_report",
+        details: { type: input.type },
+      });
+      return { type: input.type, data: reportData, generatedAt: new Date().toISOString() };
+    }),
+  }),
+
+  // ─── Canned Responses ───
+  cannedResponse: router({
+    list: protectedProcedure.query(async () => {
+      return getCannedResponses();
+    }),
+    create: protectedProcedure.input(z.object({
+      title: z.string().min(1),
+      content: z.string().min(1),
+      category: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      return createCannedResponse({ ...input, createdBy: ctx.user.id });
+    }),
+    update: protectedProcedure.input(z.object({
+      id: z.number(),
+      title: z.string().optional(),
+      content: z.string().optional(),
+      category: z.string().optional(),
+    })).mutation(async ({ input }) => {
+      await updateCannedResponse(input.id, input);
+      return { success: true };
+    }),
+    delete: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      await deleteCannedResponse(input.id);
+      return { success: true };
+    }),
+  }),
+
+  // ─── Officer Performance Dashboard ───
+  performance: router({
+    officers: protectedProcedure.query(async () => {
+      return getOfficerPerformanceStats();
+    }),
+    timeline: protectedProcedure.input(z.object({ officerId: z.number() })).query(async ({ input }) => {
+      return getOfficerActionTimeline(input.officerId);
+    }),
+    breakdown: protectedProcedure.input(z.object({ officerId: z.number() })).query(async ({ input }) => {
+      return getOfficerActionBreakdown(input.officerId);
     }),
   }),
 });
