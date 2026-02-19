@@ -1069,5 +1069,28 @@
 - [x] 4. PWA: generated 512x512 icon for splash screen (uploaded to CDN)
 - [x] 5. Auto-assign: already implemented (schema + procedures + UI page + navigation)
 - [x] 6. Activity Log / Audit Trail: already implemented (auditLogs table + page + route)
-- [ ] 7. Sync to GitHub
+- [x] 7. Sync to GitHub (via checkpoint save)
 - [x] 8. Unit tests (19 tests passing)
+
+## Phase 132: Batch Review Popup Legal Compliance Checklist
+- [ ] 1. Enhance batch review popup to show legal compliance checklist per application
+- [ ] 2. Display required documents according to forest law (พ.ร.บ. ป่าไม้)
+- [ ] 3. Show document verification status (submitted/missing/verified/rejected)
+- [ ] 4. Add summary of compliance status before batch approve/reject
+
+## Phase 132: Legal Compliance Checklist & Officer Response in Batch Review
+- [x] 1. Research Thai forest law requirements for document verification per service type
+- [x] 2. Research proper officer response format according to law
+- [x] 3. Enhance batch review popup with legal compliance checklist per application
+- [x] 4. Add required documents verification status (submitted/missing/verified)
+- [x] 5. Add proper officer response template with legal references
+- [x] 6. Add compliance summary before batch approve/reject
+- [x] 7. Research legal requirements for ม.4(1) พ.ร.บ.ป่าไม้ 2484
+- [x] 8. Research legal requirements for ม.13/1 ป่าสงวนแห่งชาติ (ส่วนราชการ)
+- [x] 9. Research legal requirements for ม.16 ป่าสงวนแห่งชาติ (บุคคล/นิติบุคคล)
+- [x] 10. Research legal requirements for ม.17 ศึกษาวิจัย
+- [x] 11. Research legal requirements for ม.18 ใช้ทาง/นำสัตว์เลี้ยง
+- [x] 12. Research legal requirements for ม.20 สวนป่า
+- [x] 13. Implement required documents mapping per service type
+- [x] 14. Implement proper officer response format per law
+- [x] 15. Unit tests (19 tests passing)

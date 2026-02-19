@@ -20,6 +20,7 @@ import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
 import { ExportFilteredData } from "@/components/ExportFilteredData";
 import { DraggableApplicationList } from "@/components/DraggableApplicationList";
+import { LegalComplianceChecklist, ResponseTemplateSelector } from "@/components/LegalComplianceChecklist";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) Bangkok" },
@@ -41,6 +42,7 @@ export default function OfficerPending() {
   const [provinceFilter, setProvinceFilter] = useState("all");
   const [actionDialog, setActionDialog] = useState<{ app: any; action: string } | null>(null);
   const [comments, setComments] = useState("");
+  const [legalCheckPassed, setLegalCheckPassed] = useState(false);
 
   // Bulk action state
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -579,20 +581,83 @@ export default function OfficerPending() {
       )}
 
       {/* Single Action Dialog */}
-      <Dialog open={!!actionDialog} onOpenChange={() => setActionDialog(null)}>
-        <DialogContent>
+      <Dialog open={!!actionDialog} onOpenChange={() => { setActionDialog(null); setLegalCheckPassed(false); }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
               {actionDialog ? getActionLabel(actionDialog.action) : ""} - {actionDialog?.app?.applicationNumber}
             </DialogTitle>
           </DialogHeader>
-          <div className="py-4">
-            <label className="text-sm font-medium mb-2 block">{t("officer.comment")}</label>
-            <Textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={3}
-              placeholder={isTh ? "ระบุความเห็น (ถ้ามี)" : "Enter comments (optional)"} />
+          <div className="py-2 space-y-4">
+            {/* Application Summary */}
+            {actionDialog?.app && (
+              <div className="bg-gray-50 rounded-lg p-3 text-sm space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">{isTh ? "ผู้ขอ" : "Applicant"}</span>
+                  <span className="font-medium">{actionDialog.app.applicantName || "-"}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">{isTh ? "ประเภทบริการ" : "Service Type"}</span>
+                  <span className="font-medium">{SERVICE_LABELS[actionDialog.app.serviceType]?.[language] || actionDialog.app.serviceType}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">{isTh ? "จังหวัด" : "Province"}</span>
+                  <span className="font-medium">{actionDialog.app.province || "-"}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">{isTh ? "พื้นที่" : "Area"}</span>
+                  <span className="font-medium">{actionDialog.app.areaSize ? `${actionDialog.app.areaSize} ${isTh ? "ไร่" : "rai"}` : "-"}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">{isTh ? "สถานะปัจจุบัน" : "Current Status"}</span>
+                  <StatusBadge status={actionDialog.app.status} />
+                </div>
+              </div>
+            )}
+
+            {/* Legal Compliance Checklist */}
+            {actionDialog?.app && (
+              <LegalComplianceChecklist
+                serviceType={actionDialog.app.serviceType || "section_4_1_bangkok"}
+                applicantType={actionDialog.app.applicantType}
+                areaSize={actionDialog.app.areaSize}
+                uploadedDocKeys={actionDialog.app.documents?.map((d: any) => d.docType) || []}
+                language={language}
+                mode="review"
+                onChecklistChange={(_checked, allPassed) => setLegalCheckPassed(allPassed)}
+              />
+            )}
+
+            {/* Response Template Selector */}
+            {actionDialog && (
+              <ResponseTemplateSelector
+                language={language}
+                actionType={actionDialog.action}
+                onSelectTemplate={(tmpl) => setComments(tmpl)}
+              />
+            )}
+
+            {/* Officer Comment */}
+            <div>
+              <label className="text-sm font-medium mb-2 block">{t("officer.comment")}</label>
+              <Textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={3}
+                placeholder={isTh ? "ระบุความเห็นประกอบการพิจารณา" : "Enter review comments"} />
+            </div>
+
+            {/* Warning if checklist not complete */}
+            {!legalCheckPassed && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-800">
+                  {isTh
+                    ? "กรุณาตรวจสอบรายการตามกฎหมายให้ครบถ้วนก่อนดำเนินการ หรือระบุเหตุผลในช่องความเห็น"
+                    : "Please complete the legal checklist before proceeding, or provide reasons in the comments field"}
+                </p>
+              </div>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setActionDialog(null)}>{t("common.cancel")}</Button>
+            <Button variant="outline" onClick={() => { setActionDialog(null); setLegalCheckPassed(false); }}>{t("common.cancel")}</Button>
             <Button onClick={handleAction} disabled={updateStatus.isPending}
               className={actionDialog?.action === "rejected" ? "bg-red-600 hover:bg-red-700 text-white" : "bg-green-600 hover:bg-green-700 text-white"}>
               {updateStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -603,14 +668,15 @@ export default function OfficerPending() {
       </Dialog>
 
       {/* Bulk Action Dialog */}
-      <Dialog open={!!bulkActionDialog} onOpenChange={() => setBulkActionDialog(null)}>
-        <DialogContent>
+      <Dialog open={!!bulkActionDialog} onOpenChange={() => { setBulkActionDialog(null); setLegalCheckPassed(false); }}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {bulkActionDialog ? getActionLabel(bulkActionDialog) : ""} ({selectedIds.size} {isTh ? "รายการ" : "items"})
             </DialogTitle>
           </DialogHeader>
-          <div className="py-4 space-y-4">
+          <div className="py-2 space-y-4">
+            {/* Batch Summary */}
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
               <p className="text-sm text-amber-800">
                 {isTh
@@ -618,14 +684,86 @@ export default function OfficerPending() {
                   : `You are about to "${bulkActionDialog ? getActionLabel(bulkActionDialog) : ""}" ${selectedIds.size} applications at once`}
               </p>
             </div>
+
+            {/* Selected Applications Summary Table */}
+            {filteredAndSortedApps && (
+              <div className="border rounded-lg overflow-hidden">
+                <div className="bg-gray-50 px-3 py-2 border-b">
+                  <span className="text-sm font-medium">{isTh ? "รายการที่เลือก" : "Selected Applications"}</span>
+                </div>
+                <div className="max-h-48 overflow-y-auto divide-y">
+                  {filteredAndSortedApps
+                    .filter((a: any) => selectedIds.has(a.id))
+                    .map((app: any) => (
+                      <div key={app.id} className="px-3 py-2 flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{app.applicationNumber}</span>
+                          <span className="text-gray-500">{app.applicantName}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-gray-400">
+                            {SERVICE_LABELS[app.serviceType]?.[language] || app.serviceType}
+                          </span>
+                          <StatusBadge status={app.status} />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* Legal Compliance Checklist - show for the first selected app's service type */}
+            {(() => {
+              const selectedApps = filteredAndSortedApps?.filter((a: any) => selectedIds.has(a.id)) || [];
+              // Group by service type to show checklist per type
+              const serviceTypes = Array.from(new Set(selectedApps.map((a: any) => a.serviceType))) as string[];
+              return serviceTypes.map((st: string) => (
+                <div key={st} className="space-y-1">
+                  {serviceTypes.length > 1 && (
+                    <p className="text-xs font-medium text-gray-500">
+                      {SERVICE_LABELS[st]?.[language] || st} ({selectedApps.filter((a: any) => a.serviceType === st).length} {isTh ? "รายการ" : "items"})
+                    </p>
+                  )}
+                  <LegalComplianceChecklist
+                    serviceType={st}
+                    language={language}
+                    mode="bulk"
+                    onChecklistChange={(_checked, allPassed) => setLegalCheckPassed(allPassed)}
+                  />
+                </div>
+              ));
+            })()}
+
+            {/* Response Template Selector */}
+            {bulkActionDialog && (
+              <ResponseTemplateSelector
+                language={language}
+                actionType={bulkActionDialog}
+                onSelectTemplate={(tmpl) => setBulkComments(tmpl)}
+              />
+            )}
+
+            {/* Officer Comment */}
             <div>
               <label className="text-sm font-medium mb-2 block">{t("officer.comment")}</label>
               <Textarea value={bulkComments} onChange={(e) => setBulkComments(e.target.value)} rows={3}
-                placeholder={isTh ? "ระบุความเห็น (ถ้ามี)" : "Enter comments (optional)"} />
+                placeholder={isTh ? "ระบุความเห็นประกอบการพิจารณา" : "Enter review comments"} />
             </div>
+
+            {/* Warning if checklist not complete */}
+            {!legalCheckPassed && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-800">
+                  {isTh
+                    ? "กรุณาตรวจสอบรายการตามกฎหมายให้ครบถ้วนก่อนดำเนินการ หรือระบุเหตุผลในช่องความเห็น"
+                    : "Please complete the legal checklist before proceeding, or provide reasons in the comments field"}
+                </p>
+              </div>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBulkActionDialog(null)}>{t("common.cancel")}</Button>
+            <Button variant="outline" onClick={() => { setBulkActionDialog(null); setLegalCheckPassed(false); }}>{t("common.cancel")}</Button>
             <Button onClick={handleBulkAction} disabled={bulkUpdateStatus.isPending}
               className={bulkActionDialog === "rejected" ? "bg-red-600 hover:bg-red-700 text-white" : "bg-green-600 hover:bg-green-700 text-white"}>
               {bulkUpdateStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
