@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   MessageCircle, Send, Loader2, User, FileText,
-  Paperclip, Image, Download, X,
+  Paperclip, Image, Download, X, Trash2,
   Minimize2, Maximize2, ExternalLink, Bot, HelpCircle,
 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -46,6 +46,8 @@ export default function FloatingChatPopup({
   const [, setLocation] = useLocation();
   const [isMaximized, setIsMaximized] = useState(false);
   const [showFaqBot, setShowFaqBot] = useState(false);
+  // Persist FAQ messages across tab switches
+  const [faqMessages, setFaqMessages] = useState<BotMessage[]>([]);
 
   // Auto-generate a general conversation key for this citizen
   const conversationKey = user ? `general-${user.id}` : "";
@@ -129,7 +131,7 @@ export default function FloatingChatPopup({
       {/* Body */}
       <div className="flex-1 overflow-hidden">
         {showFaqBot ? (
-          <FaqBotView isTh={isTh} language={language as "th" | "en"} />
+          <FaqBotView isTh={isTh} language={language as "th" | "en"} messages={faqMessages} setMessages={setFaqMessages} />
         ) : (
           <PopupChatConversation
             conversationKey={conversationKey}
@@ -145,8 +147,7 @@ export default function FloatingChatPopup({
 }
 
 /* ─── FAQ Bot View ─── */
-function FaqBotView({ isTh, language }: { isTh: boolean; language: "th" | "en" }) {
-  const [messages, setMessages] = useState<BotMessage[]>([]);
+function FaqBotView({ isTh, language, messages, setMessages }: { isTh: boolean; language: "th" | "en"; messages: BotMessage[]; setMessages: React.Dispatch<React.SetStateAction<BotMessage[]>> }) {
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const faqAnswerMutation = trpc.ai.faqAnswer.useMutation();
@@ -159,19 +160,21 @@ function FaqBotView({ isTh, language }: { isTh: boolean; language: "th" | "en" }
     }
   }, [messages]);
 
-  // Add welcome message on first render
+  // Add welcome message on first render (only if messages are empty)
   useEffect(() => {
-    setMessages([
-      {
-        id: "welcome",
-        role: "bot",
-        content: isTh
-          ? "สวัสดีค่ะ! 🌿 ฉันคือ **ป่าไม้ Bot** ผู้ช่วยตอบคำถามอัตโนมัติ\n\nคุณสามารถถามคำถามเกี่ยวกับบริการกรมป่าไม้ หรือเลือกจากคำถามที่พบบ่อยด้านล่างได้เลยค่ะ"
-          : "Hello! 🌿 I'm **Forest Bot**, your automated FAQ assistant.\n\nYou can ask questions about Royal Forest Department services, or select from the common questions below.",
-        source: "faq",
-      },
-    ]);
-  }, [isTh]);
+    if (messages.length === 0) {
+      setMessages([
+        {
+          id: "welcome",
+          role: "bot",
+          content: isTh
+            ? "สวัสดีค่ะ! 🌿 ฉันคือ **ป่าไม้ Bot** ผู้ช่วยตอบคำถามอัตโนมัติ\n\nคุณสามารถถามคำถามเกี่ยวกับบริการกรมป่าไม้ หรือเลือกจากคำถามที่พบบ่อยด้านล่างได้เลยค่ะ"
+            : "Hello! 🌿 I'm **Forest Bot**, your automated FAQ assistant.\n\nYou can ask questions about Royal Forest Department services, or select from the common questions below.",
+          source: "faq",
+        },
+      ]);
+    }
+  }, [isTh, messages.length, setMessages]);
 
   const handleSend = async (text?: string) => {
     const msg = text || input.trim();
@@ -264,6 +267,32 @@ function FaqBotView({ isTh, language }: { isTh: boolean; language: "th" | "en" }
           </div>
         )}
       </div>
+
+      {/* Clear chat button */}
+      {messages.length > 1 && (
+        <div className="border-t px-3 py-1 shrink-0 flex justify-center">
+          <button
+            onClick={() => {
+              setMessages([]);
+              // Re-add welcome message
+              setTimeout(() => {
+                setMessages([{
+                  id: "welcome",
+                  role: "bot",
+                  content: isTh
+                    ? "สวัสดีค่ะ! 🌿 ฉันคือ **ป่าไม้ Bot** ผู้ช่วยตอบคำถามอัตโนมัติ\n\nคุณสามารถถามคำถามเกี่ยวกับบริการกรมป่าไม้ หรือเลือกจากคำถามที่พบบ่อยด้านล่างได้เลยค่ะ"
+                    : "Hello! 🌿 I'm **Forest Bot**, your automated FAQ assistant.\n\nYou can ask questions about Royal Forest Department services, or select from the common questions below.",
+                  source: "faq",
+                }]);
+              }, 50);
+            }}
+            className="text-[10px] text-muted-foreground hover:text-red-500 transition-colors flex items-center gap-1"
+          >
+            <X className="h-3 w-3" />
+            {isTh ? "ล้างข้อความ" : "Clear chat"}
+          </button>
+        </div>
+      )}
 
       {/* FAQ Suggestions - always visible during FAQ session */}
       {suggestions && suggestions.length > 0 && (

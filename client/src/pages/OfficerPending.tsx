@@ -17,6 +17,8 @@ import {
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
+import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
+import { ExportFilteredData } from "@/components/ExportFilteredData";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) Bangkok" },
@@ -277,13 +279,59 @@ export default function OfficerPending() {
         </div>
       </div>
 
-      {/* Sort & Date Filter */}
-      <div className="mb-3">
-        <SortDateFilter
+      {/* Sort & Date Filter + Saved Filters + Export */}
+      <div className="mb-3 space-y-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <SortDateFilter
           sortOrder={sortOrder}
           onSortChange={setSortOrder}
           dateRange={dateRange}
           onDateRangeChange={setDateRange}
+          language={language}
+        />
+          <ExportFilteredData
+            data={filteredAndSortedApps}
+            columns={[
+              { key: "applicationNumber", label: isTh ? "เลขคำขอ" : "App No." },
+              { key: "applicantName", label: isTh ? "ชื่อผู้ยื่น" : "Applicant" },
+              { key: "serviceType", label: isTh ? "ประเภท" : "Service Type" },
+              { key: "status", label: isTh ? "สถานะ" : "Status" },
+              { key: "locationProvince", label: isTh ? "จังหวัด" : "Province" },
+              { key: "createdAt", label: isTh ? "วันที่ยื่น" : "Submitted" },
+            ]}
+            filename="pending_applications"
+            language={language}
+            dateRange={dateRange}
+            rowMapper={(app: any) => [
+              app.applicationNumber || "",
+              app.applicantName || "",
+              SERVICE_LABELS[app.serviceType]?.[language] || app.serviceType || "",
+              app.status || "",
+              app.locationProvince || "",
+              app.createdAt ? new Date(app.createdAt).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
+            ]}
+          />
+        </div>
+        <SavedFilters
+          storageKey="officer-pending"
+          currentFilters={{ status: statusFilter, service: serviceFilter, province: provinceFilter, search }}
+          currentDateRange={dateRange}
+          currentSortOrder={sortOrder}
+          onApplyPreset={(preset: FilterPreset) => {
+            if (preset.filters.status) setStatusFilter(preset.filters.status);
+            if (preset.filters.service) setServiceFilter(preset.filters.service);
+            if (preset.filters.province) setProvinceFilter(preset.filters.province);
+            if (preset.filters.search !== undefined) setSearch(preset.filters.search);
+            if (preset.sortOrder) setSortOrder(preset.sortOrder as SortOrder);
+            if (preset.dateRange) {
+              setDateRange({
+                from: preset.dateRange.from ? new Date(preset.dateRange.from) : undefined,
+                to: preset.dateRange.to ? new Date(preset.dateRange.to) : undefined,
+              });
+            } else {
+              setDateRange({});
+            }
+          }}
           language={language}
         />
       </div>

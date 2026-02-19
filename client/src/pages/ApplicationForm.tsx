@@ -283,6 +283,24 @@ export default function ApplicationForm() {
       setCurrentStep(stepId);
     }
   };
+
+  // ─── Keyboard Shortcuts: Ctrl+1-4 to navigate steps ───
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only handle Ctrl+1 through Ctrl+4
+      if (!e.ctrlKey && !e.metaKey) return;
+      const stepMap: Record<string, number> = { "1": 1, "2": 2, "3": 3, "4": 4 };
+      const step = stepMap[e.key];
+      if (step) {
+        e.preventDefault();
+        scrollToStep(step);
+        const stepLabels = ["", isTh ? "ข้อมูลผู้ขอ" : "Applicant", isTh ? "พื้นที่" : "Location", isTh ? "เอกสาร" : "Documents", isTh ? "ยืนยัน" : "Confirm"];
+        toast.info(`${isTh ? "ไปยังขั้นตอน" : "Go to step"} ${step}: ${stepLabels[step]}`, { duration: 1500 });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isTh]);
   // Per-document-type file tracking: key = doc.key, value = array of files
   const [docFiles, setDocFiles] = useState<Record<string, UploadedFile[]>>({});
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -653,6 +671,9 @@ export default function ApplicationForm() {
           language={language}
           onStepClick={scrollToStep}
         />
+        <p className="text-[10px] text-muted-foreground text-center mt-1 hidden sm:block">
+          {isTh ? "กด Ctrl+1-4 เพื่อข้ามไปยังขั้นตอนต่างๆ" : "Press Ctrl+1-4 to jump to steps"}
+        </p>
       </div>
 
       {/* Draft restore prompt */}

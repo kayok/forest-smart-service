@@ -1,5 +1,7 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
+import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
+import { ExportFilteredData } from "@/components/ExportFilteredData";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -694,13 +696,58 @@ export default function SiteInspections() {
         </Card>
       )}
 
-      {/* Sort & Date Filter */}
-      <div className="mb-3">
-        <SortDateFilter
-          sortOrder={sortOrder}
-          onSortChange={(v) => { setSortOrder(v); setPage(1); }}
-          dateRange={dateRange}
-          onDateRangeChange={(r) => { setDateRange(r); setPage(1); }}
+      {/* Sort & Date Filter + Saved Filters + Export */}
+      <div className="mb-3 space-y-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <SortDateFilter
+            sortOrder={sortOrder}
+            onSortChange={(v) => { setSortOrder(v); setPage(1); }}
+            dateRange={dateRange}
+            onDateRangeChange={(r) => { setDateRange(r); setPage(1); }}
+            language={language}
+          />
+          <ExportFilteredData
+            data={data?.inspections || []}
+            columns={[
+              { key: "applicationNumber", label: isTh ? "เลขคำขอ" : "App No." },
+              { key: "applicantName", label: isTh ? "ชื่อผู้ยื่น" : "Applicant" },
+              { key: "scheduledDate", label: isTh ? "วันนัด" : "Scheduled" },
+              { key: "location", label: isTh ? "สถานที่" : "Location" },
+              { key: "status", label: isTh ? "สถานะ" : "Status" },
+              { key: "result", label: isTh ? "ผล" : "Result" },
+            ]}
+            filename="site_inspections"
+            language={language}
+            dateRange={dateRange}
+            rowMapper={(i: any) => [
+              i.applicationNumber || "",
+              i.applicantName || "",
+              i.scheduledDate ? new Date(i.scheduledDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
+              i.location || "",
+              STATUS_CONFIG[i.status]?.[isTh ? "label" : "labelEn"] || i.status || "",
+              RESULT_CONFIG[i.result]?.[isTh ? "label" : "labelEn"] || i.result || "",
+            ]}
+          />
+        </div>
+        <SavedFilters
+          storageKey="site-inspections"
+          currentFilters={{ status: statusFilter, search }}
+          currentDateRange={dateRange}
+          currentSortOrder={sortOrder}
+          onApplyPreset={(preset: FilterPreset) => {
+            if (preset.filters.status) setStatusFilter(preset.filters.status);
+            if (preset.filters.search !== undefined) setSearch(preset.filters.search);
+            if (preset.sortOrder) setSortOrder(preset.sortOrder as SortOrder);
+            if (preset.dateRange) {
+              setDateRange({
+                from: preset.dateRange.from ? new Date(preset.dateRange.from) : undefined,
+                to: preset.dateRange.to ? new Date(preset.dateRange.to) : undefined,
+              });
+            } else {
+              setDateRange({});
+            }
+            setPage(1);
+          }}
           language={language}
         />
       </div>

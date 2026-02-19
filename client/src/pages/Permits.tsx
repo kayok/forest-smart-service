@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { useState, useRef, useMemo } from "react";
 import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
+import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
+import { ExportFilteredData } from "@/components/ExportFilteredData";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) กรุงเทพฯ", en: "Forest Area Utilization Permit - Sec.4(1) Bangkok" },
@@ -107,13 +109,58 @@ export default function Permits() {
         </div>
       </div>
 
-      {/* Sort & Date Filter */}
-      <div className="mb-3">
-        <SortDateFilter
-          sortOrder={sortOrder}
-          onSortChange={setSortOrder}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
+      {/* Sort & Date Filter + Saved Filters + Export */}
+      <div className="mb-3 space-y-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <SortDateFilter
+            sortOrder={sortOrder}
+            onSortChange={setSortOrder}
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            language={language}
+          />
+          <ExportFilteredData
+            data={filteredPermits}
+            columns={[
+              { key: "permitNumber", label: isTh ? "เลขใบอนุญาต" : "Permit No." },
+              { key: "holderName", label: isTh ? "ชื่อผู้ถือ" : "Holder" },
+              { key: "serviceType", label: isTh ? "ประเภท" : "Type" },
+              { key: "issueDate", label: isTh ? "วันที่ออก" : "Issue Date" },
+              { key: "expiryDate", label: isTh ? "วันหมดอายุ" : "Expiry Date" },
+              { key: "status", label: isTh ? "สถานะ" : "Status" },
+            ]}
+            filename="permits"
+            language={language}
+            dateRange={dateRange}
+            rowMapper={(p: any) => [
+              p.permitNumber || "",
+              p.holderName || p.applicantName || "",
+              SERVICE_LABELS[p.serviceType]?.[language] || p.serviceType || "",
+              p.issueDate ? new Date(p.issueDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
+              p.expiryDate ? new Date(p.expiryDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
+              p.status || "",
+            ]}
+          />
+        </div>
+        <SavedFilters
+          storageKey="permits"
+          currentFilters={{ service: serviceFilter, status: statusFilter, search }}
+          currentDateRange={dateRange}
+          currentSortOrder={sortOrder}
+          onApplyPreset={(preset: FilterPreset) => {
+            if (preset.filters.service) setServiceFilter(preset.filters.service);
+            if (preset.filters.status) setStatusFilter(preset.filters.status);
+            if (preset.filters.search !== undefined) setSearch(preset.filters.search);
+            if (preset.sortOrder) setSortOrder(preset.sortOrder as SortOrder);
+            if (preset.dateRange) {
+              setDateRange({
+                from: preset.dateRange.from ? new Date(preset.dateRange.from) : undefined,
+                to: preset.dateRange.to ? new Date(preset.dateRange.to) : undefined,
+              });
+            } else {
+              setDateRange({});
+            }
+          }}
           language={language}
         />
       </div>

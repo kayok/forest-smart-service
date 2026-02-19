@@ -1035,3 +1035,11 @@
 - [x] 4. Create reusable SortDateFilter component for consistent UI
 - [x] 5. Form Progress Indicator: Add step progress bar (ข้อมูลผู้ขอ → พื้นที่ → เอกสาร → ยืนยัน)
 - [x] 6. Unit tests for sort/filter logic and progress indicator (12 tests passing)
+
+## Phase 128: Chat Persistence, Saved Filters, Keyboard Shortcuts, Filtered Export
+- [x] 1. Fix chat to persist messages across FAQ/Officer tabs (shared message store)
+- [x] 2. Add clear chat history button in chat box
+- [x] 3. Saved Search / Quick Filters for officers (save/load filter presets)
+- [x] 4. Keyboard Shortcuts for form navigation (Ctrl+1-4 jump to steps)
+- [x] 5. Export filtered data by date range (CSV/Excel for filtered results)
+- [x] 6. Unit tests for all features (18 tests passing)
