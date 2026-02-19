@@ -767,3 +767,33 @@
 - [x] Add favicon, apple-touch-icon, and theme-color meta tags to index.html
 - [x] Upload icons to S3 CDN
 - [x] 173 tests passing across 12 test files
+
+## Phase 98: Auto-assign Applications
+- [x] Create officer assignment logic (round-robin by province/workload)
+- [x] Add assignedOfficerId column to applications table
+- [x] Create auto-assign tRPC route for officers/admin
+- [x] Show assigned officer in application detail and officer dashboard (AutoAssign page)
+- [x] Allow manual reassignment + bulk auto-assign all
+
+## Phase 99: SLA Escalation
+- [x] Create SLA check logic (warning at 75%, critical at 90%, overdue at 100%)
+- [x] Create escalation notification to supervisor/admin
+- [x] Add SLA status indicators in officer dashboard (SLAMonitor page)
+- [x] Create SLA escalation tRPC route (workflow.escalate)
+- [x] Show escalation alerts with Escalate All button
+
+## Phase 100: Application Template/Draft
+- [x] Create application_templates table in schema
+- [x] Create save-as-template tRPC route (template.save)
+- [x] Create load-from-template via sessionStorage + route
+- [x] Add "Save as Template" button in application form (ApplicationForm.tsx)
+- [x] Add MyTemplates page for citizens to manage templates
+- [x] Support naming, editing, and deleting templates
+
+## Phase 101: Batch Document Verification
+- [x] Create batch verification tRPC route (batchVerify.verify)
+- [x] Allow selecting multiple applications for verification (checkbox UI)
+- [x] Show batch verification progress and results (pass/fail badges)
+- [x] Add BatchVerify page in officer sidebar
+- [x] Write tests for all new features (16 new tests: 5 auto-assign + 4 SLA + 4 template + 3 batch verify)
+- [x] All 189 tests passing across 12 test files

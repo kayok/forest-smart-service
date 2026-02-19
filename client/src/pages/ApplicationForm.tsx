@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Building2, User, AlertCircle, Info, MapPin, Phone, Mail, Hash, Calendar, Briefcase, Shield } from "lucide-react";
+import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Building2, User, AlertCircle, Info, MapPin, Phone, Mail, Hash, Calendar, Briefcase, Shield, Bookmark } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ForestMapOverlay } from "@/components/ForestMapOverlay";
 import { AddressChainSelect } from "@/components/AddressChainSelect";
 import { useState, useRef, useCallback, useMemo } from "react";
@@ -277,6 +278,47 @@ export default function ApplicationForm() {
   });
 
   const uploadDoc = trpc.document.upload.useMutation();
+
+  // Template save
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const saveTemplateMutation = trpc.template.save.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "บันทึกแบบร่างแล้ว" : "Template saved");
+      setShowSaveTemplate(false);
+      setTemplateName("");
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  // Load template from sessionStorage
+  useState(() => {
+    const savedData = sessionStorage.getItem("template_data");
+    const savedType = sessionStorage.getItem("template_serviceType");
+    if (savedData && savedType === serviceType) {
+      try {
+        const parsed = JSON.parse(savedData);
+        setFormData(prev => ({ ...prev, ...parsed }));
+        toast.success(isTh ? "โหลดข้อมูลจากแบบร่างแล้ว" : "Loaded data from template");
+      } catch {}
+      sessionStorage.removeItem("template_data");
+      sessionStorage.removeItem("template_serviceType");
+    }
+  });
+
+  const handleSaveTemplate = () => {
+    if (!templateName.trim()) {
+      toast.warning(isTh ? "กรุณาตั้งชื่อแบบร่าง" : "Please enter a template name");
+      return;
+    }
+    saveTemplateMutation.mutate({
+      name: templateName.trim(),
+      serviceType,
+      formData: formData as any,
+      applicantType: formData.applicantType,
+      locationProvince: formData.province || undefined,
+    });
+  };
 
   const handleSubmit = () => {
     const errors: string[] = [];
@@ -1114,9 +1156,13 @@ export default function ApplicationForm() {
           </div>
         )}
 
-        <div className="flex justify-between pb-8">
+        <div className="flex flex-wrap justify-between gap-2 pb-8">
           <Button variant="outline" onClick={() => setLocation("/apply")}>
             <ArrowLeft className="h-4 w-4 mr-2" /> {t("common.back")}
+          </Button>
+          <Button variant="outline" onClick={() => setShowSaveTemplate(true)} className="border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+            <Bookmark className="h-4 w-4 mr-2" />
+            {isTh ? "บันทึกเป็นแบบร่าง" : "Save as Template"}
           </Button>
           <Button onClick={handleSubmit} disabled={createApp.isPending}
             className={hasAllRequiredDocs
@@ -1131,6 +1177,37 @@ export default function ApplicationForm() {
                 : (isTh ? "ยื่นคำขอ (เอกสารยังไม่ครบ)" : "Submit (Docs Incomplete)")}
           </Button>
         </div>
+
+        {/* Save as Template Dialog */}
+        <Dialog open={showSaveTemplate} onOpenChange={setShowSaveTemplate}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{isTh ? "บันทึกเป็นแบบร่าง" : "Save as Template"}</DialogTitle>
+              <DialogDescription>
+                {isTh ? "บันทึกข้อมูลที่กรอกไว้เป็นแบบร่างเพื่อใช้ซ้ำได้" : "Save the current form data as a reusable template"}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+              <Label>{isTh ? "ชื่อแบบร่าง" : "Template Name"}</Label>
+              <Input
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder={isTh ? "เช่น คำขอประจำของบริษัท ABC" : "e.g. Company ABC Application"}
+                className="mt-2"
+                autoFocus
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowSaveTemplate(false)}>
+                {isTh ? "ยกเลิก" : "Cancel"}
+              </Button>
+              <Button onClick={handleSaveTemplate} disabled={saveTemplateMutation.isPending} className="bg-emerald-600 hover:bg-emerald-700">
+                {saveTemplateMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Bookmark className="h-4 w-4 mr-1" />}
+                {isTh ? "บันทึก" : "Save"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

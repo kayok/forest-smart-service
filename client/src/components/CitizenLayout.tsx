@@ -15,7 +15,7 @@ import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
-  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, FileUp, HelpCircle, Star, MessageCircle,
+  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, FileUp, HelpCircle, Star, MessageCircle, Bookmark,
 } from "lucide-react";
 import { useState } from "react";
 import { NotificationBell } from "./NotificationBell";
@@ -37,6 +37,7 @@ const citizenNavItems: NavItem[] = [
   { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
   { icon: Star, labelKey: "nav.feedback", path: "/feedback" },
   { icon: MessageCircle, labelKey: "nav.messages", path: "/chat" },
+  { icon: Bookmark, labelKey: "nav.templates", path: "/templates" },
 ];
 
 // FAQ is shown as icon-only in desktop nav, full label in mobile nav

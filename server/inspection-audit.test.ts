@@ -58,6 +58,33 @@ function createAdminContext(): { ctx: TrpcContext } {
   return { ctx };
 }
 
+function createCitizenContext(): { ctx: TrpcContext } {
+  const user: AuthenticatedUser = {
+    id: 2,
+    openId: "citizen-user",
+    email: "citizen@example.com",
+    name: "Citizen User",
+    loginMethod: "manus",
+    role: "user",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    lastSignedIn: new Date(),
+  };
+
+  const ctx: TrpcContext = {
+    user,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: () => {},
+    } as TrpcContext["res"],
+  };
+
+  return { ctx };
+}
+
 function createAnonymousContext(): { ctx: TrpcContext } {
   const ctx: TrpcContext = {
     user: null,
@@ -587,5 +614,141 @@ describe("Chat - Announcements", () => {
         recipientIds: [],
       })
     ).rejects.toThrow();
+  });
+});
+
+// ===== Workflow Automation Tests =====
+describe("Workflow - Auto-Assign", () => {
+  it("workflow.unassigned returns array", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.workflow.unassigned();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("workflow.unassigned requires auth", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.workflow.unassigned()).rejects.toThrow();
+  });
+
+  it("workflow.getOfficers returns array of officers with workload", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.workflow.getOfficers();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("workflow.getOfficers supports province filter", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.workflow.getOfficers({ province: "กรุงเทพมหานคร" });
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("workflow.bulkAutoAssign returns assignment result", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.workflow.bulkAutoAssign();
+    expect(result).toHaveProperty("assigned");
+    expect(result).toHaveProperty("total");
+    expect(typeof result.assigned).toBe("number");
+    expect(typeof result.total).toBe("number");
+  });
+});
+
+describe("Workflow - SLA Monitor", () => {
+  it("workflow.slaStatus returns array of SLA items", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.workflow.slaStatus();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("workflow.slaStatus requires auth", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.workflow.slaStatus()).rejects.toThrow();
+  });
+
+  it("workflow.escalate sends notifications", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.workflow.escalate({ applicationIds: [1, 2] });
+    expect(result).toHaveProperty("notified");
+    expect(typeof result.notified).toBe("number");
+  });
+
+  it("workflow.escalate requires auth", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.workflow.escalate({ applicationIds: [1] })).rejects.toThrow();
+  });
+});
+
+describe("Workflow - Application Templates", () => {
+  it("template.list returns array for authenticated citizen", async () => {
+    const { ctx } = createCitizenContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.template.list();
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("template.list requires auth", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.template.list()).rejects.toThrow();
+  });
+
+  it("template.save creates a new template", async () => {
+    const { ctx } = createCitizenContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.template.save({
+      name: "Test Template",
+      serviceType: "section_4_1_bangkok",
+      formData: { fullName: "Test User", phone: "0812345678" },
+      applicantType: "individual",
+    });
+    expect(result).toHaveProperty("id");
+    expect(typeof result.id).toBe("number");
+  });
+
+  it("template.save requires auth", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.template.save({
+        name: "Test",
+        serviceType: "section_16",
+        formData: {},
+        applicantType: "individual",
+      })
+    ).rejects.toThrow();
+  });
+});
+
+describe("Workflow - Batch Document Verification", () => {
+  it("batchVerify.verify returns results array", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.batchVerify.verify({ applicationIds: [1, 2, 3] });
+    expect(result).toHaveProperty("results");
+    expect(result).toHaveProperty("total");
+    expect(result).toHaveProperty("passed");
+    expect(Array.isArray(result.results)).toBe(true);
+    expect(typeof result.total).toBe("number");
+    expect(typeof result.passed).toBe("number");
+  });
+
+  it("batchVerify.verify requires auth", async () => {
+    const { ctx } = createAnonymousContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.batchVerify.verify({ applicationIds: [1] })).rejects.toThrow();
+  });
+
+  it("batchVerify.verify rejects empty array", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.batchVerify.verify({ applicationIds: [] })).rejects.toThrow();
   });
 });

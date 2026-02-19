@@ -295,3 +295,18 @@ export const messages = mysqlTable("messages", {
 });
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = typeof messages.$inferInsert;
+
+// ─── Application Templates ───
+export const applicationTemplates = mysqlTable("application_templates", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  serviceType: varchar("serviceType", { length: 50 }).notNull(),
+  applicantType: varchar("applicantType", { length: 20 }).default("individual"),
+  locationProvince: varchar("locationProvince", { length: 100 }),
+  formData: json("formData"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type ApplicationTemplate = typeof applicationTemplates.$inferSelect;
+export type InsertApplicationTemplate = typeof applicationTemplates.$inferInsert;

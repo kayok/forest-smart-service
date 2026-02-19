@@ -33,7 +33,7 @@ import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
-  User as UserIcon, MessageCircle, Megaphone,
+  User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -74,6 +74,14 @@ const menuGroups: MenuGroup[] = [
       { icon: MapPin, labelKey: "nav.inspections", path: "/inspections" },
       { icon: MessageCircle, labelKey: "nav.messages", path: "/officer/chat" },
       { icon: Megaphone, labelKey: "nav.announcements", path: "/officer/announcements" },
+    ],
+  },
+  {
+    labelKey: "nav.workflowAutomation",
+    items: [
+      { icon: Zap, labelKey: "nav.autoAssign", path: "/officer/auto-assign" },
+      { icon: Clock, labelKey: "nav.slaMonitor", path: "/officer/sla-monitor" },
+      { icon: CheckSquare, labelKey: "nav.batchVerify", path: "/officer/batch-verify" },
     ],
   },
   {

@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
-  notificationPreferences, feedback, siteInspections, messages,
+  notificationPreferences, feedback, siteInspections, messages, applicationTemplates,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -1079,4 +1079,177 @@ export async function getConversationParticipants(conversationKey: string) {
   }).from(messages)
     .where(eq(messages.conversationKey, conversationKey));
   return rows;
+}
+
+// ─── Auto-assign Helpers ───
+export async function getOfficersForAssignment(province?: string | null) {
+  const db = await getDb(); if (!db) return [];
+  const conditions = [
+    inArray(users.role, ["officer", "admin"] as any),
+    eq(users.isActive, true),
+  ];
+  if (province) conditions.push(or(eq(users.province, province), eq(users.isCentralOfficer, true))!);
+  const officers = await db.select({
+    id: users.id,
+    name: users.name,
+    province: users.province,
+    isCentralOfficer: users.isCentralOfficer,
+  }).from(users).where(and(...conditions));
+
+  // Get workload (count of active assigned applications)
+  const result = [];
+  for (const officer of officers) {
+    const [workload] = await db.select({ count: count() }).from(applications).where(
+      and(
+        eq(applications.currentOfficerId, officer.id),
+        inArray(applications.status, ["submitted", "under_review", "additional_docs_required", "officer_approved"] as any)
+      )
+    );
+    result.push({ ...officer, workload: workload?.count || 0 });
+  }
+  return result.sort((a, b) => a.workload - b.workload);
+}
+
+export async function assignApplicationToOfficer(applicationId: number, officerId: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(applications).set({
+    currentOfficerId: officerId,
+    assignedAt: new Date(),
+  }).where(eq(applications.id, applicationId));
+}
+
+export async function autoAssignApplication(applicationId: number) {
+  const app = await getApplicationById(applicationId);
+  if (!app) throw new Error("Application not found");
+  const officers = await getOfficersForAssignment(app.locationProvince);
+  if (officers.length === 0) return null;
+  // Round-robin: pick officer with lowest workload
+  const selected = officers[0];
+  await assignApplicationToOfficer(applicationId, selected.id);
+  return { officerId: selected.id, officerName: selected.name };
+}
+
+export async function getUnassignedApplications() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applications).where(
+    and(
+      sql`${applications.currentOfficerId} IS NULL`,
+      inArray(applications.status, ["submitted", "under_review"] as any)
+    )
+  ).orderBy(applications.createdAt);
+}
+
+// ─── SLA Escalation Helpers ───
+export async function getApplicationsNearingSLA() {
+  const db = await getDb(); if (!db) return [];
+  const now = new Date();
+  // Get applications that have SLA deadline and are still in progress
+  const rows = await db.select({
+    id: applications.id,
+    applicationNumber: applications.applicationNumber,
+    applicantName: applications.applicantName,
+    serviceType: applications.serviceType,
+    status: applications.status,
+    slaDeadline: applications.slaDeadline,
+    currentOfficerId: applications.currentOfficerId,
+    locationProvince: applications.locationProvince,
+    createdAt: applications.createdAt,
+  }).from(applications).where(
+    and(
+      sql`${applications.slaDeadline} IS NOT NULL`,
+      inArray(applications.status, [
+        "submitted", "under_review", "additional_docs_required",
+        "officer_approved", "governor_review", "committee_review",
+        "payment_pending",
+      ] as any)
+    )
+  ).orderBy(applications.slaDeadline);
+
+  return rows.map(app => {
+    const deadline = app.slaDeadline ? new Date(app.slaDeadline).getTime() : 0;
+    const created = new Date(app.createdAt).getTime();
+    const totalDuration = deadline - created;
+    const elapsed = now.getTime() - created;
+    const percentUsed = totalDuration > 0 ? Math.round((elapsed / totalDuration) * 100) : 0;
+    const daysRemaining = deadline ? Math.ceil((deadline - now.getTime()) / (1000 * 60 * 60 * 24)) : 0;
+    let slaLevel: "normal" | "warning" | "critical" | "overdue" = "normal";
+    if (percentUsed >= 100) slaLevel = "overdue";
+    else if (percentUsed >= 90) slaLevel = "critical";
+    else if (percentUsed >= 75) slaLevel = "warning";
+    return { ...app, percentUsed, daysRemaining, slaLevel };
+  });
+}
+
+export async function getAdminAndSupervisorIds() {
+  const db = await getDb(); if (!db) return [];
+  const admins = await db.select({ id: users.id, name: users.name }).from(users).where(
+    and(eq(users.role, "admin"), eq(users.isActive, true))
+  );
+  return admins;
+}
+
+// ─── Application Template Helpers ───
+// applicationTemplates already imported at top
+
+export async function saveApplicationTemplate(data: {
+  userId: number;
+  name: string;
+  serviceType: string;
+  formData: any;
+  applicantType?: string;
+  locationProvince?: string;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const [result] = await db.insert(applicationTemplates).values({
+    userId: data.userId,
+    name: data.name,
+    serviceType: data.serviceType,
+    formData: data.formData,
+    applicantType: data.applicantType || "individual",
+    locationProvince: data.locationProvince,
+  });
+  return result.insertId;
+}
+
+export async function getTemplatesByUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applicationTemplates)
+    .where(eq(applicationTemplates.userId, userId))
+    .orderBy(desc(applicationTemplates.updatedAt));
+}
+
+export async function getTemplateById(id: number) {
+  const db = await getDb(); if (!db) return undefined;
+  const [result] = await db.select().from(applicationTemplates).where(eq(applicationTemplates.id, id));
+  return result;
+}
+
+export async function deleteTemplate(id: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.delete(applicationTemplates).where(eq(applicationTemplates.id, id));
+}
+
+export async function updateTemplate(id: number, data: { name?: string; formData?: any }) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const updateSet: Record<string, any> = {};
+  if (data.name !== undefined) updateSet.name = data.name;
+  if (data.formData !== undefined) updateSet.formData = data.formData;
+  if (Object.keys(updateSet).length > 0) {
+    await db.update(applicationTemplates).set(updateSet).where(eq(applicationTemplates.id, id));
+  }
+}
+
+// ─── Batch Document Verification Helper ───
+export async function getApplicationsForBatchVerification(ids: number[]) {
+  const db = await getDb(); if (!db) return [];
+  return db.select({
+    id: applications.id,
+    applicationNumber: applications.applicationNumber,
+    applicantName: applications.applicantName,
+    applicantType: applications.applicantType,
+    serviceType: applications.serviceType,
+    qualificationVerified: applications.qualificationVerified,
+    qualificationResult: applications.qualificationResult,
+    formData: applications.formData,
+  }).from(applications).where(inArray(applications.id, ids));
 }

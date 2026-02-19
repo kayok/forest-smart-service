@@ -31,6 +31,10 @@ import InspectionDashboard from "./pages/InspectionDashboard";
 import ChatPage from "./pages/ChatPage";
 import Announcements from "./pages/Announcements";
 import InspectionReport from "./pages/InspectionReport";
+import AutoAssign from "./pages/AutoAssign";
+import SLAMonitor from "./pages/SLAMonitor";
+import MyTemplates from "./pages/MyTemplates";
+import BatchVerify from "./pages/BatchVerify";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -79,6 +83,7 @@ function Router() {
       <Route path={"/feedback"}>{() => <CitizenRoute component={Feedback} />}</Route>
       <Route path={"/chat/:conversationKey"}>{() => <CitizenRoute component={ChatPage} />}</Route>
       <Route path={"/chat"}>{() => <CitizenRoute component={ChatPage} />}</Route>
+      <Route path={"/templates"}>{() => <CitizenRoute component={MyTemplates} />}</Route>
 
       {/* Officer Portal (requires officer/governor/committee/admin role) */}
       <Route path={"/officer"}>{() => <OfficerRoute component={OfficerPending} />}</Route>
@@ -96,6 +101,9 @@ function Router() {
       <Route path={"/officer/chat/:conversationKey"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/chat"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/announcements"}>{() => <OfficerRoute component={Announcements} />}</Route>
+      <Route path={"/officer/auto-assign"}>{() => <OfficerRoute component={AutoAssign} />}</Route>
+      <Route path={"/officer/sla-monitor"}>{() => <OfficerRoute component={SLAMonitor} />}</Route>
+      <Route path={"/officer/batch-verify"}>{() => <OfficerRoute component={BatchVerify} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
