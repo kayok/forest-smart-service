@@ -8,10 +8,23 @@ export const users = mysqlTable("users", {
   phone: varchar("phone", { length: 20 }),
   citizenId: varchar("citizenId", { length: 13 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["citizen", "officer", "governor", "committee", "admin"]).default("citizen").notNull(),
+  role: mysqlEnum("role", [
+    "citizen", "officer", "governor", "committee", "admin",
+    "RFD-SYS-ADMIN", "RFD-IAM-ADMIN", "RFD-SEC-ADMIN", "RFD-OPS-ADMIN",
+    "RFD-HQ-PERMIT-POLICY", "RFD-HQ-PERMIT-APPROVER", "RFD-HQ-LAND-POLICY",
+    "RFD-HQ-LEGAL", "RFD-HQ-FINANCE", "RFD-HQ-AUDITOR",
+    "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-INSPECTION-LEAD", "RFD-REG-FIRE-CONTROL",
+    "RFD-REG-LAND-REVIEWER", "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
+    "RFD-PROV-PERMIT-RECEIVER", "RFD-PROV-PERMIT-APPROVER", "RFD-PROV-INSPECTOR",
+    "RFD-PROV-FIRE-OFFICER", "RFD-PROV-LAND-REVIEWER", "RFD-PROV-LEGAL",
+    "RFD-PROV-FINANCE",
+    "EXT-CITIZEN", "EXT-BUSINESS-REP", "EXT-AGENCY-REVIEWER"
+  ]).default("citizen").notNull(),
   department: varchar("department", { length: 255 }),
   position: varchar("position", { length: 255 }),
   province: varchar("province", { length: 100 }),
+  orgUnitCode: varchar("orgUnitCode", { length: 20 }),
+  regionCode: varchar("regionCode", { length: 20 }),
   isCentralOfficer: boolean("isCentralOfficer").default(false).notNull(),
   isActive: boolean("isActive").default(true).notNull(),
   twoFactorEnabled: boolean("twoFactorEnabled").default(false),
@@ -325,3 +338,39 @@ export const cannedResponses = mysqlTable("canned_responses", {
 });
 export type CannedResponse = typeof cannedResponses.$inferSelect;
 export type InsertCannedResponse = typeof cannedResponses.$inferInsert;
+
+// ─── Permissions ───
+export const permissions = mysqlTable("permissions", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 100 }).notNull().unique(),
+  resource: varchar("resource", { length: 50 }).notNull(),
+  action: varchar("action", { length: 50 }).notNull(),
+  description: text("description"),
+  sensitivity: mysqlEnum("sensitivity", ["Normal", "High", "Critical"]).default("Normal"),
+  auditLevel: mysqlEnum("auditLevel", ["Standard", "Full"]).default("Standard"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type Permission = typeof permissions.$inferSelect;
+
+// ─── Role Permissions ───
+export const rolePermissions = mysqlTable("role_permissions", {
+  id: int("id").autoincrement().primaryKey(),
+  roleId: varchar("roleId", { length: 50 }).notNull(),
+  permissionCode: varchar("permissionCode", { length: 100 }).notNull(),
+  isGranted: boolean("isGranted").default(true),
+  conditions: json("conditions"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type RolePermission = typeof rolePermissions.$inferSelect;
+
+// ─── Org Units ───
+export const orgUnits = mysqlTable("org_units", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 20 }).notNull().unique(),
+  unitType: mysqlEnum("unitType", ["HQ", "Regional", "Regional Branch", "Province"]).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  coverage: text("coverage"),
+  parentCode: varchar("parentCode", { length: 20 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type OrgUnit = typeof orgUnits.$inferSelect;

@@ -4,6 +4,7 @@ import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
+  permissions, rolePermissions, orgUnits,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -1422,12 +1423,80 @@ export async function deleteUser(userId: number) {
 
 export async function hardDeleteUser(userId: number) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
-  // Check if user has any applications
   const [appCount] = await db.select({ count: count() }).from(applications).where(eq(applications.applicantId, userId));
   if (appCount.count > 0) {
     throw new Error("Cannot delete user with existing applications");
   }
   await db.delete(users).where(eq(users.id, userId));
+}
+
+// ─── Permission Helpers ───
+export async function getAllPermissions() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(permissions).orderBy(permissions.resource, permissions.action);
+}
+
+export async function getPermissionsByRole(roleId: string) {
+  const db = await getDb(); if (!db) return [];
+  return db.select({
+    id: rolePermissions.id,
+    roleId: rolePermissions.roleId,
+    permissionCode: rolePermissions.permissionCode,
+    isGranted: rolePermissions.isGranted,
+    conditions: rolePermissions.conditions,
+    description: permissions.description,
+    resource: permissions.resource,
+    action: permissions.action,
+    sensitivity: permissions.sensitivity,
+  }).from(rolePermissions)
+    .leftJoin(permissions, eq(rolePermissions.permissionCode, permissions.code))
+    .where(eq(rolePermissions.roleId, roleId));
+}
+
+export async function getAllRolePermissions() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(rolePermissions);
+}
+
+export async function grantPermission(roleId: string, permissionCode: string, conditions?: any) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.insert(rolePermissions).values({ roleId, permissionCode, isGranted: true, conditions })
+    .onDuplicateKeyUpdate({ set: { isGranted: true, conditions } });
+}
+
+export async function revokePermission(roleId: string, permissionCode: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.delete(rolePermissions).where(
+    and(eq(rolePermissions.roleId, roleId), eq(rolePermissions.permissionCode, permissionCode))
+  );
+}
+
+export async function checkUserPermission(userRole: string, permissionCode: string): Promise<boolean> {
+  const db = await getDb(); if (!db) return false;
+  const [result] = await db.select({ count: count() }).from(rolePermissions)
+    .where(and(
+      eq(rolePermissions.roleId, userRole),
+      eq(rolePermissions.permissionCode, permissionCode),
+      eq(rolePermissions.isGranted, true)
+    ));
+  return (result?.count || 0) > 0;
+}
+
+// ─── Org Unit Helpers ───
+export async function getAllOrgUnits() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(orgUnits).orderBy(orgUnits.code);
+}
+
+export async function getOrgUnitByCode(code: string) {
+  const db = await getDb(); if (!db) return null;
+  const [result] = await db.select().from(orgUnits).where(eq(orgUnits.code, code)).limit(1);
+  return result || null;
+}
+
+export async function updateUserOrgUnit(userId: number, orgUnitCode: string | null, regionCode: string | null) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(users).set({ orgUnitCode, regionCode } as any).where(eq(users.id, userId));
 }
 
 

@@ -3,13 +3,12 @@ import { useI18n } from "@/lib/i18n";
 import { useLocation } from "wouter";
 import { Button } from "./ui/button";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
-
-const OFFICER_ROLES = ["officer", "governor", "committee", "admin"];
+import { isOfficerRole } from "../../../shared/roles";
 
 export function useIsOfficer() {
   const { user } = useAuth();
   const role = (user as any)?.role || "citizen";
-  return OFFICER_ROLES.includes(role);
+  return isOfficerRole(role);
 }
 
 export default function OfficerGuard({ children }: { children: React.ReactNode }) {
@@ -20,7 +19,7 @@ export default function OfficerGuard({ children }: { children: React.ReactNode }
 
   if (loading) return null;
 
-  if (!OFFICER_ROLES.includes(role)) {
+  if (!isOfficerRole(role)) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="flex flex-col items-center gap-6 text-center max-w-md p-8">

@@ -1,0 +1,25 @@
+{
+  "query": "SELECT COUNT(*) as perm_count FROM permissions; SELECT COUNT(*) as rp_count FROM role_permissions; SELECT COUNT(*) as ou_count FROM org_units;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT COUNT(*) as perm_count FROM permissions; SELECT COUNT(*) as rp_count FROM role_permissions; SELECT COUNT(*) as ou_count FROM org_units;",
+  "rows": [
+    {
+      "perm_count": "81"
+    },
+    {
+      "perm_count": "rp_count"
+    },
+    {
+      "perm_count": "427"
+    },
+    {
+      "perm_count": "ou_count"
+    },
+    {
+      "perm_count": "24"
+    }
+  ],
+  "messages": [],
+  "stdout": "perm_count\n81\nrp_count\n427\nou_count\n24\n",
+  "stderr": "",
+  "execution_time_ms": 1950
+}

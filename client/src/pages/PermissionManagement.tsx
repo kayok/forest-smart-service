@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Loader2, Search, Shield, MapPin, Building2, Users, Globe, UserCheck, Filter } from "lucide-react";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
+import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, getRoleColor, ALL_ROLE_IDS } from "../../../shared/roles";
 
 const PROVINCES = [
   "กรุงเทพมหานคร", "กระบี่", "กาญจนบุรี", "กาฬสินธุ์", "กำแพงเพชร",
@@ -29,13 +30,12 @@ const PROVINCES = [
   "อุดรธานี", "อุทัยธานี", "อุตรดิตถ์", "อุบลราชธานี", "อำนาจเจริญ",
 ];
 
-const ROLE_OPTIONS = [
-  { value: "user", labelTh: "ประชาชน", labelEn: "Citizen", color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" },
-  { value: "officer", labelTh: "เจ้าหน้าที่", labelEn: "Officer", color: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300" },
-  { value: "governor", labelTh: "ผู้ว่าราชการ", labelEn: "Governor", color: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300" },
-  { value: "committee", labelTh: "คณะกรรมการ", labelEn: "Committee", color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300" },
-  { value: "admin", labelTh: "ผู้ดูแลระบบ", labelEn: "Admin", color: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300" },
-];
+// Build role options from the centralized ROLE_CATALOG
+const ROLE_OPTIONS = ALL_ROLE_IDS.map(id => {
+  const def = ROLE_CATALOG[id];
+  if (!def) return { value: id, labelTh: id, labelEn: id, color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" };
+  return { value: id, labelTh: def.labelTh, labelEn: def.labelEn, color: def.color };
+});
 
 export default function PermissionManagement() {
   const { language } = useI18n();
@@ -79,8 +79,7 @@ export default function PermissionManagement() {
 
   const stats = useMemo(() => {
     if (!users) return { total: 0, officers: 0, central: 0, provinces: 0 };
-    const officerRoles = ["officer", "governor", "committee", "admin"];
-    const officers = users.filter((u: any) => officerRoles.includes(u.role));
+    const officers = users.filter((u: any) => isOfficerRole(u.role));
     const central = users.filter((u: any) => u.isCentralOfficer);
     const uniqueProvinces = new Set(users.filter((u: any) => u.province).map((u: any) => u.province));
     return { total: users.length, officers: officers.length, central: central.length, provinces: uniqueProvinces.size };
@@ -235,7 +234,7 @@ export default function PermissionManagement() {
                 ) : (
                   filteredUsers.map((u: any) => {
                     const roleOpt = getRoleOption(u.role);
-                    const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(u.role);
+                    const isOfficer = isOfficerRole(u.role);
                     return (
                       <TableRow key={u.id}>
                         <TableCell className="font-medium">{u.name || "—"}</TableCell>
@@ -255,11 +254,11 @@ export default function PermissionManagement() {
                           </span>
                         </TableCell>
                         <TableCell className="text-center">
-                          {isOfficerRole && (
+                          {isOfficer && (
                             <Switch
                               checked={u.isCentralOfficer || false}
                               onCheckedChange={(v) => updateCentral.mutate({ userId: u.id, isCentralOfficer: v })}
-                              disabled={u.role === "admin"}
+                              disabled={isAdminRole(u.role)}
                             />
                           )}
                         </TableCell>
@@ -350,7 +349,7 @@ export default function PermissionManagement() {
               </div>
 
               {/* Central Officer Toggle */}
-              {["officer", "governor", "committee"].includes(editDialog.newRole) && (
+              {isOfficerRole(editDialog.newRole) && !isAdminRole(editDialog.newRole) && (
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                   <div>
                     <p className="text-sm font-medium flex items-center gap-1.5">

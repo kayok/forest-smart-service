@@ -58,7 +58,13 @@ type MenuGroup = {
   items: MenuItem[];
 };
 
-// Officer-only navigation - no citizen items
+// Role-based navigation with IAM SRS v2.1 bindings
+import {
+  USER_MANAGEMENT_ROLES, AUDIT_ROLES, REPORT_ROLES, INSPECTION_ROLES,
+  PERMIT_ROLES, COMMUNICATION_ROLES, BATCH_VERIFY_ROLES, SLA_MONITOR_ROLES,
+  AUTO_ASSIGN_ROLES, SCHEDULED_REPORT_ROLES, OFFICER_DASHBOARD_ROLES,
+} from "../../../shared/roles";
+
 const menuGroups: MenuGroup[] = [
   {
     labelKey: "",
@@ -69,44 +75,44 @@ const menuGroups: MenuGroup[] = [
   {
     labelKey: "nav.officerPanel",
     items: [
-      { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer" },
-      { icon: ScrollText, labelKey: "nav.permits", path: "/permits" },
-      { icon: MapPin, labelKey: "nav.inspections", path: "/inspections" },
+      { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer", roles: OFFICER_DASHBOARD_ROLES },
+      { icon: ScrollText, labelKey: "nav.permits", path: "/permits", roles: PERMIT_ROLES },
+      { icon: MapPin, labelKey: "nav.inspections", path: "/inspections", roles: INSPECTION_ROLES },
     ],
   },
   {
     labelKey: "nav.workflowAutomation",
     items: [
-      { icon: Zap, labelKey: "nav.autoAssign", path: "/officer/auto-assign" },
-      { icon: Clock, labelKey: "nav.slaMonitor", path: "/officer/sla-monitor" },
-      { icon: CheckSquare, labelKey: "nav.batchVerify", path: "/officer/batch-verify" },
+      { icon: Zap, labelKey: "nav.autoAssign", path: "/officer/auto-assign", roles: AUTO_ASSIGN_ROLES },
+      { icon: Clock, labelKey: "nav.slaMonitor", path: "/officer/sla-monitor", roles: SLA_MONITOR_ROLES },
+      { icon: CheckSquare, labelKey: "nav.batchVerify", path: "/officer/batch-verify", roles: BATCH_VERIFY_ROLES },
     ],
   },
   {
     labelKey: "nav.reportsAndAnalytics",
     items: [
-      { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard" },
-      { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports" },
-      { icon: MapPin, labelKey: "nav.inspectionDashboard", path: "/inspections/dashboard" },
-      { icon: FileText, labelKey: "nav.inspectionReport", path: "/inspections/report" },
-      { icon: TrendingUp, labelKey: "nav.officerPerformance", path: "/officer/performance" },
-      { icon: CalendarClock, labelKey: "nav.scheduledReports", path: "/officer/scheduled-reports" },
+      { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard", roles: REPORT_ROLES },
+      { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports", roles: REPORT_ROLES },
+      { icon: MapPin, labelKey: "nav.inspectionDashboard", path: "/inspections/dashboard", roles: INSPECTION_ROLES },
+      { icon: FileText, labelKey: "nav.inspectionReport", path: "/inspections/report", roles: INSPECTION_ROLES },
+      { icon: TrendingUp, labelKey: "nav.officerPerformance", path: "/officer/performance", roles: REPORT_ROLES },
+      { icon: CalendarClock, labelKey: "nav.scheduledReports", path: "/officer/scheduled-reports", roles: SCHEDULED_REPORT_ROLES },
     ],
   },
   {
     labelKey: "nav.communication",
     items: [
-      { icon: MessageCircle, labelKey: "nav.chat", path: "/officer/chat" },
-      { icon: Megaphone, labelKey: "nav.announcements", path: "/officer/announcements" },
-      { icon: Zap, labelKey: "nav.cannedResponses", path: "/officer/canned-responses" },
+      { icon: MessageCircle, labelKey: "nav.chat", path: "/officer/chat", roles: COMMUNICATION_ROLES },
+      { icon: Megaphone, labelKey: "nav.announcements", path: "/officer/announcements", roles: COMMUNICATION_ROLES },
+      { icon: Zap, labelKey: "nav.cannedResponses", path: "/officer/canned-responses", roles: COMMUNICATION_ROLES },
     ],
   },
   {
     labelKey: "nav.systemManagement",
     items: [
-      { icon: Users, labelKey: "nav.userManagement", path: "/admin", roles: ["admin"] },
-      { icon: Shield, labelKey: "nav.rolePermissions", path: "/admin/permissions", roles: ["admin"] },
-      { icon: FileText, labelKey: "nav.auditLog", path: "/admin/audit-log", roles: ["admin"] },
+      { icon: Users, labelKey: "nav.userManagement", path: "/admin", roles: USER_MANAGEMENT_ROLES },
+      { icon: Shield, labelKey: "nav.rolePermissions", path: "/admin/permissions", roles: USER_MANAGEMENT_ROLES },
+      { icon: FileText, labelKey: "nav.auditLog", path: "/admin/audit-log", roles: AUDIT_ROLES },
     ],
   },
 ];

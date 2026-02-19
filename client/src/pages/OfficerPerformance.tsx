@@ -9,6 +9,7 @@ import {
   BarChart3, ChevronDown, ChevronUp, Activity,
 } from "lucide-react";
 import { useState, useMemo } from "react";
+import { isAdminRole } from "../../../shared/roles";
 
 const ACTION_LABELS: Record<string, { th: string; en: string; color: string }> = {
   approve: { th: "อนุมัติ", en: "Approve", color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
@@ -190,7 +191,7 @@ export default function OfficerPerformance() {
                           <p className="font-semibold text-sm">{officer.officerName || "Unknown"}</p>
                           <div className="flex items-center gap-2 mt-0.5">
                             <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                              {officer.role === "admin" ? (language === "th" ? "ผู้ดูแล" : "Admin") : (language === "th" ? "เจ้าหน้าที่" : "Officer")}
+                              {isAdminRole(officer.role) ? (language === "th" ? "ผู้ดูแลระบบ" : "Admin") : (language === "th" ? "เจ้าหน้าที่" : "Officer")}
                             </Badge>
                             {officer.province && (
                               <span className="text-[11px] text-muted-foreground">{officer.province}</span>

@@ -1,0 +1,134 @@
+{
+  "query": "SELECT role, COUNT(*) as cnt FROM users WHERE openId LIKE 'test-%' GROUP BY role ORDER BY role;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT role, COUNT(*) as cnt FROM users WHERE openId LIKE 'test-%' GROUP BY role ORDER BY role;",
+  "rows": [
+    {
+      "role": "citizen",
+      "cnt": "2"
+    },
+    {
+      "role": "officer",
+      "cnt": "2"
+    },
+    {
+      "role": "governor",
+      "cnt": "2"
+    },
+    {
+      "role": "committee",
+      "cnt": "2"
+    },
+    {
+      "role": "admin",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-SYS-ADMIN",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-IAM-ADMIN",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-SEC-ADMIN",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-OPS-ADMIN",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-HQ-PERMIT-POLICY",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-HQ-PERMIT-APPROVER",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-HQ-LAND-POLICY",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-HQ-LEGAL",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-HQ-FINANCE",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-HQ-AUDITOR",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-REG-PERMIT-SUPERVISOR",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-REG-INSPECTION-LEAD",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-REG-FIRE-CONTROL",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-REG-LAND-REVIEWER",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-REG-DIRECTOR",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-REG-SUPERVISOR",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-PROV-PERMIT-RECEIVER",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-PROV-PERMIT-APPROVER",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-PROV-INSPECTOR",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-PROV-FIRE-OFFICER",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-PROV-LAND-REVIEWER",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-PROV-LEGAL",
+      "cnt": "2"
+    },
+    {
+      "role": "RFD-PROV-FINANCE",
+      "cnt": "2"
+    },
+    {
+      "role": "EXT-CITIZEN",
+      "cnt": "2"
+    },
+    {
+      "role": "EXT-BUSINESS-REP",
+      "cnt": "2"
+    },
+    {
+      "role": "EXT-AGENCY-REVIEWER",
+      "cnt": "2"
+    }
+  ],
+  "messages": [],
+  "stdout": "role\tcnt\ncitizen\t2\nofficer\t2\ngovernor\t2\ncommittee\t2\nadmin\t2\nRFD-SYS-ADMIN\t2\nRFD-IAM-ADMIN\t2\nRFD-SEC-ADMIN\t2\nRFD-OPS-ADMIN\t2\nRFD-HQ-PERMIT-POLICY\t2\nRFD-HQ-PERMIT-APPROVER\t2\nRFD-HQ-LAND-POLICY\t2\nRFD-HQ-LEGAL\t2\nRFD-HQ-FINANCE\t2\nRFD-HQ-AUDITOR\t2\nRFD-REG-PERMIT-SUPERVISOR\t2\nRFD-REG-INSPECTION-LEAD\t2\nRFD-REG-FIRE-CONTROL\t2\nRFD-REG-LAND-REVIEWER\t2\nRFD-REG-DIRECTOR\t2\nRFD-REG-SUPERVISOR\t2\nRFD-PROV-PERMIT-RECEIVER\t2\nRFD-PROV-PERMIT-APPROVER\t2\nRFD-PROV-INSPECTOR\t2\nRFD-PROV-FIRE-OFFICER\t2\nRFD-PROV-LAND-REVIEWER\t2\nRFD-PROV-LEGAL\t2\nRFD-PROV-FINANCE\t2\nEXT-CITIZEN\t2\nEXT-BUSINESS-REP\t2\nEXT-AGENCY-REVIEWER\t2\n",
+  "stderr": "",
+  "execution_time_ms": 1573
+}

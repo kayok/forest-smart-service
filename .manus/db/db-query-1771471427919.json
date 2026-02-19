@@ -1,0 +1,22 @@
+{
+  "query": "\nSELECT 'permissions' as tbl, COUNT(*) as cnt FROM permissions\nUNION ALL\nSELECT 'role_permissions', COUNT(*) FROM role_permissions\nUNION ALL\nSELECT 'org_units', COUNT(*) FROM org_units;\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute \nSELECT 'permissions' as tbl, COUNT(*) as cnt FROM permissions\nUNION ALL\nSELECT 'role_permissions', COUNT(*) FROM role_permissions\nUNION ALL\nSELECT 'org_units', COUNT(*) FROM org_units;\n",
+  "rows": [
+    {
+      "tbl": "org_units",
+      "cnt": "24"
+    },
+    {
+      "tbl": "permissions",
+      "cnt": "81"
+    },
+    {
+      "tbl": "role_permissions",
+      "cnt": "427"
+    }
+  ],
+  "messages": [],
+  "stdout": "tbl\tcnt\norg_units\t24\npermissions\t81\nrole_permissions\t427\n",
+  "stderr": "",
+  "execution_time_ms": 1531
+}

@@ -42,6 +42,9 @@ import {
   getCannedResponses, createCannedResponse, updateCannedResponse, deleteCannedResponse,
   getScheduledReportData,
   deleteUser, hardDeleteUser,
+  getAllPermissions, getPermissionsByRole, getAllRolePermissions,
+  grantPermission, revokePermission, checkUserPermission,
+  getAllOrgUnits, getOrgUnitByCode, updateUserOrgUnit,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -51,6 +54,7 @@ import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
+import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
 // In-memory typing status store (auto-expires after 5 seconds)
@@ -119,8 +123,8 @@ export const appRouter = router({
       province: z.string().optional(),
     }).optional()).query(async ({ ctx, input }) => {
       const user = ctx.user as any;
-      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
-      if (isOfficerRole) {
+      const isOfficer = isOfficerRole(user.role);
+      if (isOfficer) {
         return getAllApplicationsFiltered({
           ...input,
           province: input?.province,
@@ -594,8 +598,8 @@ export const appRouter = router({
   dashboard: router({
     stats: protectedProcedure.query(async ({ ctx }) => {
       const user = ctx.user as any;
-      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
-      if (isOfficerRole) {
+      const isOfficer = isOfficerRole(user.role);
+      if (isOfficer) {
         return getDashboardStatsFiltered(
           user.province,
           user.isCentralOfficer || user.role === "admin"
@@ -605,40 +609,40 @@ export const appRouter = router({
     }),
     byServiceType: protectedProcedure.query(async ({ ctx }) => {
       const user = ctx.user as any;
-      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
-      if (isOfficerRole) {
+      const isOfficer = isOfficerRole(user.role);
+      if (isOfficer) {
         return getApplicationsByServiceTypeFiltered(user.province, user.isCentralOfficer || user.role === "admin");
       }
       return getApplicationsByServiceType();
     }),
     monthlyTrend: protectedProcedure.query(async ({ ctx }) => {
       const user = ctx.user as any;
-      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
-      if (isOfficerRole) {
+      const isOfficer = isOfficerRole(user.role);
+      if (isOfficer) {
         return getMonthlyTrendFiltered(user.province, user.isCentralOfficer || user.role === "admin");
       }
       return getMonthlyApplicationTrend();
     }),
     byStatus: protectedProcedure.query(async ({ ctx }) => {
       const user = ctx.user as any;
-      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
-      if (isOfficerRole) {
+      const isOfficer = isOfficerRole(user.role);
+      if (isOfficer) {
         return getReportsByStatusFiltered(user.province, user.isCentralOfficer || user.role === "admin");
       }
       return getReportsByStatus();
     }),
     byProvince: protectedProcedure.query(async ({ ctx }) => {
       const user = ctx.user as any;
-      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
-      if (isOfficerRole) {
+      const isOfficer = isOfficerRole(user.role);
+      if (isOfficer) {
         return getReportsByProvinceFiltered(user.province, user.isCentralOfficer || user.role === "admin");
       }
       return getReportsByProvince();
     }),
     serviceByProvince: protectedProcedure.query(async ({ ctx }) => {
       const user = ctx.user as any;
-      const isOfficerRole = ["officer", "governor", "committee", "admin"].includes(user.role);
-      if (isOfficerRole) {
+      const isOfficer = isOfficerRole(user.role);
+      if (isOfficer) {
         return getServiceByProvinceFiltered(user.province, user.isCentralOfficer || user.role === "admin");
       }
       return getServiceByProvinceFiltered(null, true);
@@ -851,6 +855,61 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => {
       await upsertSystemConfig(input.key, input.value, input.description, ctx.user.id);
       return { success: true };
+    }),
+    // ─── Permission Management ───
+    permissions: adminProcedure.query(async () => {
+      return getAllPermissions();
+    }),
+    rolePermissions: adminProcedure.input(z.object({
+      roleId: z.string(),
+    })).query(async ({ input }) => {
+      return getPermissionsByRole(input.roleId);
+    }),
+    allRolePermissions: adminProcedure.query(async () => {
+      return getAllRolePermissions();
+    }),
+    grantPermission: adminProcedure.input(z.object({
+      roleId: z.string(), permissionCode: z.string(), conditions: z.any().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      await grantPermission(input.roleId, input.permissionCode, input.conditions);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "grant_permission", resource: "role_permission",
+        resourceId: `${input.roleId}:${input.permissionCode}`,
+        details: { roleId: input.roleId, permissionCode: input.permissionCode },
+      });
+      return { success: true };
+    }),
+    revokePermission: adminProcedure.input(z.object({
+      roleId: z.string(), permissionCode: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await revokePermission(input.roleId, input.permissionCode);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "revoke_permission", resource: "role_permission",
+        resourceId: `${input.roleId}:${input.permissionCode}`,
+        details: { roleId: input.roleId, permissionCode: input.permissionCode },
+      });
+      return { success: true };
+    }),
+    // ─── Org Units ───
+    orgUnits: adminProcedure.query(async () => {
+      return getAllOrgUnits();
+    }),
+    updateUserOrgUnit: adminProcedure.input(z.object({
+      userId: z.number(), orgUnitCode: z.string().nullable(), regionCode: z.string().nullable(),
+    })).mutation(async ({ ctx, input }) => {
+      await updateUserOrgUnit(input.userId, input.orgUnitCode, input.regionCode);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_org_unit", resource: "user", resourceId: input.userId.toString(),
+        details: { orgUnitCode: input.orgUnitCode, regionCode: input.regionCode },
+      });
+      return { success: true };
+    }),
+    // ─── Role Catalog ───
+    roleCatalog: adminProcedure.query(async () => {
+      return ROLE_CATALOG;
     }),
   }),
 

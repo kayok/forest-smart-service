@@ -854,3 +854,20 @@
 - [x] Improved mobile sidebar menu items with better lineHeight, boxSizing, and padding
 - [x] Added WebkitTapHighlightColor for better touch feedback on mobile Safari
 - [x] All 198 tests passing across 12 test files
+
+## Phase 111: IAM Overhaul (Excel SRS Compliance)
+
+- [x] Expand user role enum from 5 to 31 roles per IAM SRS v2.1
+- [x] Add orgUnitCode, regionCode fields to users table
+- [x] Create permissions table (81 permissions seeded)
+- [x] Create role_permissions mapping table (seeded)
+- [x] Create org_units reference table (24 org units seeded)
+- [x] Update server routers with new role-based access control (isOfficerRole function)
+- [x] Update permission checking middleware for new roles (adminProcedure expanded)
+- [x] Update DashboardLayout navigation for new role structure (role-based menu groups)
+- [x] Update Admin.tsx user management for new roles (full IAM UI with tier grouping)
+- [x] Update PermissionManagement.tsx for new role/permission structure (ROLE_CATALOG)
+- [x] Bind roles/permissions to all existing system flows (OfficerGuard, Home, Performance)
+- [x] Add legal references (PDPA, Facilitation Act, Forest Act) to shared/roles.ts
+- [x] Create test users (62 users = 31 roles x 2 per role)
+- [ ] Generate Word document with test user credentials

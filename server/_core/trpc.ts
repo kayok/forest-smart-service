@@ -27,11 +27,14 @@ const requireUser = t.middleware(async opts => {
 
 export const protectedProcedure = t.procedure.use(requireUser);
 
+/** Admin roles that can access admin procedures (IAM SRS v2.1) */
+const ADMIN_ROLES = ['admin', 'RFD-SYS-ADMIN', 'RFD-IAM-ADMIN', 'RFD-SEC-ADMIN', 'RFD-OPS-ADMIN'];
+
 export const adminProcedure = t.procedure.use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
 
-    if (!ctx.user || ctx.user.role !== 'admin') {
+    if (!ctx.user || !ADMIN_ROLES.includes(ctx.user.role)) {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
     }
 

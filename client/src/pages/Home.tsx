@@ -11,6 +11,7 @@ import {
   ArrowRight, ChevronRight, Leaf, Mountain,
   Building2, Smartphone, Sun, Moon,
 } from "lucide-react";
+import { isOfficerRole } from "../../../shared/roles";
 import { motion } from "framer-motion";
 
 const fadeUp = { hidden: { opacity: 0, y: 30 }, visible: { opacity: 1, y: 0 } };
@@ -61,7 +62,7 @@ export default function Home() {
             </Button>
             {user ? (
               <div className="flex items-center gap-2">
-                {["officer", "governor", "committee", "admin"].includes((user as any)?.role || "citizen") && (
+                {isOfficerRole((user as any)?.role || "citizen") && (
                   <Button size="sm" variant="outline" onClick={() => setLocation("/officer")} className="border-primary/30 text-primary hover:bg-primary/5">
                     {t("nav.officerPortal")} <ChevronRight className="h-4 w-4 ml-1" />
                   </Button>
