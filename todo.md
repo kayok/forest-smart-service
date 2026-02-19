@@ -965,3 +965,18 @@
 - [x] 4. Chat Bot FAQ: auto-respond to common questions before forwarding to officer
 - [x] 5. Online Status Indicator: green/gray dot with heartbeat every 30s in floating chat
 - [x] 6. Attachment Compression: auto-compress images before upload to save storage
+
+## Phase 121: Expand FAQ Bot Knowledge Base
+
+- [ ] 1. Sync to GitHub
+- [ ] 2. Add permit renewal FAQ (การต่ออายุใบอนุญาต)
+- [ ] 3. Add appeal process FAQ (การอุทธรณ์)
+- [ ] 4. Add specific legal provisions FAQ (ข้อกฎหมายเฉพาะทาง - พ.ร.บ.ป่าไม้, พ.ร.บ.ป่าสงวน)
+- [ ] 5. Add area measurement & land survey FAQ
+- [ ] 6. Add environmental impact assessment FAQ
+- [ ] 7. Add penalty & violation FAQ
+- [ ] 8. Add forest plantation & reforestation FAQ
+- [ ] 9. Add community forest FAQ
+- [ ] 10. Add timber transport & logging permit FAQ
+- [ ] 11. Update FAQ suggestions to show more categories
+- [ ] 12. Update tests for expanded FAQ entries
