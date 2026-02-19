@@ -233,6 +233,7 @@ export async function sendNewMessageNotification(params: {
 }): Promise<boolean> {
   const { receiverId, senderName, conversationKey, messagePreview, applicationId } = params;
   const preview = messagePreview.length > 100 ? messagePreview.slice(0, 100) + "..." : messagePreview;
+  // In-app notification
   await createNotification({
     userId: receiverId,
     type: "system",
@@ -242,5 +243,21 @@ export async function sendNewMessageNotification(params: {
     messageEn: `${senderName} sent you a message: "${preview}"`,
     relatedApplicationId: applicationId,
   });
+  // Push notification (browser)
+  try {
+    const { sendPushNotification } = await import("./webPush");
+    const chatUrl = applicationId
+      ? `/chat/${encodeURIComponent(conversationKey)}`
+      : `/chat/${encodeURIComponent(conversationKey)}`;
+    await sendPushNotification(receiverId, {
+      title: `ข้อความใหม่จาก ${senderName}`,
+      body: preview,
+      icon: "/favicon.ico",
+      url: chatUrl,
+      tag: `chat-${conversationKey}`,
+    });
+  } catch (e) {
+    console.warn("[Chat] Push notification failed:", e);
+  }
   return true;
 }

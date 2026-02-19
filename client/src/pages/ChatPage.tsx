@@ -223,6 +223,24 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
   );
   const { data: participants } = trpc.chat.participants.useQuery({ conversationKey });
 
+  // Heartbeat - update last active every 30 seconds
+  const heartbeatMutation = trpc.chat.heartbeat.useMutation();
+  useEffect(() => {
+    heartbeatMutation.mutate();
+    const interval = setInterval(() => heartbeatMutation.mutate(), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Online status for participants
+  const participantIds = useMemo(() => {
+    if (!participants) return [];
+    return participants.map((p: any) => p.userId).filter((id: number) => id !== userId);
+  }, [participants, userId]);
+  const { data: onlineStatuses } = trpc.chat.onlineStatus.useQuery(
+    { userIds: participantIds },
+    { enabled: participantIds.length > 0, refetchInterval: 15000 }
+  );
+
   // Typing indicator - poll every 2 seconds
   const { data: typingUsers } = trpc.chat.getTyping.useQuery(
     { conversationKey },
@@ -416,9 +434,30 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             {applicationId ? `${isTh ? "คำขอ" : "Application"} #${applicationId}` : conversationKey}
           </h2>
           {participants && participants.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {participants.map((p: any) => p.name || `User #${p.userId}`).join(", ")}
-            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              {participants.filter((p: any) => p.userId !== userId).map((p: any) => {
+                const status = onlineStatuses?.find((s: any) => s.userId === p.userId);
+                const isOnline = status?.isOnline ?? false;
+                const lastSeen = status?.lastActiveAt ? new Date(status.lastActiveAt) : null;
+                const lastSeenText = lastSeen
+                  ? (() => {
+                      const diff = Math.floor((Date.now() - lastSeen.getTime()) / 60000);
+                      if (diff < 1) return isTh ? "ออนไลน์" : "online";
+                      if (diff < 60) return isTh ? `เห็นล่าสุด ${diff} นาทีที่แล้ว` : `last seen ${diff}m ago`;
+                      const hrs = Math.floor(diff / 60);
+                      if (hrs < 24) return isTh ? `เห็นล่าสุด ${hrs} ชั่วโมงที่แล้ว` : `last seen ${hrs}h ago`;
+                      return isTh ? "ไม่ออนไลน์" : "offline";
+                    })()
+                  : (isTh ? "ไม่ทราบสถานะ" : "unknown");
+                return (
+                  <span key={p.userId} className="flex items-center gap-1 text-xs text-muted-foreground" title={lastSeenText}>
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? "bg-green-500" : "bg-gray-300"}`} />
+                    <span className="truncate max-w-[120px]">{p.name || `User #${p.userId}`}</span>
+                    <span className="text-[10px] opacity-70">{isOnline ? (isTh ? "ออนไลน์" : "online") : lastSeenText}</span>
+                  </span>
+                );
+              })}
+            </div>
           )}
         </div>
         <div className="flex items-center gap-1">
@@ -431,6 +470,7 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             {isTh ? "ดูคำขอ" : "View App"}
           </Button>
         )}
+        <ExportPdfButton conversationKey={conversationKey} applicationId={applicationId} isTh={isTh} />
       </div>
 
       {/* Messages */}
@@ -683,5 +723,36 @@ function CannedResponsePicker({ isTh, onSelect }: { isTh: boolean; onSelect: (co
         )}
       </div>
     </div>
+  );
+}
+
+function ExportPdfButton({ conversationKey, applicationId, isTh }: {
+  conversationKey: string; applicationId?: number; isTh: boolean;
+}) {
+  const exportMutation = trpc.chat.exportPdf.useMutation({
+    onSuccess: (data) => {
+      window.open(data.url, "_blank");
+      toast.success(isTh ? "ส่งออก PDF สำเร็จ" : "PDF exported successfully");
+    },
+    onError: (err) => {
+      toast.error(isTh ? "ส่งออก PDF ไม่สำเร็จ" : "PDF export failed", { description: err.message });
+    },
+  });
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={exportMutation.isPending}
+      onClick={() => exportMutation.mutate({ conversationKey, applicationId })}
+      title={isTh ? "ส่งออกประวัติสนทนาเป็น PDF" : "Export chat history as PDF"}
+    >
+      {exportMutation.isPending ? (
+        <Loader2 className="h-4 w-4 animate-spin" />
+      ) : (
+        <Download className="h-4 w-4" />
+      )}
+      <span className="ml-1 hidden sm:inline">PDF</span>
+    </Button>
   );
 }

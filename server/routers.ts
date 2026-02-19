@@ -47,6 +47,7 @@ import {
   getAllPermissions, getPermissionsByRole, getAllRolePermissions,
   grantPermission, revokePermission, checkUserPermission,
   getAllOrgUnits, getOrgUnitByCode, updateUserOrgUnit,
+  updateLastActive, getOfficerOnlineStatus,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -1341,14 +1342,28 @@ export const appRouter = router({
         fileName: input.fileName,
       });
       // Send notification to receiver
+      const msgPreview = input.messageType === "file" ? `📎 ${input.fileName || "ไฟล์แนบ"}` : input.content;
       if (input.receiverId) {
         sendNewMessageNotification({
           receiverId: input.receiverId,
           senderName: ctx.user.name || "ผู้ใช้",
           conversationKey: input.conversationKey,
-          messagePreview: input.messageType === "file" ? `📎 ${input.fileName || "ไฟล์แนบ"}` : input.content,
+          messagePreview: msgPreview,
           applicationId: input.applicationId,
         }).catch(e => console.warn("[Chat] Failed to send message notification:", e));
+      } else if (input.applicationId && !isOfficerRole(role)) {
+        // Citizen sending without explicit receiver - notify assigned officer
+        getApplicationById(input.applicationId).then(app => {
+          if (app?.currentOfficerId) {
+            sendNewMessageNotification({
+              receiverId: app.currentOfficerId,
+              senderName: ctx.user.name || "ประชาชน",
+              conversationKey: input.conversationKey,
+              messagePreview: msgPreview,
+              applicationId: input.applicationId,
+            }).catch(e => console.warn("[Chat] Failed to notify assigned officer:", e));
+          }
+        }).catch(() => {});
       }
       return { id: msgId };
     }),
@@ -1468,6 +1483,42 @@ export const appRouter = router({
         details: { subject: input.subject, recipientCount: sentCount },
       });
       return { success: true, sentCount };
+    }),
+
+    exportPdf: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+      applicationId: z.number().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      const role = user.role || "citizen";
+      // Officers must have access to the conversation's province
+      if (isOfficerRole(role) && !user.isCentralOfficer && role !== "admin") {
+        const canAccess = await canOfficerAccessConversation(input.conversationKey, user.province, false);
+        if (!canAccess) throw new TRPCError({ code: "FORBIDDEN", message: "คุณไม่มีสิทธิ์เข้าถึงการสนทนานี้" });
+      }
+      const { generateChatPdf } = await import("./chatPdfExport");
+      const pdfBuffer = await generateChatPdf({
+        conversationKey: input.conversationKey,
+        applicationId: input.applicationId,
+        exportedBy: ctx.user.name || "ผู้ใช้",
+      });
+      // Upload to S3
+      const { storagePut } = await import("./storage");
+      const timestamp = Date.now();
+      const fileKey = `chat-exports/chat-${input.conversationKey}-${timestamp}.pdf`;
+      const { url } = await storagePut(fileKey, pdfBuffer, "application/pdf");
+      return { url, fileName: `chat-${input.conversationKey}-${timestamp}.pdf` };
+    }),
+
+    heartbeat: protectedProcedure.mutation(async ({ ctx }) => {
+      await updateLastActive(ctx.user.id);
+      return { success: true };
+    }),
+
+    onlineStatus: protectedProcedure.input(z.object({
+      userIds: z.array(z.number()).max(50),
+    })).query(async ({ input }) => {
+      return getOfficerOnlineStatus(input.userIds);
     }),
   }),
 

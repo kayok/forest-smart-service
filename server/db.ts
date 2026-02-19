@@ -1662,3 +1662,26 @@ export async function reviewRoleChangeRequest(id: number, data: {
 }
 
 
+
+// ─── Online Status Tracking ───
+
+export async function updateLastActive(userId: number) {
+  const db = await getDb(); if (!db) return;
+  await db.update(users).set({ lastActiveAt: new Date() }).where(eq(users.id, userId));
+}
+
+export async function getOfficerOnlineStatus(officerIds: number[]): Promise<Array<{ userId: number; lastActiveAt: Date | null; isOnline: boolean }>> {
+  const db = await getDb(); if (!db) return [];
+  if (officerIds.length === 0) return [];
+  const result = await db.select({
+    id: users.id,
+    lastActiveAt: users.lastActiveAt,
+  }).from(users).where(inArray(users.id, officerIds));
+  const now = Date.now();
+  const ONLINE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
+  return result.map(u => ({
+    userId: u.id,
+    lastActiveAt: u.lastActiveAt,
+    isOnline: u.lastActiveAt ? (now - u.lastActiveAt.getTime()) < ONLINE_THRESHOLD : false,
+  }));
+}
