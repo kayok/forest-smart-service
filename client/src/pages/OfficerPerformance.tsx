@@ -9,7 +9,7 @@ import {
   BarChart3, ChevronDown, ChevronUp, Activity,
 } from "lucide-react";
 import { useState, useMemo } from "react";
-import { isAdminRole } from "../../../shared/roles";
+import { isAdminRole } from "@shared/roles";
 
 const ACTION_LABELS: Record<string, { th: string; en: string; color: string }> = {
   approve: { th: "อนุมัติ", en: "Approve", color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },

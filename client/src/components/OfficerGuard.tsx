@@ -3,7 +3,7 @@ import { useI18n } from "@/lib/i18n";
 import { useLocation } from "wouter";
 import { Button } from "./ui/button";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
-import { isOfficerRole } from "../../../shared/roles";
+import { isOfficerRole } from "@shared/roles";
 
 export function useIsOfficer() {
   const { user } = useAuth();

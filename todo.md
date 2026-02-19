@@ -870,4 +870,5 @@
 - [x] Bind roles/permissions to all existing system flows (OfficerGuard, Home, Performance)
 - [x] Add legal references (PDPA, Facilitation Act, Forest Act) to shared/roles.ts
 - [x] Create test users (62 users = 31 roles x 2 per role)
-- [ ] Generate Word document with test user credentials
+- [x] Generate Word document with test user credentials
+- [x] Fix @shared alias imports for all client-side files (6 files fixed)

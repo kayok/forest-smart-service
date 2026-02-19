@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useState, useMemo, useCallback } from "react";
 import { toast } from "sonner";
-import { ROLE_CATALOG, getRoleLabel, getRoleColor, getRolesByTier, isOfficerRole, isAdminRole, ALL_ROLE_IDS, LEGACY_ROLE_IDS, type RoleTier } from "../../../shared/roles";
+import { ROLE_CATALOG, getRoleLabel, getRoleColor, getRolesByTier, isOfficerRole, isAdminRole, ALL_ROLE_IDS, LEGACY_ROLE_IDS, type RoleTier } from "@shared/roles";
 
 const PROVINCES = [
   "กรุงเทพมหานคร", "กระบี่", "กาญจนบุรี", "กาฬสินธุ์", "กำแพงเพชร",

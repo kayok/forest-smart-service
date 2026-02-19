@@ -11,7 +11,7 @@ import {
   ArrowRight, ChevronRight, Leaf, Mountain,
   Building2, Smartphone, Sun, Moon,
 } from "lucide-react";
-import { isOfficerRole } from "../../../shared/roles";
+import { isOfficerRole } from "@shared/roles";
 import { motion } from "framer-motion";
 
 const fadeUp = { hidden: { opacity: 0, y: 30 }, visible: { opacity: 1, y: 0 } };

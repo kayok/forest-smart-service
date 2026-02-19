@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Loader2, Search, Shield, MapPin, Building2, Users, Globe, UserCheck, Filter } from "lucide-react";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
-import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, getRoleColor, ALL_ROLE_IDS } from "../../../shared/roles";
+import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, getRoleColor, ALL_ROLE_IDS } from "@shared/roles";
 
 const PROVINCES = [
   "กรุงเทพมหานคร", "กระบี่", "กาญจนบุรี", "กาฬสินธุ์", "กำแพงเพชร",
