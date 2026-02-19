@@ -109,6 +109,7 @@ const menuGroups: MenuGroup[] = [
       { icon: Shield, labelKey: "nav.rolePermissions", path: "/admin/permissions", roles: USER_MANAGEMENT_ROLES },
       { icon: FileText, labelKey: "nav.auditLog", path: "/admin/audit-log", roles: AUDIT_ROLES },
       { icon: ShieldAlert, labelKey: "nav.securityAudit", path: "/admin/security-audit", roles: AUDIT_ROLES },
+      { icon: Bot, labelKey: "nav.faqManagement", path: "/admin/faq", roles: USER_MANAGEMENT_ROLES },
     ],
   },
 ];

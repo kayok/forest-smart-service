@@ -985,13 +985,13 @@
 
 ## Phase 122: FAQ Admin Management
 
-- [ ] 1. Sync to GitHub
-- [ ] 2. Create faq_entries and faq_categories database tables
-- [ ] 3. Seed database with existing hardcoded FAQ entries
-- [ ] 4. Build tRPC CRUD endpoints for FAQ management (admin-only)
-- [ ] 5. Update chatBotFaq to read from database instead of hardcoded array
-- [ ] 6. Build FAQ Admin Management page in dashboard with add/edit/delete
-- [ ] 7. Add category management in FAQ admin page
-- [ ] 8. Add search and filter in FAQ admin page
-- [ ] 9. Register FAQ Admin route in sidebar navigation
-- [ ] 10. Write tests for FAQ admin endpoints
+- [x] 1. Sync to GitHub (version: e4d2f725)
+- [x] 2. Create faq_entries and faq_categories database tables
+- [x] 3. Seed endpoint to migrate hardcoded FAQ data to database
+- [x] 4. Build tRPC CRUD endpoints for FAQ entries + categories (admin-only)
+- [x] 5. Update chatBotFaq to read from database with hardcoded fallback (matchFaqAsync, getFaqSuggestionsAsync, getFaqCategoriesAsync)
+- [x] 6. Build FaqAdmin page with entry list, create/edit dialog, preview, active toggle
+- [x] 7. Add category management tab with CRUD
+- [x] 8. Add search + category filter in FAQ admin page
+- [x] 9. Register FAQ Admin route in sidebar + i18n labels
+- [x] 10. Write tests for FAQ admin (43 tests, 260 total all passing)

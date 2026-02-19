@@ -5,6 +5,8 @@ import {
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
+  faqCategories, faqEntries,
+  type InsertFaqCategory, type InsertFaqEntry,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -1717,4 +1719,116 @@ export async function deleteInspectionAttachment(id: number, userId: number) {
   if (!rows[0] || rows[0].uploadedById !== userId) return false;
   await db.delete(inspectionAttachments).where(eq(inspectionAttachments.id, id));
   return true;
+}
+
+// ─── FAQ Categories ───
+
+export async function getAllFaqCategories(activeOnly = false) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = activeOnly ? eq(faqCategories.isActive, true) : undefined;
+  return db.select().from(faqCategories).where(conditions).orderBy(asc(faqCategories.sortOrder), asc(faqCategories.id));
+}
+
+export async function createFaqCategory(data: InsertFaqCategory) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(faqCategories).values(data);
+}
+
+export async function updateFaqCategory(id: number, data: Partial<InsertFaqCategory>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(faqCategories).set(data).where(eq(faqCategories.id, id));
+}
+
+export async function deleteFaqCategory(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  // Check if any entries use this category
+  const cat = await db.select().from(faqCategories).where(eq(faqCategories.id, id)).limit(1);
+  if (!cat[0]) throw new Error("Category not found");
+  const entriesUsingCat = await db.select({ count: count() }).from(faqEntries).where(eq(faqEntries.categoryCode, cat[0].code));
+  if (entriesUsingCat[0]?.count > 0) {
+    throw new Error(`Cannot delete category: ${entriesUsingCat[0].count} FAQ entries are using it`);
+  }
+  await db.delete(faqCategories).where(eq(faqCategories.id, id));
+}
+
+// ─── FAQ Entries ───
+
+export async function getAllFaqEntries(activeOnly = false) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = activeOnly ? eq(faqEntries.isActive, true) : undefined;
+  return db.select().from(faqEntries).where(conditions).orderBy(asc(faqEntries.sortOrder), asc(faqEntries.id));
+}
+
+export async function getFaqEntriesByCategory(categoryCode: string, activeOnly = false) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = activeOnly
+    ? and(eq(faqEntries.categoryCode, categoryCode), eq(faqEntries.isActive, true))
+    : eq(faqEntries.categoryCode, categoryCode);
+  return db.select().from(faqEntries).where(conditions).orderBy(asc(faqEntries.sortOrder), asc(faqEntries.id));
+}
+
+export async function createFaqEntry(data: InsertFaqEntry) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(faqEntries).values(data);
+}
+
+export async function updateFaqEntry(id: number, data: Partial<InsertFaqEntry>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(faqEntries).set(data).where(eq(faqEntries.id, id));
+}
+
+export async function deleteFaqEntry(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(faqEntries).where(eq(faqEntries.id, id));
+}
+
+export async function searchFaqEntries(query: string) {
+  const db = await getDb();
+  if (!db) return [];
+  const term = `%${query}%`;
+  return db.select().from(faqEntries).where(
+    or(
+      like(faqEntries.questionTh, term),
+      like(faqEntries.questionEn, term),
+      like(faqEntries.faqId, term),
+    )
+  ).orderBy(asc(faqEntries.sortOrder), asc(faqEntries.id));
+}
+
+// ─── FAQ Seed (migrate hardcoded data to DB) ───
+
+export async function seedFaqData(categories: { code: string; labelTh: string; labelEn: string; sortOrder: number }[], entries: InsertFaqEntry[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  // Check if already seeded
+  const existingCats = await db.select({ count: count() }).from(faqCategories);
+  if (existingCats[0]?.count > 0) return { seeded: false, message: "Already seeded" };
+
+  // Insert categories
+  for (const cat of categories) {
+    await db.insert(faqCategories).values({
+      code: cat.code,
+      labelTh: cat.labelTh,
+      labelEn: cat.labelEn,
+      sortOrder: cat.sortOrder,
+      isActive: true,
+    });
+  }
+
+  // Insert entries
+  for (const entry of entries) {
+    await db.insert(faqEntries).values(entry);
+  }
+
+  return { seeded: true, message: `Seeded ${categories.length} categories and ${entries.length} entries` };
 }

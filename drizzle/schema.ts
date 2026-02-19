@@ -409,3 +409,37 @@ export const roleChangeRequests = mysqlTable("role_change_requests", {
   reviewedAt: timestamp("reviewedAt"),
 });
 export type RoleChangeRequest = typeof roleChangeRequests.$inferSelect;
+
+// ─── FAQ Categories ───
+export const faqCategories = mysqlTable("faq_categories", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 50 }).notNull().unique(),
+  labelTh: varchar("labelTh", { length: 255 }).notNull(),
+  labelEn: varchar("labelEn", { length: 255 }).notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type FaqCategory = typeof faqCategories.$inferSelect;
+export type InsertFaqCategory = typeof faqCategories.$inferInsert;
+
+// ─── FAQ Entries ───
+export const faqEntries = mysqlTable("faq_entries", {
+  id: int("id").autoincrement().primaryKey(),
+  faqId: varchar("faqId", { length: 100 }).notNull().unique(),
+  categoryCode: varchar("categoryCode", { length: 50 }).notNull(),
+  questionTh: text("questionTh").notNull(),
+  questionEn: text("questionEn").notNull(),
+  answerTh: text("answerTh").notNull(),
+  answerEn: text("answerEn").notNull(),
+  keywords: json("keywords").notNull(), // string[]
+  sortOrder: int("sortOrder").default(0).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdBy: int("createdBy"),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type FaqEntry = typeof faqEntries.$inferSelect;
+export type InsertFaqEntry = typeof faqEntries.$inferInsert;

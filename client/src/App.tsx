@@ -39,6 +39,7 @@ import OfficerPerformance from "./pages/OfficerPerformance";
 import CannedResponses from "./pages/CannedResponses";
 import ScheduledReports from "./pages/ScheduledReports";
 import SecurityAuditDashboard from "./pages/SecurityAuditDashboard";
+import FaqAdmin from "./pages/FaqAdmin";
 import ReportsHub from "./pages/ReportsHub";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -101,6 +102,7 @@ function Router() {
       <Route path={"/admin/permissions"}>{() => <OfficerRoute component={PermissionManagement} />}</Route>
       <Route path={"/admin/audit-log"}>{() => <OfficerRoute component={AuditLog} />}</Route>
       <Route path={"/admin/security-audit"}>{() => <OfficerRoute component={SecurityAuditDashboard} />}</Route>
+      <Route path={"/admin/faq"}>{() => <OfficerRoute component={FaqAdmin} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/inspections/report"}>{() => <OfficerRoute component={ReportsHub} />}</Route>

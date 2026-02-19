@@ -1,10 +1,12 @@
 /**
  * Chat Bot FAQ System
  * Auto-responds to common questions before routing to human officers.
- * Uses keyword matching for instant FAQ responses and LLM for complex questions.
+ * Uses database entries with hardcoded fallback, keyword matching for instant FAQ responses,
+ * and LLM for complex questions.
  */
 
 import { invokeLLM } from "./_core/llm";
+import { getAllFaqEntries, getAllFaqCategories } from "./db";
 
 export type FaqEntry = {
   id: string;
@@ -17,7 +19,7 @@ export type FaqEntry = {
 };
 
 /**
- * Pre-defined FAQ entries covering common citizen questions
+ * Pre-defined FAQ entries (hardcoded fallback when DB is empty)
  * Organized by category for better management and display
  */
 export const FAQ_ENTRIES: FaqEntry[] = [
@@ -93,6 +95,35 @@ You can select the service you need from the "New Application" page.`,
 The system will show the required document list based on your selected service type.`,
   },
   {
+    id: "how-to-apply",
+    category: "general",
+    keywords: ["ยื่น", "สมัคร", "เริ่ม", "ขั้นตอน", "apply", "start", "how to", "step", "วิธี", "ทำอย่างไร"],
+    questionTh: "ขั้นตอนการยื่นคำขอมีอย่างไร?",
+    questionEn: "What are the steps to submit an application?",
+    answerTh: `📝 **ขั้นตอนการยื่นคำขอ:**
+
+1. **เข้าสู่ระบบ** - ลงชื่อเข้าใช้ด้วยบัญชีของคุณ
+2. **เลือกบริการ** - คลิก "ยื่นคำขอใหม่" แล้วเลือกประเภทบริการ
+3. **กรอกข้อมูล** - กรอกข้อมูลผู้ยื่น ข้อมูลพื้นที่ และวัตถุประสงค์
+4. **แนบเอกสาร** - อัปโหลดเอกสารที่จำเป็นตามประเภทบริการ
+5. **ตรวจสอบ** - ตรวจสอบข้อมูลทั้งหมดก่อนยื่น
+6. **ยื่นคำขอ** - กดปุ่ม "ยื่นคำขอ"
+7. **ติดตามสถานะ** - ตรวจสอบสถานะได้ที่ "คำขอของฉัน"
+
+💡 คุณสามารถบันทึกร่างและกลับมาแก้ไขทีหลังได้`,
+    answerEn: `📝 **Application steps:**
+
+1. **Sign in** - Log in with your account
+2. **Select service** - Click "New Application" and choose the service type
+3. **Fill in details** - Enter applicant info, area details, and purpose
+4. **Attach documents** - Upload required documents for the service type
+5. **Review** - Check all information before submitting
+6. **Submit** - Click the "Submit" button
+7. **Track status** - Check status at "My Applications"
+
+💡 You can save a draft and come back to edit later.`,
+  },
+  {
     id: "application-status",
     category: "general",
     keywords: ["สถานะ", "ติดตาม", "ตรวจสอบ", "คำขอ", "status", "track", "check", "application", "ดำเนินการ", "ถึงไหน"],
@@ -124,7 +155,7 @@ The system will send notifications when the status changes.`,
   {
     id: "fees-payment",
     category: "general",
-    keywords: ["ค่าธรรมเนียม", "ชำระเงิน", "จ่าย", "เงิน", "fee", "payment", "pay", "cost", "price", "ค่าภาคหลวง", "PromptPay", "QR"],
+    keywords: ["ค่าธรรมเนียม", "ชำระเงิน", "จ่าย", "เงิน", "fee", "payment", "pay", "cost", "price", "PromptPay", "QR"],
     questionTh: "ค่าธรรมเนียมเท่าไหร่ และชำระอย่างไร?",
     questionEn: "How much are the fees and how to pay?",
     answerTh: `💰 **ค่าธรรมเนียม** แตกต่างตามประเภทบริการ:
@@ -163,27 +194,21 @@ The system will send notifications when the status changes.`,
     answerTh: `⏱️ **ระยะเวลาดำเนินการ** ขึ้นอยู่กับประเภทบริการ:
 
 - **ม.4(1) กรุงเทพฯ:** ประมาณ 30-45 วันทำการ
-- **ม.4(1) ภูมิภาค:** ประมาณ 45-60 วันทำการ (ผ่านผู้ว่าฯ)
+- **ม.4(1) ภูมิภาค:** ประมาณ 45-60 วันทำการ
 - **ม.13/1:** ประมาณ 30 วันทำการ
 - **ม.16, 17, 18:** ประมาณ 45-90 วันทำการ
 - **ม.20:** ประมาณ 30-60 วันทำการ
 
-📌 **หมายเหตุ:**
-- ระยะเวลาอาจเพิ่มขึ้นหากต้องขอเอกสารเพิ่มเติม
-- ระบบมี SLA monitoring เพื่อติดตามการดำเนินการ
-- คุณจะได้รับแจ้งเตือนทุกครั้งที่สถานะเปลี่ยนแปลง`,
+📌 ระยะเวลาอาจเพิ่มขึ้นหากต้องขอเอกสารเพิ่มเติม`,
     answerEn: `⏱️ **Processing time** depends on the service type:
 
 - **Sec.4(1) Bangkok:** Approximately 30-45 business days
-- **Sec.4(1) Regional:** Approximately 45-60 business days (via Governor)
+- **Sec.4(1) Regional:** Approximately 45-60 business days
 - **Sec.13/1:** Approximately 30 business days
 - **Sec.16, 17, 18:** Approximately 45-90 business days
 - **Sec.20:** Approximately 30-60 business days
 
-📌 **Notes:**
-- Processing time may increase if additional documents are requested
-- The system has SLA monitoring to track processing
-- You will be notified whenever the status changes`,
+📌 Processing time may increase if additional documents are requested.`,
   },
   {
     id: "contact-officer",
@@ -193,61 +218,17 @@ The system will send notifications when the status changes.`,
     questionEn: "How can I contact an officer?",
     answerTh: `คุณสามารถติดต่อเจ้าหน้าที่ได้หลายช่องทาง:
 
-💬 **แชทในระบบ:**
-- คลิกปุ่ม "แชทกับเจ้าหน้าที่" ที่มุมขวาล่าง
-- เจ้าหน้าที่จะตอบกลับในเวลาทำการ (จ.-ศ. 8:30-16:30)
-
-📱 **ช่องทางอื่น:**
-- กรมป่าไม้: 02-561-4292-3
-- สายด่วน: 1310 กด 3
-- อีเมล: forest@mnre.go.th
-- เว็บไซต์: www.forest.go.th
-
-🕐 **เวลาทำการ:** จันทร์-ศุกร์ 8:30-16:30 น. (ยกเว้นวันหยุดราชการ)`,
+💬 **แชทในระบบ:** คลิกปุ่ม "แชทกับเจ้าหน้าที่" ที่มุมขวาล่าง
+📱 **โทรศัพท์:** กรมป่าไม้ 02-561-4292-3, สายด่วน 1310 กด 3
+📧 **อีเมล:** forest@mnre.go.th
+🕐 **เวลาทำการ:** จันทร์-ศุกร์ 8:30-16:30 น.`,
     answerEn: `You can contact officers through several channels:
 
-💬 **In-system chat:**
-- Click the "Chat with Officer" button at the bottom right
-- Officers will respond during business hours (Mon-Fri 8:30-16:30)
-
-📱 **Other channels:**
-- Royal Forest Department: 02-561-4292-3
-- Hotline: 1310 press 3
-- Email: forest@mnre.go.th
-- Website: www.forest.go.th
-
-🕐 **Business hours:** Monday-Friday 8:30-16:30 (except public holidays)`,
+💬 **In-system chat:** Click "Chat with Officer" at bottom right
+📱 **Phone:** Royal Forest Department 02-561-4292-3, Hotline 1310 press 3
+📧 **Email:** forest@mnre.go.th
+🕐 **Business hours:** Monday-Friday 8:30-16:30`,
   },
-  {
-    id: "how-to-apply",
-    category: "general",
-    keywords: ["ยื่น", "สมัคร", "เริ่ม", "ขั้นตอน", "apply", "start", "how to", "step", "วิธี", "ทำอย่างไร"],
-    questionTh: "ขั้นตอนการยื่นคำขอมีอย่างไร?",
-    questionEn: "What are the steps to submit an application?",
-    answerTh: `📝 **ขั้นตอนการยื่นคำขอ:**
-
-1. **เข้าสู่ระบบ** - ลงชื่อเข้าใช้ด้วยบัญชีของคุณ
-2. **เลือกบริการ** - คลิก "ยื่นคำขอใหม่" แล้วเลือกประเภทบริการ
-3. **กรอกข้อมูล** - กรอกข้อมูลผู้ยื่น ข้อมูลพื้นที่ และวัตถุประสงค์
-4. **แนบเอกสาร** - อัปโหลดเอกสารที่จำเป็นตามประเภทบริการ
-5. **ตรวจสอบ** - ตรวจสอบข้อมูลทั้งหมดก่อนยื่น
-6. **ยื่นคำขอ** - กดปุ่ม "ยื่นคำขอ"
-7. **ติดตามสถานะ** - ตรวจสอบสถานะได้ที่ "คำขอของฉัน"
-
-💡 คุณสามารถบันทึกร่างและกลับมาแก้ไขทีหลังได้`,
-    answerEn: `📝 **Application steps:**
-
-1. **Sign in** - Log in with your account
-2. **Select service** - Click "New Application" and choose the service type
-3. **Fill in details** - Enter applicant info, area details, and purpose
-4. **Attach documents** - Upload required documents for the service type
-5. **Review** - Check all information before submitting
-6. **Submit** - Click the "Submit" button
-7. **Track status** - Check status at "My Applications"
-
-💡 You can save a draft and come back to edit later.`,
-  },
-
   // ─── Category: Permit Renewal ───
   {
     id: "permit-renewal",
@@ -257,814 +238,450 @@ The system will send notifications when the status changes.`,
     questionEn: "What to do when a permit expires?",
     answerTh: `📋 **การต่ออายุใบอนุญาต:**
 
-ใบอนุญาตแต่ละประเภทมีอายุแตกต่างกัน:
-- **ม.4(1):** อายุไม่เกิน 5 ปี
-- **ม.16:** อายุไม่เกิน 30 ปี (ตามวัตถุประสงค์)
-- **ม.18:** อายุไม่เกิน 30 ปี
-- **ม.20:** อายุไม่เกิน 30 ปี
+อายุใบอนุญาต: ม.4(1) ไม่เกิน 5 ปี, ม.16/18/20 ไม่เกิน 30 ปี
 
-🔔 **ระบบแจ้งเตือนอัตโนมัติ:**
-- แจ้งเตือนล่วงหน้า **90, 60, และ 30 วัน** ก่อนหมดอายุ
-- ผ่านการแจ้งเตือนในระบบและอีเมล
+🔔 ระบบแจ้งเตือนล่วงหน้า 90, 60, 30 วัน
 
-📝 **ขั้นตอนการต่ออายุ:**
-1. ยื่นคำขอต่ออายุ**ก่อน**ใบอนุญาตหมดอายุ
-2. เลือกประเภทบริการเดิม แล้วระบุว่าเป็น "ต่ออายุ"
-3. แนบใบอนุญาตเดิมเป็นเอกสารประกอบ
-4. ชำระค่าธรรมเนียมต่ออายุ
+📝 **ขั้นตอน:** ยื่นคำขอต่ออายุ**ก่อน**หมดอายุ → เลือกประเภทเดิม → แนบใบอนุญาตเดิม → ชำระค่าธรรมเนียม
 
-⚠️ **สำคัญ:** หากใบอนุญาตหมดอายุแล้ว จะต้องยื่นคำขอใหม่ทั้งหมด ไม่สามารถต่ออายุย้อนหลังได้`,
+⚠️ หากหมดอายุแล้ว ต้องยื่นคำขอใหม่ทั้งหมด`,
     answerEn: `📋 **Permit Renewal:**
 
-Each permit type has a different validity period:
-- **Sec.4(1):** Up to 5 years
-- **Sec.16:** Up to 30 years (depending on purpose)
-- **Sec.18:** Up to 30 years
-- **Sec.20:** Up to 30 years
+Validity: Sec.4(1) up to 5 years, Sec.16/18/20 up to 30 years
 
-🔔 **Automatic reminders:**
-- Notifications sent **90, 60, and 30 days** before expiration
-- Via in-system notifications and email
+🔔 Automatic reminders 90, 60, 30 days before expiration
 
-📝 **Renewal steps:**
-1. Submit a renewal application **before** the permit expires
-2. Select the same service type and indicate "Renewal"
-3. Attach the original permit as a supporting document
-4. Pay the renewal fee
+📝 **Steps:** Submit renewal **before** expiry → Select same type → Attach old permit → Pay fee
 
-⚠️ **Important:** If the permit has already expired, you must submit a completely new application. Retroactive renewal is not possible.`,
+⚠️ If already expired, must submit a completely new application.`,
   },
   {
     id: "permit-renewal-conditions",
     category: "renewal",
-    keywords: ["เงื่อนไข", "ต่ออายุ", "condition", "renewal", "ข้อกำหนด", "คุณสมบัติ", "ต่อได้ไหม"],
+    keywords: ["เงื่อนไข", "คุณสมบัติ", "ต่ออายุ", "condition", "eligibility", "qualify", "ข้อกำหนด", "หลักเกณฑ์"],
     questionTh: "เงื่อนไขการต่ออายุใบอนุญาตมีอะไรบ้าง?",
     questionEn: "What are the conditions for permit renewal?",
-    answerTh: `📌 **เงื่อนไขการต่ออายุใบอนุญาต:**
+    answerTh: `✅ **เงื่อนไขการต่ออายุ:**
 
-✅ **ผู้ขอต้องมีคุณสมบัติ:**
-- เป็นผู้ถือใบอนุญาตเดิม หรือผู้รับมอบอำนาจ
-- ไม่เคยถูกเพิกถอนใบอนุญาตจากการกระทำผิด
-- ปฏิบัติตามเงื่อนไขในใบอนุญาตเดิมครบถ้วน
-- ไม่มีหนี้ค้างชำระค่าภาคหลวงหรือค่าตอบแทน
+1. ใบอนุญาตเดิม**ยังไม่หมดอายุ**
+2. ปฏิบัติตามเงื่อนไขใบอนุญาตเดิมครบถ้วน
+3. ไม่มีการฝ่าฝืนกฎหมายป่าไม้
+4. ชำระค่าภาคหลวง/ค่าตอบแทนครบถ้วน
+5. ผ่านการตรวจสอบพื้นที่ (กรณีจำเป็น)
 
-📋 **เอกสารเพิ่มเติมสำหรับต่ออายุ:**
-- สำเนาใบอนุญาตเดิม
-- รายงานผลการดำเนินงานตามใบอนุญาตเดิม
-- แผนการดำเนินงานในระยะต่อไป
-- หลักฐานการชำระค่าภาคหลวง/ค่าตอบแทนครบถ้วน
+📌 ยื่นคำขอล่วงหน้าอย่างน้อย 90 วัน`,
+    answerEn: `✅ **Renewal conditions:**
 
-⏰ **กำหนดเวลา:** ยื่นคำขอต่ออายุอย่างน้อย **90 วัน** ก่อนใบอนุญาตหมดอายุ`,
-    answerEn: `📌 **Conditions for permit renewal:**
+1. Current permit **not yet expired**
+2. Full compliance with original permit conditions
+3. No forest law violations
+4. All royalties/compensation paid in full
+5. Site inspection passed (if required)
 
-✅ **Applicant must:**
-- Be the original permit holder or authorized representative
-- Have no history of permit revocation due to violations
-- Have fully complied with all conditions of the original permit
-- Have no outstanding royalty or compensation payments
-
-📋 **Additional documents for renewal:**
-- Copy of the original permit
-- Report on activities under the original permit
-- Plan for the next period
-- Proof of full royalty/compensation payments
-
-⏰ **Deadline:** Submit renewal application at least **90 days** before permit expiration.`,
+📌 Submit renewal at least 90 days in advance.`,
   },
-
-  // ─── Category: Appeal Process ───
+  // ─── Category: Appeal ───
   {
     id: "appeal-process",
     category: "appeal",
-    keywords: ["อุทธรณ์", "ร้องเรียน", "appeal", "complaint", "ไม่เห็นด้วย", "คัดค้าน", "ปฏิเสธ", "reject", "ถูกปฏิเสธ", "ไม่อนุมัติ"],
-    questionTh: "ถูกปฏิเสธคำขอ สามารถอุทธรณ์ได้อย่างไร?",
+    keywords: ["อุทธรณ์", "ปฏิเสธ", "ไม่อนุมัติ", "appeal", "reject", "denied", "คัดค้าน", "ไม่เห็นด้วย"],
+    questionTh: "คำขอถูกปฏิเสธ จะอุทธรณ์ได้อย่างไร?",
     questionEn: "How to appeal a rejected application?",
     answerTh: `⚖️ **การอุทธรณ์คำสั่งปฏิเสธ:**
 
-หากคำขอถูกปฏิเสธ คุณมีสิทธิ์อุทธรณ์ตามกฎหมาย:
+ตาม พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง พ.ศ.2539:
 
-📝 **ขั้นตอนการอุทธรณ์:**
-1. **ยื่นอุทธรณ์ภายใน 15 วัน** นับจากวันที่ได้รับแจ้งผลการพิจารณา
-2. ทำหนังสืออุทธรณ์ระบุเหตุผลที่ไม่เห็นด้วย พร้อมหลักฐานสนับสนุน
-3. ยื่นต่อ**ผู้บังคับบัญชาเหนือขึ้นไปหนึ่งชั้น**ของผู้ออกคำสั่ง
-4. ผู้พิจารณาอุทธรณ์จะพิจารณาภายใน **30 วัน**
+📝 **ขั้นตอน:**
+1. ยื่นอุทธรณ์ภายใน **15 วัน** นับจากวันที่ได้รับแจ้ง
+2. ยื่นต่อเจ้าหน้าที่ผู้ทำคำสั่ง
+3. แนบเอกสารหลักฐานเพิ่มเติม
+4. รอผลพิจารณาภายใน 30 วัน
 
-📋 **เอกสารที่ต้องใช้:**
-- หนังสืออุทธรณ์ (ระบุเลขที่คำขอ วันที่ถูกปฏิเสธ เหตุผลอุทธรณ์)
-- สำเนาหนังสือแจ้งผลการปฏิเสธ
-- หลักฐานเพิ่มเติมที่สนับสนุนคำขอ
-- สำเนาบัตรประชาชน
+📌 หากไม่พอใจผลอุทธรณ์ สามารถฟ้องศาลปกครองภายใน 90 วัน`,
+    answerEn: `⚖️ **Appealing a rejection:**
 
-⚖️ **ตาม พ.ร.บ. วิธีปฏิบัติราชการทางปกครอง พ.ศ. 2539:**
-- มาตรา 44: สิทธิ์ในการอุทธรณ์คำสั่งทางปกครอง
-- หากอุทธรณ์ไม่สำเร็จ สามารถฟ้องต่อ**ศาลปกครอง**ภายใน 90 วัน`,
-    answerEn: `⚖️ **Appealing a rejected application:**
+Under the Administrative Procedure Act B.E.2539:
 
-If your application is rejected, you have the legal right to appeal:
+📝 **Steps:**
+1. File appeal within **15 days** of notification
+2. Submit to the issuing officer
+3. Attach additional evidence
+4. Wait for decision within 30 days
 
-📝 **Appeal process:**
-1. **File an appeal within 15 days** from the date of notification
-2. Prepare an appeal letter stating reasons for disagreement with supporting evidence
-3. Submit to the **immediate superior** of the official who issued the rejection
-4. The appeal reviewer will decide within **30 days**
-
-📋 **Required documents:**
-- Appeal letter (include application number, rejection date, reasons for appeal)
-- Copy of the rejection notice
-- Additional supporting evidence
-- ID card copy
-
-⚖️ **Under the Administrative Procedure Act B.E. 2539:**
-- Section 44: Right to appeal administrative orders
-- If the appeal fails, you can file a case with the **Administrative Court** within 90 days`,
+📌 If unsatisfied, can file with Administrative Court within 90 days.`,
   },
   {
     id: "complaint-channels",
     category: "appeal",
-    keywords: ["ร้องเรียน", "ร้องทุกข์", "complaint", "grievance", "ไม่พอใจ", "ปัญหา", "ล่าช้า", "delay", "ทุจริต", "corruption"],
-    questionTh: "ช่องทางร้องเรียนปัญหาหรือความล่าช้ามีอะไรบ้าง?",
-    questionEn: "What are the complaint channels for issues or delays?",
+    keywords: ["ร้องเรียน", "ร้องทุกข์", "ล่าช้า", "complaint", "delay", "slow", "ไม่พอใจ", "ปัญหา"],
+    questionTh: "ร้องเรียนความล่าช้าหรือปัญหาได้ที่ไหน?",
+    questionEn: "Where to file complaints about delays or issues?",
     answerTh: `📢 **ช่องทางร้องเรียน:**
 
-🔹 **ร้องเรียนผ่านระบบ:**
-- แชทกับเจ้าหน้าที่ผ่านระบบนี้ (ปุ่มมุมขวาล่าง)
-- ระบุเลขที่คำขอและรายละเอียดปัญหา
+1. **ศูนย์บริการประชาชน กรมป่าไม้** - โทร 02-561-4292-3 ต่อ 5555
+2. **สายด่วน 1310** กด 3
+3. **เว็บไซต์** www.forest.go.th > ร้องเรียน
+4. **แชทในระบบ** - แจ้งเจ้าหน้าที่โดยตรง
+5. **สำนักงาน ก.พ.ร.** - ร้องเรียนออนไลน์
 
-🔹 **ร้องเรียนตรงต่อกรมป่าไม้:**
-- ศูนย์รับเรื่องร้องเรียน กรมป่าไม้: 02-561-4292-3 ต่อ 5555
-- อีเมล: complaint@forest.go.th
-- จดหมาย: กรมป่าไม้ 61 ถ.พหลโยธิน แขวงลาดยาว เขตจตุจักร กรุงเทพฯ 10900
-
-🔹 **ร้องเรียนผ่านหน่วยงานภายนอก:**
-- สายด่วนรัฐบาล: **1111**
-- สำนักงาน ป.ป.ช. (กรณีทุจริต): **1205**
-- ศูนย์ดำรงธรรม กระทรวงมหาดไทย: **1567**
-- ผู้ตรวจการแผ่นดิน: **1676**
-
-📌 ทุกเรื่องร้องเรียนจะได้รับการตอบกลับภายใน **15 วันทำการ**`,
+📌 แนบหมายเลขคำขอเพื่อให้ตรวจสอบได้รวดเร็ว`,
     answerEn: `📢 **Complaint channels:**
 
-🔹 **Through the system:**
-- Chat with officers via this system (bottom-right button)
-- Specify your application number and issue details
+1. **RFD Public Service Center** - Call 02-561-4292-3 ext.5555
+2. **Hotline 1310** press 3
+3. **Website** www.forest.go.th > Complaints
+4. **In-system chat** - Contact officer directly
+5. **OPDC** - Online complaint
 
-🔹 **Direct to Royal Forest Department:**
-- Complaint Center: 02-561-4292-3 ext. 5555
-- Email: complaint@forest.go.th
-- Mail: Royal Forest Department, 61 Phaholyothin Rd, Chatuchak, Bangkok 10900
-
-🔹 **External agencies:**
-- Government Hotline: **1111**
-- NACC (corruption cases): **1205**
-- Damrongtham Center: **1567**
-- Ombudsman: **1676**
-
-📌 All complaints will receive a response within **15 business days**.`,
+📌 Include your application number for faster processing.`,
   },
-
-  // ─── Category: Legal Provisions ───
+  // ─── Category: Legal ───
   {
     id: "forest-act-2484",
     category: "legal",
-    keywords: ["พ.ร.บ.ป่าไม้", "2484", "forest act", "กฎหมายป่าไม้", "พรบป่าไม้", "พ.ร.บ. ป่าไม้"],
-    questionTh: "พ.ร.บ. ป่าไม้ พ.ศ. 2484 มีสาระสำคัญอะไร?",
-    questionEn: "What are the key provisions of the Forest Act B.E. 2484?",
-    answerTh: `📜 **พ.ร.บ. ป่าไม้ พ.ศ. 2484** (แก้ไขเพิ่มเติม):
+    keywords: ["พ.ร.บ.ป่าไม้", "2484", "forest act", "กฎหมาย", "law", "พระราชบัญญัติ"],
+    questionTh: "พ.ร.บ.ป่าไม้ พ.ศ.2484 คืออะไร?",
+    questionEn: "What is the Forest Act B.E.2484?",
+    answerTh: `📜 **พ.ร.บ.ป่าไม้ พ.ศ.2484** เป็นกฎหมายหลักที่ควบคุมการใช้ประโยชน์จากป่าไม้
 
-เป็นกฎหมายหลักในการควบคุมและจัดการทรัพยากรป่าไม้ของประเทศไทย
+**สาระสำคัญ:**
+- กำหนดนิยาม "ป่า" = ที่ดินที่ไม่มีบุคคลได้มาตามกฎหมาย
+- **ม.4(1)** - ห้ามทำไม้/เก็บหาของป่าโดยไม่ได้รับอนุญาต
+- ควบคุมการค้าไม้ แปรรูปไม้ ขนส่งไม้
+- กำหนดบทลงโทษผู้ฝ่าฝืน`,
+    answerEn: `📜 **Forest Act B.E.2484** is the primary law governing forest resource utilization.
 
-📌 **สาระสำคัญ:**
-- **มาตรา 4(1):** ห้ามทำไม้หรือเก็บหาของป่าในเขตป่า เว้นแต่ได้รับอนุญาต
-- **มาตรา 7:** ไม้หวงห้ามประเภท ก. (ไม้สัก ไม้ยาง) ต้องได้รับอนุญาตจากรัฐมนตรี
-- **มาตรา 11:** การทำไม้ต้องมีใบอนุญาตและเสียค่าภาคหลวง
-- **มาตรา 48:** ผู้ฝ่าฝืนมีโทษจำคุกไม่เกิน 5 ปี ปรับไม่เกิน 50,000 บาท
-
-🌿 **ขอบเขตบังคับใช้:**
-- ป่าทั่วไป (ไม่ใช่ป่าสงวน ป่าอุทยาน หรือเขตรักษาพันธุ์สัตว์ป่า)
-- ครอบคลุมทั้งไม้หวงห้ามและของป่า
-
-💡 บริการ **ม.4(1)** ในระบบนี้อ้างอิงจากมาตรา 4(1) ของ พ.ร.บ. นี้`,
-    answerEn: `📜 **Forest Act B.E. 2484** (as amended):
-
-The primary law governing forest resource management in Thailand.
-
-📌 **Key provisions:**
-- **Section 4(1):** Prohibits logging or collecting forest products without permission
-- **Section 7:** Reserved timber Category A (teak, yang) requires ministerial permission
-- **Section 11:** Logging requires a permit and royalty payment
-- **Section 48:** Violators face up to 5 years imprisonment and/or 50,000 THB fine
-
-🌿 **Scope:**
-- General forests (not national reserves, parks, or wildlife sanctuaries)
-- Covers both reserved timber and forest products
-
-💡 The **Sec.4(1)** service in this system references Section 4(1) of this Act.`,
+**Key provisions:**
+- Defines "forest" = land not legally acquired by any person
+- **Sec.4(1)** - Prohibits logging/gathering forest products without permit
+- Controls timber trade, processing, and transport
+- Establishes penalties for violations`,
   },
   {
     id: "national-reserve-act-2507",
     category: "legal",
-    keywords: ["พ.ร.บ.ป่าสงวน", "2507", "ป่าสงวนแห่งชาติ", "national reserve", "reserve forest", "พรบป่าสงวน", "กฎหมายป่าสงวน"],
-    questionTh: "พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507 เกี่ยวข้องอย่างไร?",
-    questionEn: "How does the National Reserved Forest Act B.E. 2507 apply?",
-    answerTh: `📜 **พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507** (แก้ไขเพิ่มเติม):
+    keywords: ["พ.ร.บ.ป่าสงวน", "ป่าสงวนแห่งชาติ", "2507", "national reserve", "reserved forest"],
+    questionTh: "พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ.2507 คืออะไร?",
+    questionEn: "What is the National Reserved Forest Act B.E.2507?",
+    answerTh: `📜 **พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ.2507**
 
-กฎหมายเฉพาะสำหรับการคุ้มครองและจัดการพื้นที่ป่าสงวนแห่งชาติ
+ควบคุมพื้นที่ป่าสงวนแห่งชาติ ซึ่งมีมาตราสำคัญ:
+- **ม.13/1** - ส่วนราชการขอใช้พื้นที่
+- **ม.16** - ขออนุญาตทำประโยชน์ (เกษตร, ที่อยู่อาศัย)
+- **ม.17** - ขออนุญาตศึกษาวิจัย
+- **ม.18** - ขออนุญาตใช้ประโยชน์เชิงพาณิชย์
+- **ม.20** - ขออนุญาตปลูกสร้างสวนป่า`,
+    answerEn: `📜 **National Reserved Forest Act B.E.2507**
 
-📌 **มาตราที่เกี่ยวข้องกับบริการในระบบ:**
-- **ม.13/1:** อนุญาตให้ส่วนราชการใช้พื้นที่ป่าสงวนเพื่อกิจการของรัฐ
-- **ม.16:** อนุญาตให้บุคคลเข้าทำประโยชน์ในเขตป่าสงวน (เช่น เกษตรกรรม)
-- **ม.17:** อนุญาตให้ศึกษาวิจัยทางวิชาการในเขตป่าสงวน
-- **ม.18:** อนุญาตให้ใช้ประโยชน์ในเขตป่าสงวน (เช่น ท่องเที่ยว พาณิชย์)
-- **ม.20:** อนุญาตให้ปลูกสร้างสวนป่าในเขตป่าสงวน
-
-⚖️ **บทลงโทษ:**
-- **ม.31:** ผู้บุกรุกป่าสงวน จำคุก 1-10 ปี ปรับ 20,000-200,000 บาท
-- **ม.35:** ผู้ทำลายป่าสงวน จำคุก 2-15 ปี ปรับ 20,000-150,000 บาท
-
-🏔️ ปัจจุบันมีป่าสงวนแห่งชาติ **1,221 แห่ง** ทั่วประเทศ`,
-    answerEn: `📜 **National Reserved Forest Act B.E. 2507** (as amended):
-
-Specific law for protection and management of national reserved forests.
-
-📌 **Sections related to system services:**
-- **Sec.13/1:** Allows government agencies to use reserved forest land
-- **Sec.16:** Allows individuals to utilize reserved forest (e.g., agriculture)
-- **Sec.17:** Allows academic study/research in reserved forests
-- **Sec.18:** Allows utilization of reserved forest (e.g., tourism, commerce)
-- **Sec.20:** Allows forest plantation in reserved forests
-
-⚖️ **Penalties:**
-- **Sec.31:** Encroachment: 1-10 years imprisonment, 20,000-200,000 THB fine
-- **Sec.35:** Destruction: 2-15 years imprisonment, 20,000-150,000 THB fine
-
-🏔️ Currently there are **1,221 national reserved forests** across Thailand.`,
+Governs national reserved forest areas with key sections:
+- **Sec.13/1** - Government agency use
+- **Sec.16** - Utilization permit (agriculture, residence)
+- **Sec.17** - Research permit
+- **Sec.18** - Commercial use permit
+- **Sec.20** - Forest plantation permit`,
   },
   {
     id: "royalty-compensation",
     category: "legal",
-    keywords: ["ค่าภาคหลวง", "ค่าตอบแทน", "royalty", "compensation", "อัตรา", "rate", "กฎกระทรวง", "ค่าบำรุง"],
+    keywords: ["ค่าภาคหลวง", "ค่าตอบแทน", "royalty", "compensation", "อัตรา", "rate"],
     questionTh: "อัตราค่าภาคหลวงและค่าตอบแทนเป็นอย่างไร?",
     questionEn: "What are the royalty and compensation rates?",
-    answerTh: `💰 **อัตราค่าภาคหลวงและค่าตอบแทน:**
+    answerTh: `💰 **ค่าภาคหลวงและค่าตอบแทน:**
 
-📊 **ค่าภาคหลวง (ม.16):**
-- คำนวณตามชนิดไม้และปริมาณ
-- ไม้สัก: 400-600 บาท/ลูกบาศก์เมตร
-- ไม้ยาง: 200-400 บาท/ลูกบาศก์เมตร
-- ไม้อื่นๆ: ตามบัญชีแนบท้ายกฎกระทรวง
+**ค่าภาคหลวง** (ม.16): คำนวณตามประเภทไม้ × ปริมาณ
+**ค่าตอบแทน** (ม.18): คำนวณตามพื้นที่ × อัตราต่อไร่ต่อปี
 
-📊 **ค่าตอบแทน (ม.18, ม.20):**
-- กำหนดตามประกาศกระทรวงทรัพยากรธรรมชาติฯ
-- คำนวณตาม**ขนาดพื้นที่** × **อัตราต่อไร่ต่อปี**
-- อัตราแตกต่างตามประเภทการใช้ประโยชน์:
-  - เกษตรกรรม: 50-200 บาท/ไร่/ปี
-  - ท่องเที่ยว/พาณิชย์: 500-2,000 บาท/ไร่/ปี
-  - อุตสาหกรรม: 1,000-5,000 บาท/ไร่/ปี
+📌 อัตราเป็นไปตามกฎกระทรวงและประกาศกระทรวง
+📌 สามารถแบ่งชำระได้ในบางกรณี`,
+    answerEn: `💰 **Royalty and compensation:**
 
-📌 อัตราจริงจะคำนวณอัตโนมัติในระบบเมื่อกรอกข้อมูลพื้นที่และวัตถุประสงค์`,
-    answerEn: `💰 **Royalty and compensation rates:**
+**Royalty** (Sec.16): Calculated by timber type × volume
+**Compensation** (Sec.18): Calculated by area × rate per rai per year
 
-📊 **Royalty (Sec.16):**
-- Calculated by timber type and volume
-- Teak: 400-600 THB/cubic meter
-- Yang: 200-400 THB/cubic meter
-- Other timber: Per ministerial regulation schedule
-
-📊 **Compensation (Sec.18, Sec.20):**
-- Set by Ministry of Natural Resources announcement
-- Calculated as **area size** × **rate per rai per year**
-- Rates vary by utilization type:
-  - Agriculture: 50-200 THB/rai/year
-  - Tourism/Commerce: 500-2,000 THB/rai/year
-  - Industry: 1,000-5,000 THB/rai/year
-
-📌 Actual rates are automatically calculated in the system when you enter area and purpose details.`,
+📌 Rates follow ministerial regulations
+📌 Installment payment available in some cases`,
   },
-
-  // ─── Category: Area & Survey ───
+  // ─── Category: Survey ───
   {
     id: "area-measurement",
     category: "survey",
-    keywords: ["รังวัด", "วัดพื้นที่", "survey", "measurement", "แผนที่", "map", "พิกัด", "GPS", "coordinate", "ขนาดพื้นที่"],
-    questionTh: "การรังวัดและวัดพื้นที่ทำอย่างไร?",
-    questionEn: "How is area measurement and surveying done?",
-    answerTh: `📐 **การรังวัดและวัดพื้นที่:**
+    keywords: ["รังวัด", "วัดพื้นที่", "แผนที่", "survey", "measure", "GPS", "พิกัด", "ขอบเขต"],
+    questionTh: "การรังวัดพื้นที่ทำอย่างไร?",
+    questionEn: "How is the area survey conducted?",
+    answerTh: `📐 **การรังวัดพื้นที่:**
 
-🗺️ **ระบบแผนที่ในคำขอ:**
-- ระบบมีแผนที่ GIS ให้คลิกเลือกพื้นที่ที่ต้องการ
-- แสดงพิกัด GPS (ละติจูด/ลองจิจูด) อัตโนมัติ
-- ตรวจสอบการทับซ้อนกับเขตป่าสงวนอัตโนมัติ
+1. เจ้าหน้าที่ใช้ GPS สำรวจพิกัดขอบเขตพื้นที่
+2. จัดทำแผนที่ตามมาตราส่วน
+3. คำนวณเนื้อที่เป็นไร่-งาน-ตารางวา
+4. ตรวจสอบกับแผนที่ป่าสงวน/ป่าไม้
 
-📋 **เอกสารแผนที่ที่ต้องแนบ:**
-- แผนที่แสดงที่ตั้งพื้นที่ (มาตราส่วน 1:50,000 หรือ 1:4,000)
-- แผนผังแสดงขอบเขตพื้นที่ที่ขออนุญาต
-- พิกัดมุมเขตที่ดิน (UTM หรือ ภูมิศาสตร์)
+📌 ผู้ยื่นคำขอต้องนำชี้แนวเขตพื้นที่ด้วยตนเอง`,
+    answerEn: `📐 **Area survey process:**
 
-📐 **การรังวัดโดยเจ้าหน้าที่:**
-- หลังยื่นคำขอ เจ้าหน้าที่จะนัดหมายตรวจสอบพื้นที่จริง
-- ใช้เครื่อง GPS สำรวจและรังวัดพื้นที่
-- จัดทำแผนที่รังวัดเป็นเอกสารประกอบการพิจารณา
+1. Officers use GPS to survey boundary coordinates
+2. Create scaled maps
+3. Calculate area in rai-ngan-square wah
+4. Cross-check with forest reserve/forest maps
 
-💡 **เคล็ดลับ:** ใช้แผนที่ในระบบเพื่อระบุพื้นที่เบื้องต้น จะช่วยให้การพิจารณาเร็วขึ้น`,
-    answerEn: `📐 **Area measurement and surveying:**
-
-🗺️ **In-system map:**
-- The system provides a GIS map to click and select your area
-- GPS coordinates (latitude/longitude) are displayed automatically
-- Automatic overlap detection with forest reserve boundaries
-
-📋 **Map documents to attach:**
-- Location map (scale 1:50,000 or 1:4,000)
-- Area boundary plan showing the requested area
-- Corner coordinates (UTM or geographic)
-
-📐 **Official survey by officers:**
-- After submission, officers will schedule a site inspection
-- GPS equipment is used for surveying and measurement
-- A survey map is prepared as part of the review documentation
-
-💡 **Tip:** Use the in-system map to identify the area initially — this helps speed up the review process.`,
+📌 Applicant must personally guide the boundary survey.`,
   },
-
-  // ─── Category: Environmental Impact ───
+  // ─── Category: Environment ───
   {
     id: "environmental-impact",
     category: "environment",
-    keywords: ["สิ่งแวดล้อม", "EIA", "ผลกระทบ", "environment", "impact", "assessment", "IEE", "รายงาน", "ประเมิน"],
-    questionTh: "ต้องทำรายงานผลกระทบสิ่งแวดล้อม (EIA) หรือไม่?",
-    questionEn: "Is an Environmental Impact Assessment (EIA) required?",
-    answerTh: `🌍 **รายงานผลกระทบสิ่งแวดล้อม (EIA/IEE):**
+    keywords: ["สิ่งแวดล้อม", "EIA", "IEE", "ผลกระทบ", "environment", "impact", "assessment", "รายงาน"],
+    questionTh: "ต้องทำรายงานผลกระทบสิ่งแวดล้อมหรือไม่?",
+    questionEn: "Is an environmental impact report required?",
+    answerTh: `🌿 **รายงานผลกระทบสิ่งแวดล้อม:**
 
-📋 **กรณีที่ต้องทำ EIA:**
-- พื้นที่ขออนุญาต **เกิน 500 ไร่**
-- โครงการที่อยู่ในบัญชีประเภทกิจการตามประกาศ สผ.
-- โครงการในพื้นที่ลุ่มน้ำชั้น 1A, 1B
-- โครงการอุตสาหกรรมหรือเหมืองแร่ในเขตป่า
+**ต้องทำ EIA** เมื่อ:
+- พื้นที่ขนาดใหญ่ (ตามประกาศกระทรวง)
+- โครงการที่มีผลกระทบสูง
+- อยู่ใกล้พื้นที่อนุรักษ์
 
-📋 **กรณีที่ต้องทำ IEE (รายงานเบื้องต้น):**
-- พื้นที่ **50-500 ไร่** ในบางประเภทกิจการ
-- โครงการท่องเที่ยวในเขตป่าสงวน
+**ต้องทำ IEE** เมื่อ:
+- โครงการขนาดกลาง
+- พื้นที่ที่มีความอ่อนไหวทางนิเวศ
 
-📋 **กรณีที่ไม่ต้องทำ:**
-- พื้นที่ขนาดเล็ก (ไม่เกิน 50 ไร่)
-- การศึกษาวิจัย (ม.17)
-- การใช้พื้นที่ของส่วนราชการ (ม.13/1) บางกรณี
+📌 เจ้าหน้าที่จะแจ้งว่าต้องทำรายงานหรือไม่`,
+    answerEn: `🌿 **Environmental impact reports:**
 
-📌 ระบบจะแจ้งให้ทราบเมื่อกรอกข้อมูลพื้นที่ว่าต้องทำ EIA/IEE หรือไม่
-💡 การจัดทำ EIA ใช้เวลาประมาณ 6-12 เดือน ควรเตรียมการล่วงหน้า`,
-    answerEn: `🌍 **Environmental Impact Assessment (EIA/IEE):**
+**EIA required** when:
+- Large area (per ministerial announcement)
+- High-impact projects
+- Near conservation areas
 
-📋 **EIA required when:**
-- Requested area **exceeds 500 rai**
-- Project is listed in ONEP's designated project types
-- Project in Watershed Class 1A, 1B areas
-- Industrial or mining projects in forest areas
+**IEE required** when:
+- Medium-sized projects
+- Ecologically sensitive areas
 
-📋 **IEE (Initial Environmental Examination) required when:**
-- Area **50-500 rai** for certain project types
-- Tourism projects in reserved forests
-
-📋 **Not required when:**
-- Small areas (not exceeding 50 rai)
-- Research/study purposes (Sec.17)
-- Some government agency uses (Sec.13/1)
-
-📌 The system will indicate whether EIA/IEE is needed when you enter area details.
-💡 EIA preparation takes approximately 6-12 months — plan ahead.`,
+📌 Officers will advise if a report is needed.`,
   },
-
-  // ─── Category: Penalties & Violations ───
+  // ─── Category: Penalty ───
   {
     id: "penalties-violations",
     category: "penalty",
-    keywords: ["โทษ", "บทลงโทษ", "ฝ่าฝืน", "penalty", "violation", "ผิดกฎหมาย", "จำคุก", "ปรับ", "บุกรุก", "ลักลอบ", "ตัดไม้"],
-    questionTh: "บทลงโทษสำหรับการฝ่าฝืนกฎหมายป่าไม้มีอะไรบ้าง?",
+    keywords: ["บทลงโทษ", "ฝ่าฝืน", "ผิดกฎหมาย", "penalty", "violation", "fine", "จำคุก", "ปรับ", "โทษ"],
+    questionTh: "บทลงโทษการฝ่าฝืนกฎหมายป่าไม้มีอะไรบ้าง?",
     questionEn: "What are the penalties for forest law violations?",
-    answerTh: `⚖️ **บทลงโทษตามกฎหมายป่าไม้:**
+    answerTh: `⚠️ **บทลงโทษ:**
 
-🔴 **พ.ร.บ. ป่าไม้ พ.ศ. 2484:**
-- **ทำไม้โดยไม่ได้รับอนุญาต:** จำคุก 1-5 ปี ปรับ 5,000-50,000 บาท
-- **เก็บของป่าโดยไม่ได้รับอนุญาต:** จำคุกไม่เกิน 1 ปี ปรับไม่เกิน 10,000 บาท
-- **แปรรูปไม้โดยไม่ได้รับอนุญาต:** จำคุก 1-5 ปี ปรับ 5,000-50,000 บาท
-- **มีไม้หวงห้ามไว้ในครอบครอง:** จำคุกไม่เกิน 5 ปี ปรับไม่เกิน 50,000 บาท
+**บุกรุกป่า:** จำคุกไม่เกิน 5 ปี ปรับไม่เกิน 50,000 บาท หรือทั้งจำทั้งปรับ
+**ทำไม้โดยไม่ได้รับอนุญาต:** จำคุกไม่เกิน 5 ปี ปรับไม่เกิน 50,000 บาท
+**ฝ่าฝืนเงื่อนไขใบอนุญาต:** ปรับไม่เกิน 10,000 บาท และอาจถูกเพิกถอนใบอนุญาต
 
-🔴 **พ.ร.บ. ป่าสงวนแห่งชาติ พ.ศ. 2507:**
-- **บุกรุกป่าสงวน:** จำคุก 1-10 ปี ปรับ 20,000-200,000 บาท
-- **ทำลายป่าสงวน (เผา ถาง):** จำคุก 2-15 ปี ปรับ 20,000-150,000 บาท
-- **ทำไม้ในป่าสงวนโดยไม่ได้รับอนุญาต:** จำคุก 1-10 ปี ปรับ 20,000-200,000 บาท
+📌 ผู้แจ้งเบาะแสอาจได้รับส่วนแบ่งค่าปรับ`,
+    answerEn: `⚠️ **Penalties:**
 
-⚠️ **หมายเหตุ:**
-- โทษทั้งจำทั้งปรับ หรืออย่างใดอย่างหนึ่ง
-- กรณีเป็นนิติบุคคล กรรมการผู้จัดการต้องรับผิดด้วย
-- ต้องชดใช้ค่าเสียหายและฟื้นฟูสภาพป่าด้วย`,
-    answerEn: `⚖️ **Penalties under forest laws:**
+**Forest encroachment:** Up to 5 years imprisonment, up to 50,000 THB fine, or both
+**Unauthorized logging:** Up to 5 years imprisonment, up to 50,000 THB fine
+**Permit condition violations:** Up to 10,000 THB fine, permit may be revoked
 
-🔴 **Forest Act B.E. 2484:**
-- **Unauthorized logging:** 1-5 years imprisonment, 5,000-50,000 THB fine
-- **Unauthorized forest product collection:** Up to 1 year, up to 10,000 THB fine
-- **Unauthorized timber processing:** 1-5 years imprisonment, 5,000-50,000 THB fine
-- **Possession of reserved timber:** Up to 5 years, up to 50,000 THB fine
-
-🔴 **National Reserved Forest Act B.E. 2507:**
-- **Encroachment:** 1-10 years imprisonment, 20,000-200,000 THB fine
-- **Forest destruction (burning, clearing):** 2-15 years, 20,000-150,000 THB fine
-- **Unauthorized logging in reserves:** 1-10 years, 20,000-200,000 THB fine
-
-⚠️ **Notes:**
-- Penalties may include imprisonment, fine, or both
-- Corporate directors are personally liable for company violations
-- Offenders must also pay damages and forest restoration costs`,
+📌 Informants may receive a share of the fine.`,
   },
-
-  // ─── Category: Forest Plantation ───
+  // ─── Category: Plantation ───
   {
     id: "forest-plantation",
     category: "plantation",
-    keywords: ["สวนป่า", "ปลูกป่า", "plantation", "reforestation", "ปลูกต้นไม้", "ม.20", "สร้างสวนป่า", "ไม้เศรษฐกิจ"],
-    questionTh: "การขออนุญาตปลูกสร้างสวนป่า (ม.20) มีรายละเอียดอย่างไร?",
+    keywords: ["สวนป่า", "ปลูกสร้าง", "ม.20", "plantation", "reforestation", "ปลูกป่า", "ปลูกต้นไม้"],
+    questionTh: "การขออนุญาตปลูกสร้างสวนป่า (ม.20) มีขั้นตอนอย่างไร?",
     questionEn: "How to apply for a forest plantation permit (Sec.20)?",
-    answerTh: `🌲 **การขออนุญาตปลูกสร้างสวนป่า (มาตรา 20):**
+    answerTh: `🌳 **การขออนุญาตปลูกสร้างสวนป่า (ม.20):**
 
-📋 **คุณสมบัติผู้ขอ:**
-- บุคคลธรรมดาหรือนิติบุคคล
-- มีแผนการปลูกสร้างสวนป่าที่ชัดเจน
-- มีทุนและความสามารถในการดำเนินการ
+**คุณสมบัติ:** บุคคลธรรมดาหรือนิติบุคคล
 
-🌿 **ชนิดไม้ที่นิยมปลูก:**
-- **ไม้เศรษฐกิจ:** ยูคาลิปตัส, สัก, ประดู่, พะยูง
-- **ไม้โตเร็ว:** กระถินเทพา, สะเดาเทียม, กระถินณรงค์
-- **ไม้ผล/ไม้ป่า:** มะค่า, แดง, ตะเคียน
+📝 **ขั้นตอน:**
+1. ยื่นคำขอพร้อมแผนการปลูก
+2. เจ้าหน้าที่ตรวจสอบพื้นที่
+3. อนุมัติ → ออกใบอนุญาต
+4. ปลูกตามแผนที่กำหนด
+5. รายงานผลการปลูกประจำปี
 
-📝 **เอกสารเพิ่มเติม:**
-- แผนการปลูกสร้างสวนป่า (ชนิดไม้ ระยะปลูก จำนวนต้น)
-- แผนการดูแลรักษาและตัดฟันไม้
-- แผนผังพื้นที่ปลูก
-- แผนการลงทุนและแหล่งเงินทุน
+📌 ค่าธรรมเนียม 300 บาท, อายุไม่เกิน 30 ปี`,
+    answerEn: `🌳 **Forest plantation permit (Sec.20):**
 
-💰 **ค่าธรรมเนียม:** 300 บาท + ค่าตอบแทนรายปีตามขนาดพื้นที่
-⏱️ **ระยะเวลาอนุญาต:** ไม่เกิน 30 ปี (ต่ออายุได้)`,
-    answerEn: `🌲 **Forest Plantation Permit (Section 20):**
+**Eligibility:** Individuals or juristic persons
 
-📋 **Applicant qualifications:**
-- Individual or juristic person
-- Clear forest plantation plan
-- Sufficient capital and capability
+📝 **Steps:**
+1. Submit application with planting plan
+2. Officer inspects the area
+3. Approval → Permit issued
+4. Plant according to plan
+5. Annual planting report
 
-🌿 **Popular tree species:**
-- **Economic timber:** Eucalyptus, Teak, Padauk, Rosewood
-- **Fast-growing:** Acacia, Neem, Leucaena
-- **Fruit/Forest trees:** Maka, Daeng, Takian
-
-📝 **Additional documents:**
-- Plantation plan (species, spacing, number of trees)
-- Maintenance and harvesting plan
-- Planting area layout
-- Investment plan and funding sources
-
-💰 **Fee:** 300 THB + annual compensation based on area size
-⏱️ **Permit duration:** Up to 30 years (renewable)`,
+📌 Fee: 300 THB, validity up to 30 years`,
   },
-
   // ─── Category: Community Forest ───
   {
     id: "community-forest",
     category: "community",
-    keywords: ["ป่าชุมชน", "community forest", "ชุมชน", "หมู่บ้าน", "สิทธิชุมชน", "พ.ร.บ.ป่าชุมชน", "2562"],
-    questionTh: "ป่าชุมชนคืออะไร และขอจัดตั้งอย่างไร?",
-    questionEn: "What is a community forest and how to establish one?",
-    answerTh: `🏘️ **ป่าชุมชน ตาม พ.ร.บ. ป่าชุมชน พ.ศ. 2562:**
+    keywords: ["ป่าชุมชน", "community forest", "พ.ร.บ.ป่าชุมชน", "2562", "ชุมชน", "หมู่บ้าน"],
+    questionTh: "ป่าชุมชนคืออะไร?",
+    questionEn: "What is a community forest?",
+    answerTh: `🌲 **ป่าชุมชน** ตาม พ.ร.บ.ป่าชุมชน พ.ศ.2562:
 
-📌 **ป่าชุมชนคืออะไร:**
-- พื้นที่ป่าที่ชุมชนร่วมกันดูแลรักษาและใช้ประโยชน์อย่างยั่งยืน
-- จัดตั้งโดยชุมชนท้องถิ่นร่วมกับกรมป่าไม้
-- มุ่งเน้นการอนุรักษ์ควบคู่กับการใช้ประโยชน์
+ชุมชนสามารถจัดตั้งป่าชุมชนเพื่อ:
+- อนุรักษ์ทรัพยากรป่าไม้
+- ใช้ประโยชน์อย่างยั่งยืน
+- เก็บหาของป่าตามข้อกำหนด
 
-📝 **ขั้นตอนการจัดตั้ง:**
-1. ชุมชนจัดตั้ง**คณะกรรมการจัดการป่าชุมชน** (ไม่น้อยกว่า 5 คน)
-2. จัดทำ**แผนการจัดการป่าชุมชน** (ระยะ 5 ปี)
-3. ยื่นคำขอจัดตั้งต่อ**นายทะเบียนประจำจังหวัด** (ป่าไม้จังหวัด)
-4. คณะกรรมการป่าชุมชนประจำจังหวัดพิจารณา
-5. ประกาศจัดตั้งป่าชุมชน
+📝 **ขั้นตอนจัดตั้ง:**
+1. ชุมชนประชุมลงมติ
+2. ยื่นคำขอต่อกรมป่าไม้
+3. ตรวจสอบพื้นที่
+4. ประกาศจัดตั้ง (อายุ 20 ปี ต่ออายุได้)`,
+    answerEn: `🌲 **Community Forest** under Community Forest Act B.E.2562:
 
-🌿 **สิทธิประโยชน์:**
-- เก็บหาของป่าเพื่อยังชีพ (ไม่ใช่เชิงพาณิชย์)
-- ใช้ประโยชน์ตามแผนที่ได้รับอนุมัติ
-- ได้รับการสนับสนุนจากกรมป่าไม้
+Communities can establish community forests to:
+- Conserve forest resources
+- Sustainable utilization
+- Gather forest products per regulations
 
-📊 ปัจจุบันมีป่าชุมชนทั่วประเทศกว่า **11,000 แห่ง**`,
-    answerEn: `🏘️ **Community Forest under the Community Forest Act B.E. 2562:**
-
-📌 **What is a community forest:**
-- Forest area managed and sustainably utilized by local communities
-- Established jointly by communities and the Royal Forest Department
-- Focuses on conservation alongside utilization
-
-📝 **Establishment process:**
-1. Community forms a **Forest Management Committee** (minimum 5 members)
-2. Prepare a **Community Forest Management Plan** (5-year term)
-3. Submit application to the **Provincial Registrar** (Provincial Forest Office)
-4. Provincial Community Forest Committee reviews
-5. Official community forest declaration
-
-🌿 **Benefits:**
-- Collect forest products for subsistence (non-commercial)
-- Utilize according to the approved plan
-- Receive support from the Royal Forest Department
-
-📊 Currently there are over **11,000 community forests** nationwide.`,
+📝 **Establishment steps:**
+1. Community vote
+2. Submit application to RFD
+3. Area inspection
+4. Official establishment (20-year term, renewable)`,
   },
-
-  // ─── Category: Timber Transport ───
+  // ─── Category: Timber ───
   {
     id: "timber-transport",
     category: "timber",
-    keywords: ["ขนส่งไม้", "ขนไม้", "timber transport", "logging", "ใบเบิกทาง", "ตัดไม้", "แปรรูป", "ค้าไม้", "โรงเลื่อย"],
-    questionTh: "การขนส่งไม้และแปรรูปไม้ต้องขออนุญาตอย่างไร?",
-    questionEn: "How to get permits for timber transport and processing?",
-    answerTh: `🪵 **การขนส่งและแปรรูปไม้:**
+    keywords: ["ขนส่งไม้", "ใบเบิกทาง", "transport", "timber", "logging", "แปรรูป", "ค้าไม้"],
+    questionTh: "การขนส่งไม้ต้องมีเอกสารอะไร?",
+    questionEn: "What documents are needed for timber transport?",
+    answerTh: `🪵 **เอกสารขนส่งไม้:**
 
-📋 **การขนส่งไม้:**
-- ไม้หวงห้ามทุกชนิดต้องมี**ใบเบิกทาง** (ม.38-39 พ.ร.บ.ป่าไม้)
-- ขอใบเบิกทางจาก**สำนักงานป่าไม้จังหวัด**
-- ระบุชนิดไม้ ปริมาณ ต้นทาง-ปลายทาง
-- ใบเบิกทางมีอายุ **30 วัน** นับจากวันออก
+1. **ใบเบิกทาง** - ออกโดยเจ้าหน้าที่ป่าไม้
+2. **ใบกำกับไม้** - ระบุชนิด ปริมาณ ต้นทาง ปลายทาง
+3. **ใบอนุญาตแปรรูปไม้** (กรณีแปรรูป)
 
-📋 **การแปรรูปไม้:**
-- ต้องมี**ใบอนุญาตตั้งโรงงานแปรรูปไม้** (ม.48 พ.ร.บ.ป่าไม้)
-- ยื่นขอต่อ**อธิบดีกรมป่าไม้**หรือผู้ว่าราชการจังหวัด
-- ต้องมีสถานที่ตั้งโรงงานที่ถูกต้อง
+📌 ขนส่งโดยไม่มีเอกสาร = ผิดกฎหมาย
+📌 ไม้หวงห้ามต้องมีตราประทับ`,
+    answerEn: `🪵 **Timber transport documents:**
 
-📋 **การค้าไม้:**
-- ต้องมี**ใบอนุญาตค้าไม้แปรรูป** (ม.48 ทวิ)
-- จดทะเบียนร้านค้าไม้กับกรมป่าไม้
+1. **Transport permit** - Issued by forest officer
+2. **Timber manifest** - Species, volume, origin, destination
+3. **Processing permit** (if processing)
 
-⚠️ **ข้อยกเว้น:**
-- ไม้ที่ปลูกในที่ดินกรรมสิทธิ์ (มีโฉนด) ไม่ต้องขอใบเบิกทาง
-- ไม้สวนป่าที่ได้รับอนุญาตตาม ม.20 มีขั้นตอนเฉพาะ
-
-💡 สอบถามรายละเอียดเพิ่มเติมได้ที่สำนักงานป่าไม้จังหวัดใกล้บ้าน`,
-    answerEn: `🪵 **Timber transport and processing:**
-
-📋 **Timber transport:**
-- All reserved timber requires a **transport permit** (Sec.38-39 Forest Act)
-- Apply at the **Provincial Forest Office**
-- Specify timber type, quantity, origin and destination
-- Transport permit valid for **30 days** from issuance
-
-📋 **Timber processing:**
-- Requires a **sawmill/processing factory license** (Sec.48 Forest Act)
-- Apply to the **Director-General** or Provincial Governor
-- Must have a proper factory location
-
-📋 **Timber trading:**
-- Requires a **processed timber trading license** (Sec.48 bis)
-- Register timber shop with the Royal Forest Department
-
-⚠️ **Exceptions:**
-- Timber from titled private land (with title deed) doesn't need transport permit
-- Plantation timber under Sec.20 has specific procedures
-
-💡 Contact your nearest Provincial Forest Office for more details.`,
+📌 Transport without documents = illegal
+📌 Restricted timber must have official stamp`,
   },
-
   // ─── Category: Digital Services ───
   {
     id: "digital-signature",
     category: "digital",
-    keywords: ["ลายเซ็น", "ดิจิทัล", "QR", "ตรวจสอบ", "digital signature", "verify", "verification", "ยืนยัน", "ปลอม", "ของจริง"],
-    questionTh: "ใบอนุญาตดิจิทัลตรวจสอบความถูกต้องได้อย่างไร?",
-    questionEn: "How to verify a digital permit's authenticity?",
-    answerTh: `🔐 **การตรวจสอบใบอนุญาตดิจิทัล:**
+    keywords: ["ลายเซ็น", "ดิจิทัล", "ตรวจสอบ", "digital signature", "verify", "QR", "ยืนยัน"],
+    questionTh: "ตรวจสอบลายเซ็นดิจิทัลได้อย่างไร?",
+    questionEn: "How to verify a digital signature?",
+    answerTh: `🔐 **การตรวจสอบลายเซ็นดิจิทัล:**
 
-ใบอนุญาตที่ออกผ่านระบบมีการรับรองด้วยลายเซ็นดิจิทัล:
+1. สแกน **QR Code** บนใบอนุญาต
+2. ระบบจะแสดงข้อมูลใบอนุญาตและสถานะ
+3. ตรวจสอบว่าข้อมูลตรงกับเอกสาร
 
-✅ **วิธีตรวจสอบ:**
-1. **สแกน QR Code** บนใบอนุญาต
-2. ระบบจะเปิดหน้าตรวจสอบอัตโนมัติ
-3. แสดงข้อมูลใบอนุญาต: เลขที่ ชื่อผู้ถือ วันออก วันหมดอายุ
-4. แสดงสถานะ: **✅ ถูกต้อง** หรือ **❌ ไม่ถูกต้อง**
+📌 ใบอนุญาตทุกฉบับมี QR Code และรหัสตรวจสอบ`,
+    answerEn: `🔐 **Digital signature verification:**
 
-🔑 **รหัสตรวจสอบ:**
-- ทุกใบอนุญาตมีรหัส **RFD-XXXX-XXXX-XXXX**
-- สามารถพิมพ์รหัสเพื่อตรวจสอบได้ที่หน้าตรวจสอบของระบบ
-- ใช้ SHA-256 hash เพื่อป้องกันการปลอมแปลง
+1. Scan the **QR Code** on the permit
+2. System displays permit info and status
+3. Verify data matches the document
 
-📌 **ข้อมูลที่แสดง:**
-- เลขที่ใบอนุญาต
-- ชื่อผู้ถือใบอนุญาต
-- ประเภทบริการ
-- วันที่ออก / วันหมดอายุ
-- ผู้ลงนาม
-- สถานะ (ใช้งานได้ / หมดอายุ / ถูกเพิกถอน)`,
-    answerEn: `🔐 **Digital permit verification:**
-
-Permits issued through the system are certified with digital signatures:
-
-✅ **How to verify:**
-1. **Scan the QR Code** on the permit
-2. The system opens a verification page automatically
-3. Shows permit details: number, holder, issue date, expiry date
-4. Displays status: **✅ Valid** or **❌ Invalid**
-
-🔑 **Verification code:**
-- Every permit has a code **RFD-XXXX-XXXX-XXXX**
-- You can enter the code on the system's verification page
-- Uses SHA-256 hash to prevent forgery
-
-📌 **Information displayed:**
-- Permit number
-- Permit holder name
-- Service type
-- Issue date / Expiry date
-- Signatory
-- Status (Active / Expired / Revoked)`,
+📌 Every permit has a QR Code and verification code`,
   },
   {
     id: "account-registration",
     category: "digital",
-    keywords: ["สมัคร", "ลงทะเบียน", "register", "account", "บัญชี", "เข้าสู่ระบบ", "login", "ล็อกอิน", "รหัสผ่าน", "password"],
-    questionTh: "สมัครใช้งานระบบได้อย่างไร?",
+    keywords: ["สมัคร", "ลงทะเบียน", "เข้าสู่ระบบ", "register", "sign up", "login", "บัญชี", "account"],
+    questionTh: "สมัครใช้งานระบบอย่างไร?",
     questionEn: "How to register for the system?",
-    answerTh: `👤 **การสมัครและเข้าใช้งานระบบ:**
+    answerTh: `👤 **การสมัครใช้งาน:**
 
-📝 **ขั้นตอนการสมัคร:**
-1. คลิกปุ่ม **"คำขอของฉัน"** ที่มุมขวาบน
-2. ระบบจะนำไปยังหน้าลงชื่อเข้าใช้
-3. เข้าสู่ระบบด้วย **บัญชี Manus** ของคุณ
-4. ระบบจะสร้างบัญชีอัตโนมัติเมื่อเข้าสู่ระบบครั้งแรก
+1. คลิก **"คำขอของฉัน"** ที่หน้าแรก
+2. เลือก **"เข้าสู่ระบบ"**
+3. สร้างบัญชีใหม่ด้วยอีเมล
+4. ยืนยันตัวตน
+5. เริ่มใช้งานได้ทันที
 
-🔑 **การเข้าสู่ระบบ:**
-- ใช้ระบบ Single Sign-On (SSO) ผ่าน Manus
-- ไม่ต้องจำรหัสผ่านแยก
-- ปลอดภัยด้วยการยืนยันตัวตนสองชั้น
+📌 ใช้บัญชีเดียวสำหรับทุกบริการ`,
+    answerEn: `👤 **Registration:**
 
-📱 **รองรับทุกอุปกรณ์:**
-- คอมพิวเตอร์ (Windows, Mac)
-- แท็บเล็ต
-- โทรศัพท์มือถือ (iOS, Android)
+1. Click **"My Applications"** on the homepage
+2. Select **"Sign in"**
+3. Create new account with email
+4. Verify identity
+5. Start using immediately
 
-💡 หากมีปัญหาในการเข้าสู่ระบบ สามารถแชทสอบถามเจ้าหน้าที่ได้`,
-    answerEn: `👤 **System registration and login:**
-
-📝 **Registration steps:**
-1. Click **"My Applications"** button at the top right
-2. The system will redirect to the login page
-3. Sign in with your **Manus account**
-4. The system automatically creates an account on first login
-
-🔑 **Login:**
-- Uses Single Sign-On (SSO) via Manus
-- No separate password to remember
-- Secured with two-factor authentication
-
-📱 **Supported devices:**
-- Desktop (Windows, Mac)
-- Tablet
-- Mobile phone (iOS, Android)
-
-💡 If you have login issues, chat with an officer for assistance.`,
+📌 One account for all services`,
   },
-
-  // ─── Category: Specific Section Details ───
+  // ─── Category: Section Details ───
   {
     id: "section-4-1-detail",
     category: "sections",
-    keywords: ["ม.4(1)", "มาตรา 4", "section 4", "ทำประโยชน์ในเขตป่า", "เขตป่า", "ป่าทั่วไป"],
-    questionTh: "รายละเอียดการขอ ม.4(1) ทำประโยชน์ในเขตป่า?",
-    questionEn: "Details about Section 4(1) forest utilization permit?",
-    answerTh: `🌳 **มาตรา 4(1) - ขออนุญาตทำประโยชน์ในเขตป่า:**
+    keywords: ["ม.4(1)", "ม.4", "มาตรา 4", "section 4", "ทำประโยชน์", "เขตป่า", "รายละเอียด"],
+    questionTh: "รายละเอียด ม.4(1) ทำประโยชน์ในเขตป่ามีอะไรบ้าง?",
+    questionEn: "What are the details of Section 4(1)?",
+    answerTh: `📋 **มาตรา 4(1) - ขออนุญาตทำประโยชน์ในเขตป่า:**
 
-📌 **ขอบเขต:**
-- ใช้สำหรับพื้นที่ **"ป่า"** ตามนิยาม พ.ร.บ.ป่าไม้ (ไม่ใช่ป่าสงวน)
-- ครอบคลุมการทำไม้ เก็บของป่า หรือใช้ประโยชน์อื่น
+**วัตถุประสงค์:** เกษตรกรรม, ที่อยู่อาศัย, อื่นๆ
+**ค่าธรรมเนียม:** 100 บาท + ค่าภาคหลวง
+**อายุ:** ไม่เกิน 5 ปี (ต่ออายุได้)
+**ผู้อนุมัติ:** กรุงเทพฯ = อธิบดีกรมป่าไม้, ภูมิภาค = ผู้ว่าราชการจังหวัด`,
+    answerEn: `📋 **Section 4(1) - Forest area utilization permit:**
 
-📋 **แบ่งเป็น 2 ช่องทาง:**
-1. **ม.4(1) กรุงเทพฯ** - ยื่นต่ออธิบดีกรมป่าไม้โดยตรง
-2. **ม.4(1) ภูมิภาค** - ยื่นผ่านผู้ว่าราชการจังหวัด
-
-📝 **เอกสารสำคัญ:**
-- สำเนาบัตรประชาชน + ทะเบียนบ้าน
-- แผนที่แสดงพื้นที่ (มาตราส่วน 1:50,000)
-- แผนผังพื้นที่ขออนุญาต
-- วัตถุประสงค์การใช้ประโยชน์
-- หนังสือจดทะเบียนบริษัท (กรณีนิติบุคคล)
-
-💰 **ค่าธรรมเนียม:** 100 บาท + ค่าภาคหลวงตามชนิดไม้
-⏱️ **ระยะเวลาอนุญาต:** ไม่เกิน 5 ปี
-⏱️ **ระยะเวลาพิจารณา:** 30-60 วันทำการ`,
-    answerEn: `🌳 **Section 4(1) - Forest Area Utilization Permit:**
-
-📌 **Scope:**
-- For **"forest"** areas as defined by the Forest Act (not reserved forests)
-- Covers logging, forest product collection, or other utilization
-
-📋 **Two submission channels:**
-1. **Sec.4(1) Bangkok** - Submit directly to the Director-General
-2. **Sec.4(1) Regional** - Submit through the Provincial Governor
-
-📝 **Key documents:**
-- ID card + house registration copies
-- Location map (scale 1:50,000)
-- Area plan of the requested area
-- Purpose of utilization
-- Company registration (for juristic persons)
-
-💰 **Fee:** 100 THB + royalty based on timber type
-⏱️ **Permit duration:** Up to 5 years
-⏱️ **Processing time:** 30-60 business days`,
+**Purpose:** Agriculture, residence, others
+**Fee:** 100 THB + royalty
+**Validity:** Up to 5 years (renewable)
+**Approver:** Bangkok = Director-General, Regional = Provincial Governor`,
   },
   {
     id: "section-13-1-detail",
     category: "sections",
-    keywords: ["ม.13/1", "มาตรา 13", "section 13", "ส่วนราชการ", "government", "หน่วยงานรัฐ"],
-    questionTh: "รายละเอียดการขอ ม.13/1 สำหรับส่วนราชการ?",
-    questionEn: "Details about Section 13/1 for government agencies?",
-    answerTh: `🏛️ **มาตรา 13/1 - ขอใช้พื้นที่ป่าสงวนของส่วนราชการ:**
+    keywords: ["ม.13/1", "มาตรา 13", "section 13", "ส่วนราชการ", "government", "หน่วยงาน"],
+    questionTh: "รายละเอียด ม.13/1 สำหรับส่วนราชการ?",
+    questionEn: "What are the details of Section 13/1 for government agencies?",
+    answerTh: `📋 **มาตรา 13/1 - ส่วนราชการขอใช้พื้นที่ป่าสงวน:**
 
-📌 **ผู้มีสิทธิ์ขอ:**
-- ส่วนราชการ (กระทรวง กรม กอง)
-- รัฐวิสาหกิจ
-- องค์กรปกครองส่วนท้องถิ่น (อบจ. อบต. เทศบาล)
+**ผู้มีสิทธิ์:** ส่วนราชการ, รัฐวิสาหกิจ, องค์กรมหาชน
+**ค่าธรรมเนียม:** ไม่มี
+**เงื่อนไข:** ต้องเป็นโครงการเพื่อประโยชน์สาธารณะ
+**ผู้อนุมัติ:** อธิบดีกรมป่าไม้`,
+    answerEn: `📋 **Section 13/1 - Government agency forest reserve use:**
 
-📋 **วัตถุประสงค์ที่อนุญาต:**
-- สร้างถนน ทางหลวง
-- สร้างอ่างเก็บน้ำ เขื่อน
-- สร้างสถานีไฟฟ้า สายส่งไฟฟ้า
-- สร้างสถานที่ราชการ
-- กิจการสาธารณูปโภค
-
-💰 **ค่าธรรมเนียม:** ไม่มี (เป็นกิจการของรัฐ)
-⏱️ **ระยะเวลาพิจารณา:** ประมาณ 30 วันทำการ
-
-📝 **เอกสารสำคัญ:**
-- หนังสือขอใช้พื้นที่จากหัวหน้าส่วนราชการ
-- แผนผังโครงการ
-- รายงานผลกระทบสิ่งแวดล้อม (กรณีพื้นที่ใหญ่)
-- แผนการฟื้นฟูสภาพป่าหลังสิ้นสุดโครงการ`,
-    answerEn: `🏛️ **Section 13/1 - Government Agency Forest Reserve Use:**
-
-📌 **Eligible applicants:**
-- Government agencies (ministries, departments)
-- State enterprises
-- Local administrative organizations (PAO, TAO, municipalities)
-
-📋 **Permitted purposes:**
-- Road and highway construction
-- Reservoir and dam construction
-- Power stations and transmission lines
-- Government buildings
-- Public utilities
-
-💰 **Fee:** None (government projects)
-⏱️ **Processing time:** Approximately 30 business days
-
-📝 **Key documents:**
-- Official request letter from agency head
-- Project plan/layout
-- Environmental impact report (for large areas)
-- Forest restoration plan after project completion`,
+**Eligible:** Government agencies, state enterprises, public organizations
+**Fee:** None
+**Condition:** Must be a public benefit project
+**Approver:** Director-General of RFD`,
   },
   {
-    id: "section-16-17-18-detail",
+    id: "section-16-17-18-comparison",
     category: "sections",
-    keywords: ["ม.16", "ม.17", "ม.18", "มาตรา 16", "มาตรา 17", "มาตรา 18", "section 16", "section 17", "section 18"],
+    keywords: ["ม.16", "ม.17", "ม.18", "เปรียบเทียบ", "compare", "ต่างกัน", "difference"],
     questionTh: "ม.16, ม.17, ม.18 ต่างกันอย่างไร?",
     questionEn: "What are the differences between Sec.16, 17, and 18?",
-    answerTh: `📊 **เปรียบเทียบ มาตรา 16, 17, 18:**
+    answerTh: `📊 **เปรียบเทียบ ม.16, ม.17, ม.18:**
 
-| รายการ | **ม.16** | **ม.17** | **ม.18** |
-|--------|----------|----------|----------|
-| **วัตถุประสงค์** | ทำประโยชน์ (เกษตร อยู่อาศัย) | ศึกษาวิจัย | ใช้ประโยชน์ (ท่องเที่ยว พาณิชย์) |
-| **ผู้ขอ** | บุคคลทั่วไป | นักวิจัย สถาบัน | บุคคล/นิติบุคคล |
-| **ค่าธรรมเนียม** | 500 บาท + ค่าภาคหลวง | 200 บาท | 500 บาท + ค่าตอบแทน |
-| **อายุอนุญาต** | ไม่เกิน 30 ปี | ตามโครงการ | ไม่เกิน 30 ปี |
-| **ระยะเวลา** | 45-90 วัน | 45-90 วัน | 45-90 วัน |
+| | ม.16 | ม.17 | ม.18 |
+|---|---|---|---|
+| **วัตถุประสงค์** | เกษตร, ที่อยู่ | ศึกษาวิจัย | พาณิชย์ |
+| **ค่าธรรมเนียม** | 500 + ภาคหลวง | 200 | 500 + ค่าตอบแทน |
+| **อายุ** | ไม่เกิน 30 ปี | ตามโครงการ | ไม่เกิน 30 ปี |
 
-📌 **ม.16** - เหมาะสำหรับเกษตรกรที่ต้องการทำกินในเขตป่าสงวน
-📌 **ม.17** - เหมาะสำหรับนักวิจัย มหาวิทยาลัย สถาบันวิจัย
-📌 **ม.18** - เหมาะสำหรับธุรกิจท่องเที่ยว รีสอร์ท โรงแรม
+📌 เลือกตามวัตถุประสงค์ของคุณ`,
+    answerEn: `📊 **Comparison of Sec.16, 17, 18:**
 
-💡 เลือกประเภทที่ตรงกับวัตถุประสงค์ของคุณ ระบบจะแนะนำเอกสารที่ต้องใช้`,
-    answerEn: `📊 **Comparison of Section 16, 17, 18:**
-
-| Item | **Sec.16** | **Sec.17** | **Sec.18** |
-|------|-----------|-----------|-----------|
-| **Purpose** | Utilization (agriculture, residence) | Study/Research | Commercial use (tourism, business) |
-| **Applicant** | General public | Researchers, institutions | Individuals/companies |
-| **Fee** | 500 THB + royalty | 200 THB | 500 THB + compensation |
+| | Sec.16 | Sec.17 | Sec.18 |
+|---|---|---|---|
+| **Purpose** | Agriculture | Research | Commercial |
+| **Fee** | 500 + royalty | 200 | 500 + compensation |
 | **Duration** | Up to 30 years | Per project | Up to 30 years |
-| **Processing** | 45-90 days | 45-90 days | 45-90 days |
 
-📌 **Sec.16** - Suitable for farmers needing to farm in reserved forests
-📌 **Sec.17** - Suitable for researchers, universities, research institutes
-📌 **Sec.18** - Suitable for tourism businesses, resorts, hotels
-
-💡 Choose the type matching your purpose — the system will recommend required documents.`,
+📌 Choose based on your purpose.`,
   },
 ];
 
 /**
- * FAQ categories for organized display
+ * FAQ categories for organized display (hardcoded fallback)
  */
 export const FAQ_CATEGORIES = [
   { id: "general", labelTh: "ทั่วไป", labelEn: "General" },
@@ -1081,22 +698,75 @@ export const FAQ_CATEGORIES = [
   { id: "sections", labelTh: "รายละเอียดมาตรา", labelEn: "Section Details" },
 ];
 
+// ─── Database-aware functions ───
+
+/**
+ * Get FAQ entries - from database if available, otherwise hardcoded fallback
+ */
+async function getActiveFaqEntries(): Promise<FaqEntry[]> {
+  try {
+    const dbEntries = await getAllFaqEntries(true);
+    if (dbEntries.length > 0) {
+      return dbEntries.map((e) => ({
+        id: e.faqId,
+        category: e.categoryCode,
+        keywords: (e.keywords as string[]) || [],
+        questionTh: e.questionTh,
+        questionEn: e.questionEn,
+        answerTh: e.answerTh,
+        answerEn: e.answerEn,
+      }));
+    }
+  } catch {
+    // DB not available, use fallback
+  }
+  return FAQ_ENTRIES;
+}
+
+/**
+ * Get FAQ categories - from database if available, otherwise hardcoded fallback
+ */
+async function getActiveFaqCategories(language: "th" | "en"): Promise<{ id: string; label: string }[]> {
+  try {
+    const dbCats = await getAllFaqCategories(true);
+    if (dbCats.length > 0) {
+      return dbCats.map((c) => ({
+        id: c.code,
+        label: language === "th" ? c.labelTh : c.labelEn,
+      }));
+    }
+  } catch {
+    // DB not available, use fallback
+  }
+  return FAQ_CATEGORIES.map((cat) => ({
+    id: cat.id,
+    label: language === "th" ? cat.labelTh : cat.labelEn,
+  }));
+}
+
 /**
  * Match user message against FAQ entries using keyword matching
  * Returns the best matching FAQ entry or null
  */
 export function matchFaq(message: string, language: "th" | "en"): FaqEntry | null {
+  return matchFaqFromEntries(message, language, FAQ_ENTRIES);
+}
+
+/**
+ * Match against a specific set of entries (used for both hardcoded and DB entries)
+ */
+function matchFaqFromEntries(message: string, _language: "th" | "en", entries: FaqEntry[]): FaqEntry | null {
   const normalizedMsg = message.toLowerCase().trim();
   if (normalizedMsg.length < 3) return null;
 
   let bestMatch: FaqEntry | null = null;
   let bestScore = 0;
 
-  for (const entry of FAQ_ENTRIES) {
+  for (const entry of entries) {
     let score = 0;
     for (const keyword of entry.keywords) {
       if (normalizedMsg.includes(keyword.toLowerCase())) {
-        score += keyword.length; // Longer keyword matches score higher
+        score += keyword.length;
       }
     }
     if (score > bestScore) {
@@ -1105,8 +775,15 @@ export function matchFaq(message: string, language: "th" | "en"): FaqEntry | nul
     }
   }
 
-  // Require minimum score to avoid false positives
   return bestScore >= 3 ? bestMatch : null;
+}
+
+/**
+ * Async match that uses database entries
+ */
+export async function matchFaqAsync(message: string, language: "th" | "en"): Promise<FaqEntry | null> {
+  const entries = await getActiveFaqEntries();
+  return matchFaqFromEntries(message, language, entries);
 }
 
 /**
@@ -1118,6 +795,7 @@ export function getFaqAnswer(entry: FaqEntry, language: "th" | "en"): string {
 
 /**
  * Get all FAQ entries as suggested questions, optionally filtered by category
+ * Uses database if available
  */
 export function getFaqSuggestions(
   language: "th" | "en",
@@ -1135,13 +813,39 @@ export function getFaqSuggestions(
 }
 
 /**
- * Get FAQ categories for display
+ * Async version that uses database
+ */
+export async function getFaqSuggestionsAsync(
+  language: "th" | "en",
+  category?: string
+): Promise<{ id: string; question: string; category: string }[]> {
+  const allEntries = await getActiveFaqEntries();
+  const entries = category
+    ? allEntries.filter((e) => e.category === category)
+    : allEntries;
+
+  return entries.map((entry) => ({
+    id: entry.id,
+    question: language === "th" ? entry.questionTh : entry.questionEn,
+    category: entry.category,
+  }));
+}
+
+/**
+ * Get FAQ categories for display (sync - hardcoded fallback)
  */
 export function getFaqCategories(language: "th" | "en"): { id: string; label: string }[] {
   return FAQ_CATEGORIES.map((cat) => ({
     id: cat.id,
     label: language === "th" ? cat.labelTh : cat.labelEn,
   }));
+}
+
+/**
+ * Async version that uses database
+ */
+export async function getFaqCategoriesAsync(language: "th" | "en"): Promise<{ id: string; label: string }[]> {
+  return getActiveFaqCategories(language);
 }
 
 /**

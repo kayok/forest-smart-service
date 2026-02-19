@@ -49,6 +49,9 @@ import {
   getAllOrgUnits, getOrgUnitByCode, updateUserOrgUnit,
   updateLastActive, getOfficerOnlineStatus,
   addInspectionAttachment, getInspectionAttachments, deleteInspectionAttachment,
+  getAllFaqCategories, createFaqCategory, updateFaqCategory, deleteFaqCategory,
+  getAllFaqEntries, getFaqEntriesByCategory, createFaqEntry, updateFaqEntry, deleteFaqEntry, searchFaqEntries,
+  seedFaqData,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -58,7 +61,7 @@ import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
-import { matchFaq, getFaqAnswer, getFaqSuggestions, getFaqCategories, generateBotResponse } from "./chatBotFaq";
+import { matchFaq, matchFaqAsync, getFaqAnswer, getFaqSuggestions, getFaqSuggestionsAsync, getFaqCategories, getFaqCategoriesAsync, generateBotResponse, FAQ_ENTRIES, FAQ_CATEGORIES } from "./chatBotFaq";
 import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
@@ -703,14 +706,14 @@ export const appRouter = router({
       category: z.string().optional(),
     }).optional()).query(async ({ input }) => {
       const lang = input?.language || "th";
-      return getFaqSuggestions(lang, input?.category);
+      return getFaqSuggestionsAsync(lang, input?.category);
     }),
 
     faqCategories: publicProcedure.input(z.object({
       language: z.enum(["th", "en"]).optional(),
     }).optional()).query(async ({ input }) => {
       const lang = input?.language || "th";
-      return getFaqCategories(lang);
+      return getFaqCategoriesAsync(lang);
     }),
 
     faqAnswer: publicProcedure.input(z.object({
@@ -718,8 +721,8 @@ export const appRouter = router({
       language: z.enum(["th", "en"]).optional(),
     })).mutation(async ({ input }) => {
       const lang = input.language || "th";
-      // First try FAQ keyword matching for instant response
-      const faqMatch = matchFaq(input.message, lang);
+      // First try FAQ keyword matching (database-aware)
+      const faqMatch = await matchFaqAsync(input.message, lang);
       if (faqMatch) {
         return {
           source: "faq" as const,
@@ -736,6 +739,119 @@ export const appRouter = router({
         content,
         question: null,
       };
+    }),
+  }),
+
+  // ─── FAQ Admin Management ───
+  faqAdmin: router({
+    // Seed hardcoded FAQ data into database (one-time)
+    seed: adminProcedure.mutation(async () => {
+      const seedCategories = FAQ_CATEGORIES.map((cat, i) => ({
+        code: cat.id,
+        labelTh: cat.labelTh,
+        labelEn: cat.labelEn,
+        sortOrder: i,
+      }));
+      const seedEntries = FAQ_ENTRIES.map((entry, i) => ({
+        faqId: entry.id,
+        categoryCode: entry.category,
+        questionTh: entry.questionTh,
+        questionEn: entry.questionEn,
+        answerTh: entry.answerTh,
+        answerEn: entry.answerEn,
+        keywords: entry.keywords,
+        sortOrder: i,
+        isActive: true,
+      }));
+      return seedFaqData(seedCategories, seedEntries);
+    }),
+
+    // ─── Categories CRUD ───
+    listCategories: adminProcedure.query(async () => {
+      return getAllFaqCategories();
+    }),
+
+    createCategory: adminProcedure.input(z.object({
+      code: z.string().min(1).max(50),
+      labelTh: z.string().min(1).max(255),
+      labelEn: z.string().min(1).max(255),
+      sortOrder: z.number().int().min(0).default(0),
+    })).mutation(async ({ input }) => {
+      await createFaqCategory(input);
+      return { success: true };
+    }),
+
+    updateCategory: adminProcedure.input(z.object({
+      id: z.number().int().positive(),
+      code: z.string().min(1).max(50).optional(),
+      labelTh: z.string().min(1).max(255).optional(),
+      labelEn: z.string().min(1).max(255).optional(),
+      sortOrder: z.number().int().min(0).optional(),
+      isActive: z.boolean().optional(),
+    })).mutation(async ({ input }) => {
+      const { id, ...data } = input;
+      await updateFaqCategory(id, data);
+      return { success: true };
+    }),
+
+    deleteCategory: adminProcedure.input(z.object({
+      id: z.number().int().positive(),
+    })).mutation(async ({ input }) => {
+      await deleteFaqCategory(input.id);
+      return { success: true };
+    }),
+
+    // ─── Entries CRUD ───
+    listEntries: adminProcedure.input(z.object({
+      categoryCode: z.string().optional(),
+      search: z.string().optional(),
+    }).optional()).query(async ({ input }) => {
+      if (input?.search) {
+        return searchFaqEntries(input.search);
+      }
+      if (input?.categoryCode) {
+        return getFaqEntriesByCategory(input.categoryCode);
+      }
+      return getAllFaqEntries();
+    }),
+
+    createEntry: adminProcedure.input(z.object({
+      faqId: z.string().min(1).max(100),
+      categoryCode: z.string().min(1).max(50),
+      questionTh: z.string().min(1),
+      questionEn: z.string().min(1),
+      answerTh: z.string().min(1),
+      answerEn: z.string().min(1),
+      keywords: z.array(z.string()).min(1),
+      sortOrder: z.number().int().min(0).default(0),
+      isActive: z.boolean().default(true),
+    })).mutation(async ({ ctx, input }) => {
+      await createFaqEntry({ ...input, createdBy: ctx.user.id });
+      return { success: true };
+    }),
+
+    updateEntry: adminProcedure.input(z.object({
+      id: z.number().int().positive(),
+      faqId: z.string().min(1).max(100).optional(),
+      categoryCode: z.string().min(1).max(50).optional(),
+      questionTh: z.string().min(1).optional(),
+      questionEn: z.string().min(1).optional(),
+      answerTh: z.string().min(1).optional(),
+      answerEn: z.string().min(1).optional(),
+      keywords: z.array(z.string()).min(1).optional(),
+      sortOrder: z.number().int().min(0).optional(),
+      isActive: z.boolean().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input;
+      await updateFaqEntry(id, { ...data, updatedBy: ctx.user.id });
+      return { success: true };
+    }),
+
+    deleteEntry: adminProcedure.input(z.object({
+      id: z.number().int().positive(),
+    })).mutation(async ({ input }) => {
+      await deleteFaqEntry(input.id);
+      return { success: true };
     }),
   }),
 
