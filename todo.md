@@ -995,3 +995,8 @@
 - [x] 8. Add search + category filter in FAQ admin page
 - [x] 9. Register FAQ Admin route in sidebar + i18n labels
 - [x] 10. Write tests for FAQ admin (43 tests, 260 total all passing)
+
+## Phase 123: Fix Floating Chat UX
+
+- [x] 1. Fix floating chat popup to open directly to chat input (no conversation list step)
+- [x] 2. Remove intermediate list selection - go straight to typing like LINE/Messenger + FAQ Bot toggle in header
