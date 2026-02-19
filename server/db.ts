@@ -1412,3 +1412,22 @@ export async function getScheduledReportData() {
     },
   };
 }
+
+// ─── Enhanced User Management Helpers ───
+export async function deleteUser(userId: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  // Soft-delete: deactivate the user rather than hard delete to preserve data integrity
+  await db.update(users).set({ isActive: false }).where(eq(users.id, userId));
+}
+
+export async function hardDeleteUser(userId: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  // Check if user has any applications
+  const [appCount] = await db.select({ count: count() }).from(applications).where(eq(applications.applicantId, userId));
+  if (appCount.count > 0) {
+    throw new Error("Cannot delete user with existing applications");
+  }
+  await db.delete(users).where(eq(users.id, userId));
+}
+
+

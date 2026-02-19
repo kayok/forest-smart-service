@@ -302,6 +302,7 @@ const translations: TranslationMap = {
   "nav.cannedResponses": { th: "ข้อความสำเร็จรูป", en: "Canned Responses" },
   "nav.communication": { th: "การสื่อสาร", en: "Communication" },
   "nav.scheduledReports": { th: "รายงานอัตโนมัติ", en: "Scheduled Reports" },
+  "nav.chat": { th: "แชท", en: "Chat" },
   "reports.title": { th: "ศูนย์รายงาน", en: "Reports Center" },
   "reports.subtitle": { th: "รายงานสรุปข้อมูลคำขอ ใบอนุญาต และรายได้ สำหรับผู้บริหาร", en: "Comprehensive reports on applications, permits, and revenue for executives" },
   "reports.overview": { th: "ภาพรวม", en: "Overview" },

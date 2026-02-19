@@ -19,7 +19,6 @@ import {
   SidebarProvider,
   SidebarTrigger,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarGroupContent,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -32,7 +31,7 @@ import { NotificationBell } from "./NotificationBell";
 import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
-  ChevronRight, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
+  ChevronRight, ChevronDown, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
   TrendingUp, CalendarClock,
 } from "lucide-react";
@@ -204,6 +203,12 @@ function DashboardLayoutContent({
   const isMobile = useIsMobile();
   const { t, language } = useI18n();
 
+  // Collapsible groups state for mobile
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const toggleGroup = (key: string) => {
+    setCollapsedGroups(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
   // Unread chat message count
   const { data: unreadCount } = trpc.chat.unreadCount.useQuery(undefined, {
     refetchInterval: 5000,
@@ -260,11 +265,16 @@ function DashboardLayoutContent({
     return t("nav.home");
   }, [location, filteredGroups, t]);
 
+  // Check if any item in a group is active
+  const isGroupActive = (group: MenuGroup) => {
+    return group.items.some(item => location === item.path || (item.path !== "/" && location.startsWith(item.path)));
+  };
+
   return (
     <>
       <div className="relative" ref={sidebarRef}>
         <Sidebar collapsible="icon" className="border-r-0" disableTransition={isResizing}>
-          <SidebarHeader className="h-16 justify-center border-b border-sidebar-border">
+          <SidebarHeader className="h-16 min-h-[64px] shrink-0 justify-center border-b border-sidebar-border">
             <div className="flex items-center gap-3 px-3 transition-all w-full">
               <img
                 src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
@@ -285,41 +295,110 @@ function DashboardLayoutContent({
             </div>
           </SidebarHeader>
 
-          <SidebarContent className="gap-0 pt-1 overflow-y-auto">
-            {filteredGroups.map((group, gi) => (
-              <SidebarGroup key={gi} className="px-2 py-0">
-                {group.labelKey && !isCollapsed && (
-                  <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold px-2 mb-0 h-6 min-h-0">
-                    {t(group.labelKey)}
-                  </SidebarGroupLabel>
-                )}
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {group.items.map((item) => {
-                      const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
-                      return (
-                        <SidebarMenuItem key={item.path}>
-                          <SidebarMenuButton
-                            isActive={isActive}
+          <SidebarContent className="gap-0">
+            {filteredGroups.map((group, gi) => {
+              const hasLabel = !!group.labelKey;
+              const groupKey = group.labelKey || `group-${gi}`;
+              const isGroupCollapsed = collapsedGroups[groupKey] ?? false;
+
+              return (
+                <div key={gi} style={{ display: 'block', width: '100%', position: 'relative', overflow: 'visible' }}>
+                  {hasLabel && (
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(groupKey)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        width: '100%',
+                        padding: '8px 16px',
+                        fontSize: '10px',
+                        textTransform: 'uppercase' as const,
+                        letterSpacing: '0.05em',
+                        fontWeight: 700,
+                        borderTop: '1px solid var(--sidebar-border, rgba(0,0,0,0.1))',
+                        background: 'transparent',
+                        border: 'none',
+                        borderTopStyle: 'solid' as const,
+                        borderTopWidth: '1px',
+                        borderTopColor: 'var(--sidebar-border, rgba(0,0,0,0.1))',
+                        cursor: 'pointer',
+                        color: 'var(--muted-foreground, #6b7280)',
+                        position: 'relative',
+                        zIndex: 1,
+                        margin: 0,
+                      }}
+                    >
+                      <span>{t(group.labelKey)}</span>
+                      <ChevronDown
+                        style={{
+                          width: 12,
+                          height: 12,
+                          transition: 'transform 0.2s',
+                          transform: isGroupCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+                        }}
+                      />
+                    </button>
+                  )}
+                  {(!hasLabel || !isGroupCollapsed) && (
+                    <div style={{ display: 'block', width: '100%', padding: '4px 8px' }}>
+                      {group.items.map((item) => {
+                        const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+                        return (
+                          <button
+                            key={item.path}
                             onClick={() => { setLocation(item.path); if (isMobile) toggleSidebar(); }}
-                            tooltip={t(item.labelKey)}
-                            className="h-8 transition-all font-normal text-[13px]"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              width: '100%',
+                              height: '36px',
+                              padding: '0 8px',
+                              borderRadius: '6px',
+                              fontSize: '13px',
+                              fontWeight: isActive ? 500 : 400,
+                              background: isActive ? 'var(--sidebar-accent, rgba(0,0,0,0.05))' : 'transparent',
+                              color: isActive ? 'var(--sidebar-accent-foreground, inherit)' : 'inherit',
+                              border: 'none',
+                              cursor: 'pointer',
+                              textAlign: 'left' as const,
+                              position: 'relative',
+                              overflow: 'hidden',
+                            }}
                           >
-                            <item.icon className={`h-4 w-4 ${isActive ? "text-primary" : ""}`} />
-                            <span>{t(item.labelKey)}</span>
+                            <span style={{ display: 'inline-flex', width: 16, height: 16, flexShrink: 0, color: isActive ? 'var(--primary, #16a34a)' : 'currentColor' }}>
+                              <item.icon className="h-4 w-4" />
+                            </span>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const, flex: 1 }}>{t(item.labelKey)}</span>
                             {item.path.includes("/chat") && unreadCount && unreadCount > 0 && (
-                              <span className="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                              <span style={{
+                                marginLeft: 'auto',
+                                backgroundColor: '#ef4444',
+                                color: 'white',
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                borderRadius: '9999px',
+                                minWidth: '18px',
+                                height: '18px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '0 4px',
+                                flexShrink: 0,
+                              }}>
                                 {unreadCount > 99 ? "99+" : unreadCount}
                               </span>
                             )}
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      );
-                    })}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ))}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </SidebarContent>
 
           <SidebarFooter className="p-2 border-t border-sidebar-border shrink-0">

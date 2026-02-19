@@ -41,6 +41,7 @@ import {
   getOfficerPerformanceStats, getOfficerActionTimeline, getOfficerActionBreakdown,
   getCannedResponses, createCannedResponse, updateCannedResponse, deleteCannedResponse,
   getScheduledReportData,
+  deleteUser, hardDeleteUser,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -784,6 +785,45 @@ export const appRouter = router({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
         action: "update_province", resource: "user", resourceId: input.userId.toString(),
         details: { province: input.province },
+      });
+      return { success: true };
+    }),
+    deleteUser: adminProcedure.input(z.object({
+      userId: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      await deleteUser(input.userId);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "deactivate_user", resource: "user", resourceId: input.userId.toString(),
+        details: { softDelete: true },
+      });
+      return { success: true };
+    }),
+    hardDeleteUser: adminProcedure.input(z.object({
+      userId: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      await hardDeleteUser(input.userId);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "hard_delete_user", resource: "user", resourceId: input.userId.toString(),
+        details: { permanent: true },
+      });
+      return { success: true };
+    }),
+    updateProfile: adminProcedure.input(z.object({
+      userId: z.number(),
+      name: z.string().optional(),
+      email: z.string().optional(),
+      phone: z.string().optional(),
+      department: z.string().optional(),
+      position: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const { userId, ...data } = input;
+      await updateUserProfile(userId, data);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_profile", resource: "user", resourceId: userId.toString(),
+        details: data,
       });
       return { success: true };
     }),

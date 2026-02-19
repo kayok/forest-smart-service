@@ -11,9 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  Loader2, Users, Shield, FileText, Settings, Search, UserCheck, Globe,
-  MapPin, Filter, X, ChevronDown, ChevronUp, Eye, Pencil, Ban, CheckCircle2,
-  Download, Building2, Activity, Clock,
+  Loader2, Users, Shield, Settings, Search, UserCheck, Globe,
+  MapPin, Filter, X, ChevronDown, ChevronUp, Pencil, Ban, CheckCircle2,
+  Download, Building2, Activity, Clock, Trash2, AlertTriangle, UserPlus,
 } from "lucide-react";
 import { useState, useMemo, useCallback } from "react";
 import { toast } from "sonner";
@@ -36,7 +36,7 @@ const PROVINCES = [
 ];
 
 const ROLE_OPTIONS = [
-  { value: "user", labelTh: "ประชาชน", labelEn: "Citizen", color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300", icon: Users },
+  { value: "citizen", labelTh: "ประชาชน", labelEn: "Citizen", color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300", icon: Users },
   { value: "officer", labelTh: "เจ้าหน้าที่", labelEn: "Officer", color: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300", icon: Shield },
   { value: "governor", labelTh: "ผู้ว่าราชการ", labelEn: "Governor", color: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300", icon: Building2 },
   { value: "committee", labelTh: "คณะกรรมการ", labelEn: "Committee", color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300", icon: Users },
@@ -55,6 +55,7 @@ export default function Admin() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
   const [editDialog, setEditDialog] = useState<any>(null);
+  const [deleteDialog, setDeleteDialog] = useState<any>(null);
   const [sortField, setSortField] = useState<string>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
@@ -65,19 +66,31 @@ export default function Admin() {
   // ─── Mutations ───
   const updateRole = trpc.admin.updateRole.useMutation({
     onSuccess: () => { toast.success(isTh ? "อัปเดตบทบาทสำเร็จ" : "Role updated"); refetchUsers(); },
-    onError: (e) => toast.error(e.message),
+    onError: (e: any) => toast.error(e.message),
   });
   const updateStatus = trpc.admin.updateStatus.useMutation({
     onSuccess: () => { toast.success(isTh ? "อัปเดตสถานะสำเร็จ" : "Status updated"); refetchUsers(); },
-    onError: (e) => toast.error(e.message),
+    onError: (e: any) => toast.error(e.message),
   });
   const updateCentral = trpc.admin.updateCentralOfficer.useMutation({
     onSuccess: () => { toast.success(isTh ? "อัปเดตสิทธิ์ส่วนกลางสำเร็จ" : "Central officer updated"); refetchUsers(); },
-    onError: (e) => toast.error(e.message),
+    onError: (e: any) => toast.error(e.message),
   });
   const updateProvince = trpc.admin.updateProvince.useMutation({
     onSuccess: () => { toast.success(isTh ? "อัปเดตจังหวัดสำเร็จ" : "Province updated"); refetchUsers(); },
-    onError: (e) => toast.error(e.message),
+    onError: (e: any) => toast.error(e.message),
+  });
+  const updateProfile = trpc.admin.updateProfile.useMutation({
+    onSuccess: () => { toast.success(isTh ? "อัปเดตข้อมูลสำเร็จ" : "Profile updated"); refetchUsers(); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const softDelete = trpc.admin.deleteUser.useMutation({
+    onSuccess: () => { toast.success(isTh ? "ปิดใช้งานผู้ใช้สำเร็จ" : "User deactivated"); refetchUsers(); setDeleteDialog(null); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const hardDelete = trpc.admin.hardDeleteUser.useMutation({
+    onSuccess: () => { toast.success(isTh ? "ลบผู้ใช้สำเร็จ" : "User deleted permanently"); refetchUsers(); setDeleteDialog(null); },
+    onError: (e: any) => toast.error(e.message),
   });
 
   // ─── Computed ───
@@ -103,7 +116,6 @@ export default function Admin() {
       if (statusFilter === "inactive" && u.isActive !== false) return false;
       return true;
     });
-    // Sort
     result.sort((a: any, b: any) => {
       let aVal = a[sortField] || "";
       let bVal = b[sortField] || "";
@@ -140,7 +152,6 @@ export default function Admin() {
     sortField === field ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />) : null
   );
 
-  // ─── Export Users CSV ───
   const handleExportUsers = useCallback(() => {
     if (!filteredUsers.length) return;
     const headers = isTh
@@ -161,6 +172,47 @@ export default function Admin() {
     URL.revokeObjectURL(url);
     toast.success(isTh ? "ส่งออก CSV สำเร็จ" : "CSV exported");
   }, [filteredUsers, language]);
+
+  // ─── Save Edit Handler ───
+  const handleSaveEdit = async () => {
+    if (!editDialog) return;
+    const promises: Promise<any>[] = [];
+    // Profile fields
+    const profileUpdate: any = {};
+    if ((editDialog.newName ?? "") !== (editDialog.name ?? "")) profileUpdate.name = editDialog.newName || "";
+    if ((editDialog.newEmail ?? "") !== (editDialog.email ?? "")) profileUpdate.email = editDialog.newEmail || "";
+    if ((editDialog.newPhone ?? "") !== (editDialog.phone ?? "")) profileUpdate.phone = editDialog.newPhone || "";
+    if ((editDialog.newDepartment ?? "") !== (editDialog.department ?? "")) profileUpdate.department = editDialog.newDepartment || "";
+    if ((editDialog.newPosition ?? "") !== (editDialog.position ?? "")) profileUpdate.position = editDialog.newPosition || "";
+    if (Object.keys(profileUpdate).length > 0) {
+      promises.push(updateProfile.mutateAsync({ userId: editDialog.id, ...profileUpdate }));
+    }
+    // Role
+    if (editDialog.newRole !== editDialog.role) {
+      promises.push(updateRole.mutateAsync({ userId: editDialog.id, role: editDialog.newRole }));
+    }
+    // Province
+    if (editDialog.newProvince !== (editDialog.province || "")) {
+      promises.push(updateProvince.mutateAsync({ userId: editDialog.id, province: editDialog.newProvince || null }));
+    }
+    // Central
+    if (editDialog.newIsCentral !== (editDialog.isCentralOfficer || false)) {
+      promises.push(updateCentral.mutateAsync({ userId: editDialog.id, isCentralOfficer: editDialog.newIsCentral }));
+    }
+    // Status
+    if (editDialog.newIsActive !== (editDialog.isActive !== false)) {
+      promises.push(updateStatus.mutateAsync({ userId: editDialog.id, isActive: editDialog.newIsActive }));
+    }
+    if (promises.length === 0) { setEditDialog(null); return; }
+    try {
+      await Promise.all(promises);
+      toast.success(isTh ? "บันทึกข้อมูลสำเร็จ" : "Changes saved");
+      setEditDialog(null);
+      refetchUsers();
+    } catch { /* individual mutation error handlers show toast */ }
+  };
+
+  const isSaving = updateRole.isPending || updateProvince.isPending || updateCentral.isPending || updateStatus.isPending || updateProfile.isPending;
 
   return (
     <div className="space-y-6">
@@ -391,8 +443,16 @@ export default function Admin() {
                                     <TooltipTrigger asChild>
                                       <Button variant="ghost" size="icon" className="h-7 w-7"
                                         onClick={() => setEditDialog({
-                                          ...u, newRole: u.role, newProvince: u.province || "",
-                                          newIsCentral: u.isCentralOfficer || false, newIsActive: u.isActive !== false,
+                                          ...u,
+                                          newRole: u.role,
+                                          newProvince: u.province || "",
+                                          newIsCentral: u.isCentralOfficer || false,
+                                          newIsActive: u.isActive !== false,
+                                          newName: u.name || "",
+                                          newEmail: u.email || "",
+                                          newPhone: u.phone || "",
+                                          newDepartment: u.department || "",
+                                          newPosition: u.position || "",
                                         })}>
                                         <Pencil className="h-3.5 w-3.5" />
                                       </Button>
@@ -416,6 +476,17 @@ export default function Admin() {
                                     <TooltipContent>
                                       {u.isActive !== false ? (isTh ? "ปิดใช้งาน" : "Deactivate") : (isTh ? "เปิดใช้งาน" : "Activate")}
                                     </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button variant="ghost" size="icon" className="h-7 w-7"
+                                        onClick={() => setDeleteDialog(u)}>
+                                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{isTh ? "ลบผู้ใช้" : "Delete User"}</TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
                               </div>
@@ -519,23 +590,53 @@ export default function Admin() {
         </TabsContent>
       </Tabs>
 
-      {/* ─── Edit User Dialog ─── */}
+      {/* ─── Edit User Dialog (Enhanced with Profile Fields) ─── */}
       <Dialog open={!!editDialog} onOpenChange={() => setEditDialog(null)}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserCheck className="h-5 w-5 text-green-600" />
               {isTh ? "แก้ไขข้อมูลผู้ใช้" : "Edit User"}
             </DialogTitle>
             <DialogDescription>
-              {editDialog?.name || editDialog?.email || "—"}
+              ID: {editDialog?.id} — {editDialog?.openId?.slice(0, 12)}...
             </DialogDescription>
           </DialogHeader>
           {editDialog && (
-            <div className="space-y-5 py-2">
+            <div className="space-y-4 py-2">
+              {/* Profile Fields */}
+              <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+                <p className="text-sm font-semibold flex items-center gap-1.5">
+                  <UserPlus className="h-4 w-4 text-green-600" />
+                  {isTh ? "ข้อมูลส่วนตัว" : "Personal Information"}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ชื่อ" : "Name"}</label>
+                    <Input value={editDialog.newName} onChange={(e) => setEditDialog({ ...editDialog, newName: e.target.value })} className="h-9" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
+                    <Input value={editDialog.newEmail} onChange={(e) => setEditDialog({ ...editDialog, newEmail: e.target.value })} className="h-9" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "โทรศัพท์" : "Phone"}</label>
+                    <Input value={editDialog.newPhone} onChange={(e) => setEditDialog({ ...editDialog, newPhone: e.target.value })} className="h-9" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "หน่วยงาน" : "Department"}</label>
+                    <Input value={editDialog.newDepartment} onChange={(e) => setEditDialog({ ...editDialog, newDepartment: e.target.value })} className="h-9" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ตำแหน่ง" : "Position"}</label>
+                    <Input value={editDialog.newPosition} onChange={(e) => setEditDialog({ ...editDialog, newPosition: e.target.value })} className="h-9" />
+                  </div>
+                </div>
+              </div>
+
               {/* Role */}
               <div>
-                <label className="text-sm font-medium mb-2 block flex items-center gap-1.5">
+                <label className="text-sm font-medium mb-2 flex items-center gap-1.5">
                   <Shield className="h-4 w-4 text-muted-foreground" />
                   {isTh ? "บทบาท" : "Role"}
                 </label>
@@ -551,7 +652,7 @@ export default function Admin() {
 
               {/* Province */}
               <div>
-                <label className="text-sm font-medium mb-2 block flex items-center gap-1.5">
+                <label className="text-sm font-medium mb-2 flex items-center gap-1.5">
                   <MapPin className="h-4 w-4 text-muted-foreground" />
                   {isTh ? "จังหวัดประจำ" : "Assigned Province"}
                 </label>
@@ -612,35 +713,70 @@ export default function Admin() {
             </Button>
             <Button
               className="bg-green-600 hover:bg-green-700 text-white"
-              disabled={updateRole.isPending || updateProvince.isPending || updateCentral.isPending || updateStatus.isPending}
-              onClick={async () => {
-                if (!editDialog) return;
-                const promises: Promise<any>[] = [];
-                if (editDialog.newRole !== editDialog.role) {
-                  promises.push(updateRole.mutateAsync({ userId: editDialog.id, role: editDialog.newRole }));
-                }
-                if (editDialog.newProvince !== (editDialog.province || "")) {
-                  promises.push(updateProvince.mutateAsync({ userId: editDialog.id, province: editDialog.newProvince || null }));
-                }
-                if (editDialog.newIsCentral !== (editDialog.isCentralOfficer || false)) {
-                  promises.push(updateCentral.mutateAsync({ userId: editDialog.id, isCentralOfficer: editDialog.newIsCentral }));
-                }
-                if (editDialog.newIsActive !== (editDialog.isActive !== false)) {
-                  promises.push(updateStatus.mutateAsync({ userId: editDialog.id, isActive: editDialog.newIsActive }));
-                }
-                if (promises.length === 0) { setEditDialog(null); return; }
-                try {
-                  await Promise.all(promises);
-                  toast.success(isTh ? "บันทึกข้อมูลสำเร็จ" : "Changes saved");
-                  setEditDialog(null);
-                  refetchUsers();
-                } catch { /* individual mutation error handlers show toast */ }
-              }}
+              disabled={isSaving}
+              onClick={handleSaveEdit}
             >
-              {(updateRole.isPending || updateProvince.isPending || updateCentral.isPending || updateStatus.isPending) && (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              )}
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               {isTh ? "บันทึก" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── Delete User Confirmation Dialog ─── */}
+      <Dialog open={!!deleteDialog} onOpenChange={() => setDeleteDialog(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-5 w-5" />
+              {isTh ? "ลบผู้ใช้" : "Delete User"}
+            </DialogTitle>
+            <DialogDescription>
+              {deleteDialog?.name || deleteDialog?.email || "—"} (ID: {deleteDialog?.id})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
+              <p className="text-sm text-amber-800 dark:text-amber-300 font-medium mb-1">
+                {isTh ? "เลือกวิธีการลบ:" : "Choose deletion method:"}
+              </p>
+              <ul className="text-xs text-amber-700 dark:text-amber-400 space-y-1">
+                <li><strong>{isTh ? "ปิดใช้งาน (แนะนำ)" : "Deactivate (Recommended)"}</strong> — {isTh ? "ผู้ใช้จะไม่สามารถเข้าสู่ระบบได้ แต่ข้อมูลยังคงอยู่" : "User cannot login but data is preserved"}</li>
+                <li><strong>{isTh ? "ลบถาวร" : "Permanent Delete"}</strong> — {isTh ? "ลบข้อมูลผู้ใช้ออกจากระบบอย่างถาวร (ไม่สามารถกู้คืนได้)" : "Permanently remove user data (cannot be undone)"}</li>
+              </ul>
+            </div>
+            {deleteDialog?.isActive !== false && (
+              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3">
+                <p className="text-xs text-red-700 dark:text-red-400">
+                  {isTh
+                    ? "⚠️ ผู้ใช้นี้ยังเปิดใช้งานอยู่ การลบถาวรจะไม่สามารถกู้คืนได้"
+                    : "⚠️ This user is still active. Permanent deletion cannot be undone."}
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={() => setDeleteDialog(null)} className="sm:mr-auto">
+              {isTh ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button
+              variant="outline"
+              className="border-amber-500 text-amber-700 hover:bg-amber-50"
+              disabled={softDelete.isPending}
+              onClick={() => softDelete.mutate({ userId: deleteDialog.id })}
+            >
+              {softDelete.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              <Ban className="h-4 w-4 mr-1.5" />
+              {isTh ? "ปิดใช้งาน" : "Deactivate"}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={hardDelete.isPending}
+              onClick={() => hardDelete.mutate({ userId: deleteDialog.id })}
+            >
+              {hardDelete.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              <Trash2 className="h-4 w-4 mr-1.5" />
+              {isTh ? "ลบถาวร" : "Delete Permanently"}
             </Button>
           </DialogFooter>
         </DialogContent>

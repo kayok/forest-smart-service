@@ -822,3 +822,19 @@
 - [x] Show top services, top provinces, revenue, and application stats
 - [x] Write tests for all new features (9 new tests: 3 performance + 3 canned + 3 reports)
 - [x] All 198 tests passing across 12 test files
+
+## Phase 106: Fix Mobile Sidebar Menu Overlapping Header
+- [x] Replaced all SidebarGroup/SidebarGroupLabel/SidebarMenuItem/SidebarMenuButton with plain HTML + inline styles
+- [x] Eliminated all Tailwind class conflicts that caused overlap on mobile Safari
+- [x] Ensured proper spacing/padding between header and nav items using explicit pixel values
+- [x] Group labels use display:flex with explicit padding, no negative margins
+- [x] Menu items use display:flex with fixed height (36px) and proper gap
+- [x] Removed dependency on isCollapsed for showing group labels (always visible on mobile)
+
+## Phase 107: Enhanced Users Management (CRUD + Role)
+- [x] Added user profile editing (name, email, role, province) with dialog
+- [x] Added user deletion with confirmation dialog (soft delete/deactivate)
+- [x] Added hard delete for users without applications
+- [x] Added role assignment (admin, officer, citizen) with dropdown in edit dialog
+- [x] Improved UI with search, role filter, and status badges
+- [x] All 198 tests passing across 12 test files
