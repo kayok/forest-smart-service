@@ -1043,3 +1043,11 @@
 - [x] 4. Keyboard Shortcuts for form navigation (Ctrl+1-4 jump to steps)
 - [x] 5. Export filtered data by date range (CSV/Excel for filtered results)
 - [x] 6. Unit tests for all features (18 tests passing)
+
+## Phase 129: Calendar UX, Batch Actions, Dashboard Analytics, Push Notifications, GitHub Sync
+- [x] 1. Redesign Calendar date range picker with intuitive UX (presets, clear labels)
+- [x] 2. Batch Actions for officers (already implemented - checkbox + bulk approve/reject/forward)
+- [x] 3. Dashboard Analytics with charts (already implemented - KPI, trends, pie/bar charts, cross-tab, SLA, exports)
+- [x] 4. Push Notification on status change (already implemented - Web Push via VAPID, notification preferences)
+- [ ] 5. Sync to GitHub
+- [x] 6. Unit tests for calendar presets, sort, and date filtering (14 tests passing)
