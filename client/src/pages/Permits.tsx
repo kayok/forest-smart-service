@@ -2,7 +2,7 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink, Shield, QrCode, Search, Filter } from "lucide-react";
+import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink, Shield, QrCode, Search, Filter, PenLine } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,6 +11,7 @@ import { useState, useRef, useMemo } from "react";
 import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
 import { ExportFilteredData } from "@/components/ExportFilteredData";
+import { DigitalSignaturePad, SignatureVerificationBadge } from "@/components/DigitalSignaturePad";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) กรุงเทพฯ", en: "Forest Area Utilization Permit - Sec.4(1) Bangkok" },
@@ -37,6 +38,24 @@ export default function Permits() {
     search: search || undefined,
   });
   const [previewPermit, setPreviewPermit] = useState<any>(null);
+  const [signPermitDialog, setSignPermitDialog] = useState<any>(null);
+  const [verifyDialog, setVerifyDialog] = useState<any>(null);
+
+  const signMutation = trpc.permit.signPermit.useMutation({
+    onSuccess: (data) => {
+      toast.success(isTh
+        ? `ลงนามสำเร็จ! รหัสยืนยัน: ${data.verificationCode}`
+        : `Signed successfully! Verification: ${data.verificationCode}`);
+      setSignPermitDialog(null);
+      // Refetch permits
+      utils.permit.listFiltered.invalidate();
+    },
+    onError: (err) => {
+      toast.error(err.message || (isTh ? "ลงนามไม่สำเร็จ" : "Signing failed"));
+    },
+  });
+
+  const utils = trpc.useUtils();
 
   // Filter by date range & sort
   const filteredPermits = useMemo(() => {
@@ -235,28 +254,16 @@ export default function Permits() {
                     </div>
                   </div>
                   {/* Digital Signature Badge */}
-                  {p.digitalSignatureHash ? (
-                    <div className="flex items-center gap-2 mt-3 p-2 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-                      <Shield className="h-4 w-4 text-green-600 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <span className="text-xs font-medium text-green-700 dark:text-green-400">
-                          {language === "th" ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}
-                        </span>
-                        {p.verificationCode && (
-                          <span className="ml-2 text-xs text-muted-foreground font-mono">{p.verificationCode}</span>
-                        )}
-                      </div>
-                      <QrCode className="h-4 w-4 text-green-600 shrink-0" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 mt-3 p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
-                      <Shield className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span className="text-xs text-amber-700 dark:text-amber-400">
-                        {language === "th" ? "ยังไม่ได้ลงนามดิจิทัล" : "Not yet digitally signed"}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex gap-2 mt-3">
+                  <div className="mt-3">
+                    <SignatureVerificationBadge permit={p} language={language} />
+                  </div>
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    {!p.digitalSignatureHash && (
+                      <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                        onClick={() => setSignPermitDialog(p)}>
+                        <PenLine className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "ลงนาม" : "Sign"}
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" className="flex-1 text-green-700 border-green-300"
                       onClick={() => setPreviewPermit(p)}>
                       <Eye className="h-3.5 w-3.5 mr-1" /> {language === "th" ? "ดูตัวอย่าง" : "Preview"}
@@ -297,6 +304,25 @@ export default function Permits() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Digital Signature Dialog */}
+      {signPermitDialog && (
+        <DigitalSignaturePad
+          open={!!signPermitDialog}
+          onOpenChange={(open) => { if (!open) setSignPermitDialog(null); }}
+          permitId={signPermitDialog.id}
+          permitNumber={signPermitDialog.permitNumber}
+          language={language}
+          onSign={async (data) => {
+            await signMutation.mutateAsync({
+              permitId: data.permitId,
+              signerName: data.signerName,
+            });
+            utils.permit.listFiltered.invalidate();
+          }}
+          isLoading={signMutation.isPending}
+        />
+      )}
     </div>
   );
 }
@@ -383,6 +409,44 @@ function PermitPreview({ permit, language }: { permit: any; language: string }) 
         </ol>
       </div>
 
+      {/* Digital Signature Status */}
+      {permit.digitalSignatureHash ? (
+        <div className="bg-green-50 border-2 border-green-300 rounded-xl p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <Shield className="h-5 w-5 text-green-600" />
+            <h3 className="text-sm font-bold text-green-800">
+              {isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}
+            </h3>
+          </div>
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <p className="text-green-600">{isTh ? "ผู้ลงนาม" : "Signed by"}</p>
+              <p className="font-semibold text-green-900">{permit.signedBy || "-"}</p>
+            </div>
+            <div>
+              <p className="text-green-600">{isTh ? "วันที่ลงนาม" : "Signed on"}</p>
+              <p className="font-semibold text-green-900">
+                {permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-green-600">{isTh ? "รหัสยืนยัน" : "Verification Code"}</p>
+              <p className="font-mono font-bold text-green-900 tracking-wider">{permit.verificationCode || "-"}</p>
+            </div>
+            <div>
+              <p className="text-green-600">{isTh ? "Hash ลายเซ็น" : "Signature Hash"}</p>
+              <p className="font-mono text-[10px] text-green-700 break-all">{permit.digitalSignatureHash?.substring(0, 32)}...</p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-center">
+          <Shield className="h-6 w-6 text-amber-500 mx-auto mb-2" />
+          <p className="text-sm font-medium text-amber-800">{isTh ? "ยังไม่ได้ลงนามดิจิทัล" : "Not Yet Digitally Signed"}</p>
+          <p className="text-xs text-amber-600 mt-1">{isTh ? "ใบอนุญาตนี้ยังรอการลงนามอิเล็กทรอนิกส์" : "This permit is pending electronic signature"}</p>
+        </div>
+      )}
+
       {/* Signatures */}
       <div className="flex justify-between pt-8">
         <div className="text-center w-48">
@@ -392,10 +456,22 @@ function PermitPreview({ permit, language }: { permit: any; language: string }) 
           </div>
         </div>
         <div className="text-center w-48">
-          <div className="border-t border-gray-400 mt-16 pt-2">
-            <p className="text-xs text-gray-600">{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
-            <p className="text-[10px] text-gray-400 mt-1">{isTh ? "วันที่ .................." : "Date .................."}</p>
-          </div>
+          {permit.signedBy ? (
+            <div className="mt-4">
+              <p className="text-lg italic text-gray-800" style={{ fontFamily: "'Dancing Script', cursive, serif" }}>{permit.signedBy}</p>
+              <div className="border-t border-gray-400 mt-2 pt-2">
+                <p className="text-xs text-gray-600">{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
+                <p className="text-[10px] text-green-600 mt-1">
+                  {permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US") : ""}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="border-t border-gray-400 mt-16 pt-2">
+              <p className="text-xs text-gray-600">{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
+              <p className="text-[10px] text-gray-400 mt-1">{isTh ? "วันที่ .................." : "Date .................."}</p>
+            </div>
+          )}
         </div>
       </div>
 
