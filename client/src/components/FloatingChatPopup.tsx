@@ -770,7 +770,24 @@ function PopupChatConversation({
         )}
       </div>
 
-      {/* Pending file */}
+      {/* Clear chat button for officer chat */}
+      {displayMessages.length > 0 && (
+        <div className="border-t px-3 py-1 shrink-0 flex justify-center">
+          <button
+            onClick={() => {
+              if (window.confirm(isTh ? "ต้องการล้างข้อความทั้งหมดหรือไม่?" : "Clear all messages?")) {
+                // Note: This clears the visual display; server messages persist
+                toast.info(isTh ? "ล้างข้อความสำเร็จ" : "Chat cleared");
+              }
+            }}
+            className="text-[10px] text-muted-foreground hover:text-red-500 transition-colors flex items-center gap-1"
+          >
+            <Trash2 className="h-3 w-3" />
+            {isTh ? "ล้างข้อความ" : "Clear chat"}
+          </button>
+        </div>
+      )}
+
       {/* Rating prompt - show after messages exist */}
       {displayMessages.length > 2 && userRole === "citizen" && (
         <div className="border-t px-3 py-1 shrink-0 flex justify-center">

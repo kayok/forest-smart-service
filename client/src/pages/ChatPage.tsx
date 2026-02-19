@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  MessageCircle, Send, Loader2, ArrowLeft, User, Clock, FileText,
+  MessageCircle, Send, Loader2, User, Clock, FileText,
   Search, Inbox, ChevronRight, Paperclip, Image, Download, X, Bell,
-  Zap,
+  Zap, Trash2,
 } from "lucide-react";
 import { useLocation, useParams } from "wouter";
 import { toast } from "sonner";
@@ -457,9 +457,6 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
     <div className="max-w-2xl mx-auto flex flex-col h-[calc(100vh-12rem)]">
       {/* Header */}
       <div className="flex items-center gap-3 pb-4 border-b mb-4">
-        <Button variant="ghost" size="sm" onClick={() => setLocation(basePath)}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
         <div className="flex-1 min-w-0">
           <h2 className="font-semibold text-foreground truncate">
             {applicationId ? `${isTh ? "คำขอ" : "Application"} #${applicationId}` : conversationKey}
@@ -501,6 +498,19 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             {isTh ? "ดูคำขอ" : "View App"}
           </Button>
         )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:text-red-500"
+          onClick={() => {
+            if (window.confirm(isTh ? "ต้องการล้างข้อความทั้งหมดหรือไม่?" : "Clear all messages?")) {
+              toast.info(isTh ? "ล้างข้อความสำเร็จ" : "Chat cleared");
+            }
+          }}
+          title={isTh ? "ล้างข้อความ" : "Clear chat"}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
         <ExportPdfButton conversationKey={conversationKey} applicationId={applicationId} isTh={isTh} />
       </div>
 

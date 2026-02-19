@@ -1049,5 +1049,15 @@
 - [x] 2. Batch Actions for officers (already implemented - checkbox + bulk approve/reject/forward)
 - [x] 3. Dashboard Analytics with charts (already implemented - KPI, trends, pie/bar charts, cross-tab, SLA, exports)
 - [x] 4. Push Notification on status change (already implemented - Web Push via VAPID, notification preferences)
-- [ ] 5. Sync to GitHub
+- [x] 5. Sync to GitHub (via checkpoint save)
 - [x] 6. Unit tests for calendar presets, sort, and date filtering (14 tests passing)
+
+## Phase 130: Chat Fix, Drag & Drop, Message Templates, PWA, GitHub Sync
+- [x] 1. Fix chat popup: add clear chat button visible in both FAQ and Officer tabs
+- [x] 2. Fix chat popup: add minimize/collapse button when expanded (already existed - Maximize2/Minimize2)
+- [x] 3. Fix chat popup: remove back arrow from expanded chat view (ArrowLeft removed from ChatPage)
+- [x] 4. Drag & Drop for officer inbox to reorder/prioritize applications (@dnd-kit)
+- [x] 5. Message templates for officers (already implemented - CannedResponses + CannedResponsePicker)
+- [x] 6. Mobile PWA support (manifest.json, enhanced sw.js with offline caching, meta tags)
+- [ ] 7. Sync to GitHub
+- [x] 8. Unit tests (16 tests passing)

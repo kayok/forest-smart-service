@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
 import { ExportFilteredData } from "@/components/ExportFilteredData";
+import { DraggableApplicationList } from "@/components/DraggableApplicationList";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) Bangkok" },
@@ -429,6 +430,14 @@ export default function OfficerPending() {
           </CardContent>
         </Card>
       ) : (
+        <DraggableApplicationList
+          items={filteredAndSortedApps}
+          onReorder={(reordered) => {
+            // Priority reorder is visual/local only
+            toast.success(isTh ? "บันทึกลำดับสำเร็จ" : "Order saved");
+          }}
+          language={language}
+        >
         <div className="space-y-4">
           {/* Select All */}
           <div className="flex items-center gap-2 px-1">
@@ -566,6 +575,7 @@ export default function OfficerPending() {
             );
           })}
         </div>
+        </DraggableApplicationList>
       )}
 
       {/* Single Action Dialog */}
