@@ -1234,6 +1234,28 @@ export const appRouter = router({
         if (d.result === "conditional") byProvince[prov].conditional++;
       });
 
+      // Fetch attachments for each inspection
+      const inspectionsWithAttachments = await Promise.all(
+        data.map(async (d) => {
+          const attachments = await getInspectionAttachments(d.id);
+          return {
+            id: d.id,
+            applicationNumber: d.applicationNumber,
+            inspectorName: d.inspectorName || "-",
+            applicantName: d.applicantName || "-",
+            scheduledDate: d.scheduledDate ? new Date(d.scheduledDate).toLocaleDateString("th-TH") : "-",
+            location: d.location || "-",
+            province: d.locationProvince || "-",
+            status: d.status,
+            result: d.result || "pending",
+            resultNotes: d.resultNotes || "-",
+            attachments: attachments
+              .filter(a => a.fileType?.startsWith("image/"))
+              .map(a => ({ url: a.fileUrl, name: a.fileName })),
+          };
+        })
+      );
+
       return {
         reportDate: dateStr,
         totalInspections,
@@ -1243,18 +1265,7 @@ export const appRouter = router({
         pending,
         passRate,
         byProvince,
-        inspections: data.map(d => ({
-          id: d.id,
-          applicationNumber: d.applicationNumber,
-          inspectorName: d.inspectorName || "-",
-          applicantName: d.applicantName || "-",
-          scheduledDate: d.scheduledDate ? new Date(d.scheduledDate).toLocaleDateString("th-TH") : "-",
-          location: d.location || "-",
-          province: d.locationProvince || "-",
-          status: d.status,
-          result: d.result || "pending",
-          resultNotes: d.resultNotes || "-",
-        })),
+        inspections: inspectionsWithAttachments,
         filters: {
           status: input.status || "\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14",
           province: input.province || "\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14",

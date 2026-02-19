@@ -20,6 +20,7 @@ const CATEGORIES = [
   { value: "status_update", th: "อัปเดตสถานะ", en: "Status Update" },
   { value: "payment", th: "ชำระเงิน", en: "Payment" },
   { value: "permit", th: "ใบอนุญาต", en: "Permit" },
+  { value: "announcement", th: "ประกาศ", en: "Announcement" },
 ];
 
 export default function CannedResponses() {

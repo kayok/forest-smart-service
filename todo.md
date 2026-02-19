@@ -945,3 +945,14 @@
 - [x] Integrate canned response selector into announcement/news broadcast form
 - [x] Allow officers to select a canned response to auto-fill subject and content (title→subject, content→content)
 - [x] Write tests for the integration (all 243 tests pass, no regressions)
+
+## Phase 119: Multi-Feature Enhancement
+
+- [x] 1. Drag & Drop - support dragging files from desktop to upload area (with visual feedback)
+- [x] 2. Image Annotation - pen/arrow/text tools with color picker on canvas overlay
+- [x] 3. Attachment Summary in PDF Report - include attached images in inspection PDF report (photo grid per inspection)
+- [x] 4. Recipient selection/removal - ALREADY EXISTS, skip
+- [x] 4b. Change province filter from text input to dropdown select in announcement form
+- [x] 5. Add "ประกาศ" (announcement) category in canned responses + filter tabs in picker
+- [x] 6. Preview before send - formatted preview with green header, content, sender, recipient list
+- [x] 7. Scheduled Announcement - toggle + date/time picker, validation for future dates

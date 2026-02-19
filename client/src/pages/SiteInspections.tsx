@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -75,7 +75,10 @@ export default function SiteInspections() {
   });
   const [pendingFiles, setPendingFiles] = useState<{ file: File; preview?: string }[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [annotatingImage, setAnnotatingImage] = useState<{ file: File; preview: string; index: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Map refs
   const mapRef = useRef<google.maps.Map | null>(null);
@@ -174,12 +177,10 @@ export default function SiteInspections() {
     });
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
+  const processFiles = (fileList: FileList | File[]) => {
     const maxSize = 10 * 1024 * 1024; // 10MB
     const newFiles: { file: File; preview?: string }[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of Array.from(fileList)) {
       if (file.size > maxSize) {
         toast.error(isTh ? `ไฟล์ ${file.name} ใหญ่เกิน 10MB` : `File ${file.name} exceeds 10MB`);
         continue;
@@ -188,7 +189,140 @@ export default function SiteInspections() {
       newFiles.push({ file, preview });
     }
     setPendingFiles(prev => [...prev, ...newFiles]);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    processFiles(e.target.files);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); };
+  const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); };
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation(); setIsDragging(false);
+    if (e.dataTransfer.files?.length) processFiles(e.dataTransfer.files);
+  };
+
+  // Image Annotation
+  const [annotationTool, setAnnotationTool] = useState<"pen" | "text" | "arrow">("pen");
+  const [annotationColor, setAnnotationColor] = useState("#ef4444");
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [annotationText, setAnnotationText] = useState("");
+
+  const startAnnotation = (index: number) => {
+    const pf = pendingFiles[index];
+    if (pf?.preview) setAnnotatingImage({ file: pf.file, preview: pf.preview, index });
+  };
+
+  const saveAnnotation = () => {
+    if (!canvasRef.current || !annotatingImage) return;
+    canvasRef.current.toBlob((blob) => {
+      if (!blob) return;
+      const newFile = new window.File([blob], annotatingImage.file.name, { type: "image/png" });
+      const newPreview = URL.createObjectURL(blob);
+      setPendingFiles(prev => {
+        const updated = [...prev];
+        if (updated[annotatingImage.index]?.preview) URL.revokeObjectURL(updated[annotatingImage.index].preview!);
+        updated[annotatingImage.index] = { file: newFile, preview: newPreview };
+        return updated;
+      });
+      setAnnotatingImage(null);
+      toast.success(isTh ? "บันทึกการวาดแล้ว" : "Annotation saved");
+    }, "image/png");
+  };
+
+  useEffect(() => {
+    if (!annotatingImage || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const img = new window.Image();
+    img.onload = () => {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+    };
+    img.src = annotatingImage.preview;
+  }, [annotatingImage]);
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!canvasRef.current) return;
+    const ctx = canvasRef.current.getContext("2d");
+    if (!ctx) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const scaleX = canvasRef.current.width / rect.width;
+    const scaleY = canvasRef.current.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
+
+    if (annotationTool === "text") {
+      const text = prompt(isTh ? "พิมพ์ข้อความ:" : "Enter text:");
+      if (text) {
+        ctx.font = `bold ${Math.max(20, canvasRef.current.width / 30)}px sans-serif`;
+        ctx.fillStyle = annotationColor;
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 3;
+        ctx.strokeText(text, x, y);
+        ctx.fillText(text, x, y);
+      }
+      return;
+    }
+    if (annotationTool === "arrow") {
+      setIsDrawing(true);
+      (canvasRef.current as any)._arrowStart = { x, y };
+      return;
+    }
+    // pen
+    setIsDrawing(true);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.strokeStyle = annotationColor;
+    ctx.lineWidth = Math.max(3, canvasRef.current.width / 200);
+    ctx.lineCap = "round";
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDrawing || !canvasRef.current || annotationTool !== "pen") return;
+    const ctx = canvasRef.current.getContext("2d");
+    if (!ctx) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const scaleX = canvasRef.current.width / rect.width;
+    const scaleY = canvasRef.current.height / rect.height;
+    ctx.lineTo((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
+    ctx.stroke();
+  };
+
+  const handleCanvasMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDrawing || !canvasRef.current) return;
+    setIsDrawing(false);
+    if (annotationTool === "arrow") {
+      const ctx = canvasRef.current.getContext("2d");
+      if (!ctx) return;
+      const rect = canvasRef.current.getBoundingClientRect();
+      const scaleX = canvasRef.current.width / rect.width;
+      const scaleY = canvasRef.current.height / rect.height;
+      const start = (canvasRef.current as any)._arrowStart;
+      const endX = (e.clientX - rect.left) * scaleX;
+      const endY = (e.clientY - rect.top) * scaleY;
+      if (start) {
+        ctx.strokeStyle = annotationColor;
+        ctx.lineWidth = Math.max(3, canvasRef.current.width / 200);
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        // Arrowhead
+        const angle = Math.atan2(endY - start.y, endX - start.x);
+        const headLen = Math.max(15, canvasRef.current.width / 40);
+        ctx.beginPath();
+        ctx.moveTo(endX, endY);
+        ctx.lineTo(endX - headLen * Math.cos(angle - Math.PI / 6), endY - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.moveTo(endX, endY);
+        ctx.lineTo(endX - headLen * Math.cos(angle + Math.PI / 6), endY - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.stroke();
+      }
+    }
   };
 
   const removePendingFile = (index: number) => {
@@ -1000,11 +1134,20 @@ export default function SiteInspections() {
               />
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-4 text-center cursor-pointer hover:border-green-500/50 hover:bg-green-50/30 dark:hover:bg-green-950/20 transition-colors"
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors ${
+                  isDragging
+                    ? "border-green-500 bg-green-50/50 dark:bg-green-950/30 scale-[1.02]"
+                    : "border-muted-foreground/25 hover:border-green-500/50 hover:bg-green-50/30 dark:hover:bg-green-950/20"
+                }`}
               >
-                <Upload className="h-6 w-6 mx-auto text-muted-foreground/50 mb-1" />
+                <Upload className={`h-6 w-6 mx-auto mb-1 transition-colors ${isDragging ? "text-green-600" : "text-muted-foreground/50"}`} />
                 <p className="text-sm text-muted-foreground">
-                  {isTh ? "คลิกเพื่อเลือกไฟล์" : "Click to select files"}
+                  {isDragging
+                    ? (isTh ? "ปล่อยเพื่ออัปโหลด" : "Drop to upload")
+                    : (isTh ? "ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือก" : "Drag files here or click to select")}
                 </p>
                 <p className="text-xs text-muted-foreground/60 mt-0.5">
                   {isTh ? "รูปภาพ, PDF, Word, Excel (สูงสุด 10MB/ไฟล์)" : "Images, PDF, Word, Excel (max 10MB/file)"}
@@ -1027,6 +1170,12 @@ export default function SiteInspections() {
                         <p className="text-sm truncate">{pf.file.name}</p>
                         <p className="text-xs text-muted-foreground">{(pf.file.size / 1024).toFixed(1)} KB</p>
                       </div>
+                      {pf.preview && (
+                        <Button variant="ghost" size="sm" onClick={() => startAnnotation(idx)} className="h-7 px-2 text-blue-600 hover:text-blue-700 text-xs gap-1">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>
+                          {isTh ? "วาด" : "Draw"}
+                        </Button>
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => removePendingFile(idx)} className="h-7 w-7 p-0 text-destructive hover:text-destructive">
                         <X className="h-4 w-4" />
                       </Button>
@@ -1035,6 +1184,45 @@ export default function SiteInspections() {
                 </div>
               )}
             </div>
+
+            {/* Image Annotation Dialog */}
+            {annotatingImage && (
+              <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
+                <div className="bg-background rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col">
+                  <div className="flex items-center justify-between p-3 border-b">
+                    <h3 className="font-semibold text-sm">{isTh ? "วาดเครื่องหมายบนรูปภาพ" : "Annotate Image"}</h3>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
+                        {(["pen", "arrow", "text"] as const).map(tool => (
+                          <button key={tool} onClick={() => setAnnotationTool(tool)}
+                            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${annotationTool === tool ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                            {tool === "pen" ? (isTh ? "ปากกา" : "Pen") : tool === "arrow" ? (isTh ? "ลูกศร" : "Arrow") : (isTh ? "ข้อความ" : "Text")}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex gap-1">
+                        {["#ef4444", "#22c55e", "#3b82f6", "#eab308", "#000000"].map(c => (
+                          <button key={c} onClick={() => setAnnotationColor(c)}
+                            className={`w-5 h-5 rounded-full border-2 transition-transform ${annotationColor === c ? "border-foreground scale-125" : "border-transparent"}`}
+                            style={{ backgroundColor: c }} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-auto p-3">
+                    <canvas ref={canvasRef}
+                      onMouseDown={handleCanvasMouseDown}
+                      onMouseMove={handleCanvasMouseMove}
+                      onMouseUp={handleCanvasMouseUp}
+                      className="max-w-full h-auto cursor-crosshair border rounded-lg mx-auto block" />
+                  </div>
+                  <div className="flex justify-end gap-2 p-3 border-t">
+                    <Button variant="outline" size="sm" onClick={() => setAnnotatingImage(null)}>{isTh ? "ยกเลิก" : "Cancel"}</Button>
+                    <Button size="sm" onClick={saveAnnotation} className="bg-green-600 hover:bg-green-700 text-white">{isTh ? "บันทึกการวาด" : "Save Annotation"}</Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <DialogClose asChild><Button variant="outline">{isTh ? "ยกเลิก" : "Cancel"}</Button></DialogClose>

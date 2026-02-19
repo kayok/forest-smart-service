@@ -89,6 +89,11 @@ export default function InspectionReport() {
           .badge-gray { background: #f3f4f6; color: #374151; }
           .filters { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 11px; }
           .filters span { margin-right: 16px; }
+          .attachment-section { margin-top: 16px; page-break-before: auto; }
+          .attachment-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+          .attachment-item { width: 180px; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; }
+          .attachment-item img { width: 100%; height: 120px; object-fit: cover; }
+          .attachment-item .caption { padding: 4px 6px; font-size: 9px; color: #666; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
           .footer { text-align: center; margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 10px; color: #888; }
           @media print { body { padding: 10mm; } @page { size: A4 landscape; margin: 10mm; } }
         </style>
@@ -309,6 +314,28 @@ export default function InspectionReport() {
                   ))}
                 </tbody>
               </table>
+
+              {/* Attachment Summary */}
+              {report.inspections.some((insp: any) => insp.attachments?.length > 0) && (
+                <>
+                  <div className="section-title">{isTh ? "ภาพถ่ายประกอบการตรวจ" : "Inspection Photo Attachments"}</div>
+                  {report.inspections.filter((insp: any) => insp.attachments?.length > 0).map((insp: any) => (
+                    <div key={insp.id} className="attachment-section">
+                      <p style={{ fontSize: "11px", fontWeight: 600, marginBottom: "4px" }}>
+                        {isTh ? `คำขอ ${insp.applicationNumber} - ${insp.location} (${insp.province})` : `App ${insp.applicationNumber} - ${insp.location} (${insp.province})`}
+                      </p>
+                      <div className="attachment-grid">
+                        {insp.attachments.map((att: any, i: number) => (
+                          <div key={i} className="attachment-item">
+                            <img src={att.url} alt={att.name} />
+                            <div className="caption">{att.name}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
 
               {/* Footer */}
               <div className="footer">

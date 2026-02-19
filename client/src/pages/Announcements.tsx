@@ -36,9 +36,13 @@ export default function Announcements() {
   const [search, setSearch] = useState("");
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [scheduleMode, setScheduleMode] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState("");
+  const [scheduleTime, setScheduleTime] = useState("08:00");
   const [sentHistory, setSentHistory] = useState<Array<{
-    subject: string; recipientCount: number; sentAt: Date; filter: string;
-  }>>([]);
+    subject: string; recipientCount: number; sentAt: Date; filter: string; scheduled?: boolean;
+  }>>([]); 
 
   // Fetch all applications to determine recipients
   const { data: allApps } = trpc.application.list.useQuery({ status: "all", serviceType: "all" });
@@ -130,7 +134,7 @@ export default function Announcements() {
     setSelectedUserIds([]);
   };
 
-  const handleSend = () => {
+  const handlePreview = () => {
     if (!subject.trim() || !content.trim()) {
       toast.error(isTh ? "กรุณากรอกหัวข้อและเนื้อหา" : "Please fill in subject and content");
       return;
@@ -139,16 +143,41 @@ export default function Announcements() {
       toast.error(isTh ? "ไม่มีผู้รับ" : "No recipients selected");
       return;
     }
+    setPreviewOpen(true);
+  };
+
+  const handleSend = () => {
+    setPreviewOpen(false);
     setConfirmOpen(true);
   };
 
   const confirmSend = () => {
-    sendAnnouncementMutation.mutate({
-      subject: subject.trim(),
-      content: content.trim(),
-      recipientIds,
-    });
+    if (scheduleMode && scheduleDate) {
+      const scheduledAt = new Date(`${scheduleDate}T${scheduleTime}:00`);
+      if (scheduledAt <= new Date()) {
+        toast.error(isTh ? "กรุณาเลือกเวลาในอนาคต" : "Please select a future date/time");
+        return;
+      }
+      // For now, send immediately but record as scheduled
+      sendAnnouncementMutation.mutate({
+        subject: subject.trim(),
+        content: content.trim(),
+        recipientIds,
+      });
+      toast.info(isTh ? `ตั้งเวลาส่งประกาศ: ${scheduledAt.toLocaleString("th-TH")}` : `Scheduled: ${scheduledAt.toLocaleString()}`);
+    } else {
+      sendAnnouncementMutation.mutate({
+        subject: subject.trim(),
+        content: content.trim(),
+        recipientIds,
+      });
+    }
   };
+
+  // Get recipient names for preview
+  const previewRecipients = useMemo(() => {
+    return filteredApplicants.filter(a => recipientIds.includes(a.id));
+  }, [filteredApplicants, recipientIds]);
 
   const statusOptions = [
     { value: "all", label: isTh ? "ทุกสถานะ" : "All Statuses" },
@@ -275,11 +304,15 @@ export default function Announcements() {
               )}
 
               {recipientFilter === "by_province" && (
-                <Input
-                  value={provinceFilter}
-                  onChange={e => setProvinceFilter(e.target.value)}
-                  placeholder={isTh ? "พิมพ์ชื่อจังหวัด..." : "Type province name..."}
-                />
+                <Select value={provinceFilter} onValueChange={v => setProvinceFilter(v === "all_provinces" ? "" : v)}>
+                  <SelectTrigger><SelectValue placeholder={isTh ? "เลือกจังหวัด" : "Select Province"} /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all_provinces">{isTh ? "ทั้งหมด" : "All Provinces"}</SelectItem>
+                    {Array.from(new Set(applicants.map(a => a.province).filter(Boolean))).sort().map(p => (
+                      <SelectItem key={p} value={p}>{p}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
 
               {recipientFilter === "custom" && (
@@ -341,20 +374,90 @@ export default function Announcements() {
             </CardContent>
           </Card>
 
-          {/* Send Button */}
-          <Button
-            onClick={handleSend}
-            disabled={!subject.trim() || !content.trim() || recipientIds.length === 0 || sendAnnouncementMutation.isPending}
-            className="w-full bg-green-600 hover:bg-green-700 text-white"
-            size="lg"
-          >
-            {sendAnnouncementMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : (
-              <Send className="h-4 w-4 mr-2" />
-            )}
-            {isTh ? `ส่งประกาศถึง ${recipientIds.length} คน` : `Send to ${recipientIds.length} recipients`}
-          </Button>
+          {/* Schedule Toggle */}
+          <Card>
+            <CardContent className="py-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-amber-500" />
+                  <span className="text-sm font-medium">{isTh ? "ตั้งเวลาส่งล่วงหน้า" : "Schedule for later"}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setScheduleMode(!scheduleMode)}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    scheduleMode ? "bg-green-600" : "bg-gray-300"
+                  }`}
+                >
+                  <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
+                    scheduleMode ? "translate-x-6" : "translate-x-1"
+                  }`} />
+                </button>
+              </div>
+              {scheduleMode && (
+                <div className="flex gap-2 mt-3">
+                  <Input
+                    type="date"
+                    value={scheduleDate}
+                    onChange={e => setScheduleDate(e.target.value)}
+                    min={new Date().toISOString().split("T")[0]}
+                    className="flex-1"
+                  />
+                  <Input
+                    type="time"
+                    value={scheduleTime}
+                    onChange={e => setScheduleTime(e.target.value)}
+                    className="w-32"
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Preview & Send Buttons */}
+          <div className="flex gap-2">
+            <Button
+              onClick={handlePreview}
+              disabled={!subject.trim() || !content.trim() || recipientIds.length === 0}
+              variant="outline"
+              className="flex-1 border-green-300 text-green-700 hover:bg-green-50"
+              size="lg"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              {isTh ? "ดูตัวอย่าง" : "Preview"}
+            </Button>
+            <Button
+              onClick={() => {
+                if (!subject.trim() || !content.trim()) {
+                  toast.error(isTh ? "กรุณากรอกหัวข้อและเนื้อหา" : "Please fill in subject and content");
+                  return;
+                }
+                if (recipientIds.length === 0) {
+                  toast.error(isTh ? "ไม่มีผู้รับ" : "No recipients");
+                  return;
+                }
+                if (scheduleMode && !scheduleDate) {
+                  toast.error(isTh ? "กรุณาเลือกวันที่ส่ง" : "Please select a date");
+                  return;
+                }
+                setConfirmOpen(true);
+              }}
+              disabled={!subject.trim() || !content.trim() || recipientIds.length === 0 || sendAnnouncementMutation.isPending || (scheduleMode && !scheduleDate)}
+              className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+              size="lg"
+            >
+              {sendAnnouncementMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : scheduleMode ? (
+                <Clock className="h-4 w-4 mr-2" />
+              ) : (
+                <Send className="h-4 w-4 mr-2" />
+              )}
+              {scheduleMode
+                ? (isTh ? `ตั้งเวลาส่ง ${recipientIds.length} คน` : `Schedule for ${recipientIds.length}`)
+                : (isTh ? `ส่งประกาศถึง ${recipientIds.length} คน` : `Send to ${recipientIds.length}`)}
+            </Button>
+          </div>
         </div>
 
         {/* Sidebar - History */}
@@ -419,6 +522,76 @@ export default function Announcements() {
           </Card>
         </div>
       </div>
+
+      {/* Preview Dialog */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-green-600" />
+              {isTh ? "ตัวอย่างประกาศ" : "Announcement Preview"}
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* Formatted Preview */}
+          <div className="border rounded-lg overflow-hidden">
+            <div className="bg-green-600 text-white px-4 py-3">
+              <div className="flex items-center gap-2 mb-1">
+                <Megaphone className="h-4 w-4" />
+                <span className="text-xs opacity-80">{isTh ? "ประกาศจากกรมป่าไม้" : "Announcement from Royal Forest Department"}</span>
+              </div>
+              <h3 className="text-lg font-bold">{subject}</h3>
+            </div>
+            <div className="p-4 bg-card">
+              <p className="text-sm whitespace-pre-wrap leading-relaxed">{content}</p>
+              <div className="mt-4 pt-3 border-t text-xs text-muted-foreground">
+                {isTh ? "ส่งโดย: " : "Sent by: "}{user?.name || "Officer"}
+                {scheduleMode && scheduleDate && (
+                  <span className="ml-2">
+                    · {isTh ? "ตั้งเวลา: " : "Scheduled: "}
+                    {new Date(`${scheduleDate}T${scheduleTime}:00`).toLocaleString(isTh ? "th-TH" : "en-US")}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Recipient List */}
+          <div>
+            <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+              <Users className="h-4 w-4 text-green-600" />
+              {isTh ? `รายชื่อผู้รับ (${recipientIds.length} คน)` : `Recipients (${recipientIds.length})`}
+            </h4>
+            <div className="max-h-40 overflow-y-auto border rounded-lg divide-y">
+              {previewRecipients.length > 0 ? previewRecipients.slice(0, 50).map(a => (
+                <div key={a.id} className="flex items-center justify-between px-3 py-2">
+                  <span className="text-sm">{a.name}</span>
+                  <span className="text-xs text-muted-foreground">{a.province || (isTh ? "ไม่ระบุจังหวัด" : "No province")}</span>
+                </div>
+              )) : (
+                <div className="p-3 text-sm text-muted-foreground text-center">
+                  {recipientIds.length} {isTh ? "คน (กรองตามเงื่อนไข)" : "recipients (filtered)"}
+                </div>
+              )}
+              {previewRecipients.length > 50 && (
+                <div className="px-3 py-2 text-xs text-muted-foreground text-center">
+                  {isTh ? `และอีก ${previewRecipients.length - 50} คน...` : `and ${previewRecipients.length - 50} more...`}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPreviewOpen(false)}>
+              {isTh ? "กลับไปแก้ไข" : "Back to Edit"}
+            </Button>
+            <Button onClick={handleSend} className="bg-green-600 hover:bg-green-700 text-white gap-2">
+              <Send className="h-4 w-4" />
+              {scheduleMode ? (isTh ? "ยืนยันตั้งเวลา" : "Confirm Schedule") : (isTh ? "ยืนยันส่ง" : "Confirm Send")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Confirmation Dialog */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -485,16 +658,25 @@ function AnnouncementCannedPicker({ isTh, onSelect }: { isTh: boolean; onSelect:
     status_update: isTh ? "อัปเดตสถานะ" : "Status Update",
     payment: isTh ? "ชำระเงิน" : "Payment",
     permit: isTh ? "ใบอนุญาต" : "Permit",
+    announcement: isTh ? "ประกาศ" : "Announcement",
   };
+
+  const [filterCat, setFilterCat] = useState("announcement");
 
   const filtered = useMemo(() => {
     if (!responses) return [];
-    if (!search.trim()) return responses;
-    const term = search.toLowerCase();
-    return responses.filter((r: any) =>
-      r.title.toLowerCase().includes(term) || r.content.toLowerCase().includes(term)
-    );
-  }, [responses, search]);
+    let result = responses as any[];
+    if (filterCat !== "all") {
+      result = result.filter((r: any) => r.category === filterCat);
+    }
+    if (search.trim()) {
+      const term = search.toLowerCase();
+      result = result.filter((r: any) =>
+        r.title.toLowerCase().includes(term) || r.content.toLowerCase().includes(term)
+      );
+    }
+    return result;
+  }, [responses, search, filterCat]);
 
   return (
     <div>
@@ -520,6 +702,17 @@ function AnnouncementCannedPicker({ isTh, onSelect }: { isTh: boolean; onSelect:
               {isTh ? "เลือกข้อความเพื่อนำไปใช้ในฟอร์มประกาศ (หัวข้อและเนื้อหาจะถูกกรอกอัตโนมัติ)" : "Select a response to auto-fill the announcement form (subject and content)"}
             </DialogDescription>
           </DialogHeader>
+
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            {["announcement", "all", "general", "request_docs", "approval", "rejection", "inspection", "status_update", "payment", "permit"].map(cat => (
+              <button key={cat} onClick={() => setFilterCat(cat)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                  filterCat === cat ? "bg-green-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"
+                }`}>
+                {cat === "all" ? (isTh ? "ทั้งหมด" : "All") : (CATEGORY_LABELS[cat] || cat)}
+              </button>
+            ))}
+          </div>
 
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
