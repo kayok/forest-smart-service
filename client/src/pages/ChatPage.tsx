@@ -15,6 +15,8 @@ import {
 import { useLocation, useParams } from "wouter";
 import { toast } from "sonner";
 import { compressImage, isCompressibleImage, formatFileSize } from "@/lib/imageCompression";
+import ChatRatingDialog from "@/components/ChatRatingDialog";
+import PushNotificationToggle from "@/components/PushNotificationToggle";
 
 export default function ChatPage() {
   const { language } = useI18n();
@@ -85,10 +87,13 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
     <div className="max-w-2xl mx-auto space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <MessageCircle className="h-6 w-6 text-green-600" />
-            {isTh ? "ข้อความ" : "Messages"}
-          </h1>
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+              <MessageCircle className="h-6 w-6 text-green-600" />
+              {isTh ? "ข้อความ" : "Messages"}
+            </h1>
+            <PushNotificationToggle />
+          </div>
           {unreadCount && unreadCount > 0 && (
             <p className="text-sm text-muted-foreground mt-1">
               {isTh ? `${unreadCount} ข้อความที่ยังไม่อ่าน` : `${unreadCount} unread messages`}
@@ -210,11 +215,23 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
   const [uploading, setUploading] = useState(false);
   const [prevMsgCount, setPrevMsgCount] = useState(0);
   const [showNewMsgBanner, setShowNewMsgBanner] = useState(false);
+  const [showRatingDialog, setShowRatingDialog] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isAtBottomRef = useRef(true);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isOfficer = window.location.pathname.startsWith("/officer");
+
+  // Derive a numeric conversationId from the key for rating
+  const conversationIdForRating = useMemo(() => {
+    let hash = 0;
+    for (let i = 0; i < conversationKey.length; i++) {
+      const char = conversationKey.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash |= 0;
+    }
+    return Math.abs(hash);
+  }, [conversationKey]);
   const basePath = isOfficer ? "/officer/chat" : "/chat";
 
   // Real-time polling every 3 seconds
@@ -614,6 +631,28 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             <X className="h-3 w-3" />
           </Button>
         </div>
+      )}
+
+      {/* Rating prompt for citizens */}
+      {!isOfficer && displayMessages.length > 2 && (
+        <div className="border-t px-3 py-1 flex justify-center">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-xs text-muted-foreground hover:text-yellow-600 gap-1 h-7"
+            onClick={() => setShowRatingDialog(true)}
+          >
+            ⭐ {isTh ? "ให้คะแนนความพึงพอใจ" : "Rate this conversation"}
+          </Button>
+        </div>
+      )}
+
+      {showRatingDialog && (
+        <ChatRatingDialog
+          open={showRatingDialog}
+          onOpenChange={setShowRatingDialog}
+          conversationId={conversationIdForRating}
+        />
       )}
 
       {/* Canned Responses Picker (officers only) */}

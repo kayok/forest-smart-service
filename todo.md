@@ -1003,12 +1003,12 @@
 
 ## Phase 124: Corporate Form Fix + Area Input + Map Picker + Chat Rating + Push Notification
 
-- [ ] 1. Sync to GitHub
-- [ ] 2. Corporate form: Add address fields for authorized signer (ผู้มีอำนาจลงนาม)
-- [ ] 3. Corporate form: Rename ผู้ประสานงาน to ผู้รับมอบอำนาจ
-- [ ] 4. Corporate form: Add ID card number and address fields for ผู้รับมอบอำนาจ
-- [ ] 5. Corporate form: Require upload of ผู้รับมอบอำนาจ ID card copy when proxy fields are filled
-- [ ] 6. Change area field (ขนาดพื้นที่ ไร่) to manual numeric input across all forms
-- [ ] 7. Lat/Long: Allow user to pick from map or type manually, show point on map
-- [ ] 8. Chat Rating/Feedback: Let citizens rate satisfaction after conversation ends
-- [ ] 9. Push Notification: Notify when officer replies to messages
+- [x] 1. Sync to GitHub (version: 22cd08f4)
+- [x] 2. Corporate form: Add address fields for authorized signer (ผู้มีอำนาจลงนาม)
+- [x] 3. Corporate form: Rename ผู้ประสานงาน to ผู้รับมอบอำนาจ with citizen ID + address + validation
+- [x] 4. Corporate form: Add ID card number and address fields for ผู้รับมอบอำนาจ
+- [x] 5. Corporate form: Require upload of ผู้รับมอบอำนาจ ID card copy when proxy fields are filled
+- [x] 6. Change area field (ขนาดพื้นที่ ไร่) to manual numeric input across all forms
+- [x] 7. Lat/Long: Allow user to pick from map or type manually, show point on map (bidirectional sync)
+- [x] 8. Chat Rating/Feedback: star rating + feedback dialog in FloatingChatPopup + ChatPage + DB table + tRPC endpoints
+- [x] 9. Push Notification: frontend service worker registration + PushNotificationToggle in FloatingChatPopup + ChatPage + UserProfile WebPushToggle already existed

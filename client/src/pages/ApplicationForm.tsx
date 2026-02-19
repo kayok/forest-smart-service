@@ -187,6 +187,15 @@ export default function ApplicationForm() {
     authorizedCitizenId: "",
     authorizedPhone: "",
     authorizedEmail: "",
+    authorizedAddress: "",
+    // ผู้รับมอบอำนาจ (Proxy / Power of Attorney)
+    proxyName: "",
+    proxyCitizenId: "",
+    proxyAddress: "",
+    proxyPhone: "",
+    proxyEmail: "",
+    proxyPosition: "",
+    // Legacy contact fields (kept for backward compat)
     contactPerson: "",
     contactPosition: "",
     contactPhone: "",
@@ -199,6 +208,8 @@ export default function ApplicationForm() {
     locationPostalCode: "",
     forestArea: "",
     areaSize: "",
+    latitude: "",
+    longitude: "",
     purpose: "",
     duration: "5",
     // Section 13/1 specific
@@ -340,6 +351,21 @@ export default function ApplicationForm() {
       if (formData.authorizedCitizenId && !/^\d{13}$/.test(formData.authorizedCitizenId)) {
         errors.push(isTh ? "เลขบัตรประชาชนผู้มีอำนาจต้องเป็นตัวเลข 13 หลัก" : "Authorized person's citizen ID must be 13 digits");
       }
+      // Proxy validation: if proxy name is filled, citizen ID and address are required
+      if (formData.proxyName.trim()) {
+        if (!formData.proxyCitizenId.trim()) {
+          errors.push(isTh ? "กรุณากรอกเลขบัตรประชาชนผู้รับมอบอำนาจ" : "Please enter proxy's citizen ID");
+        } else if (!/^\d{13}$/.test(formData.proxyCitizenId)) {
+          errors.push(isTh ? "เลขบัตรประชาชนผู้รับมอบอำนาจต้องเป็นตัวเลข 13 หลัก" : "Proxy's citizen ID must be 13 digits");
+        }
+        if (!formData.proxyAddress.trim()) {
+          errors.push(isTh ? "กรุณากรอกที่อยู่ผู้รับมอบอำนาจ" : "Please enter proxy's address");
+        }
+        // Check proxy ID card document is uploaded
+        if (!(docFiles["proxy_id"]?.length > 0)) {
+          errors.push(isTh ? "กรุณาแนบสำเนาบัตรประชาชนผู้รับมอบอำนาจ" : "Please upload proxy's ID card copy");
+        }
+      }
     } else if (serviceType !== "section_13_1") {
       if (!formData.fullName.trim()) errors.push(isTh ? "กรุณากรอกชื่อ-นามสกุล" : "Please enter your full name");
       if (formData.citizenId && !/^\d{13}$/.test(formData.citizenId)) {
@@ -351,12 +377,12 @@ export default function ApplicationForm() {
       errors.push(isTh ? "กรุณากรอกชื่อผู้ประสานงาน" : "Please enter contact person name");
     }
 
-    const phone = formData.applicantType === "juristic" ? formData.contactPhone : formData.phone;
+    const phone = formData.applicantType === "juristic" ? (formData.proxyPhone || formData.contactPhone) : formData.phone;
     if (phone && !/^0\d{8,9}$/.test(phone.replace(/[-\s]/g, ""))) {
       errors.push(isTh ? "เบอร์โทรศัพท์ไม่ถูกต้อง (เช่น 0812345678)" : "Invalid phone number (e.g. 0812345678)");
     }
 
-    const email = formData.applicantType === "juristic" ? formData.contactEmail : formData.email;
+    const email = formData.applicantType === "juristic" ? (formData.proxyEmail || formData.contactEmail) : formData.email;
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errors.push(isTh ? "รูปแบบอีเมลไม่ถูกต้อง" : "Invalid email format");
     }
@@ -815,42 +841,90 @@ export default function ApplicationForm() {
                           <Input type="email" value={formData.authorizedEmail} onChange={e => update("authorizedEmail", e.target.value)}
                             placeholder="authorized@company.com" />
                         </div>
+                        <div className="md:col-span-2">
+                          <Label className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3 text-muted-foreground" />
+                            {isTh ? "ที่อยู่ (ผู้มีอำนาจลงนาม)" : "Address (Authorized Signatory)"}
+                          </Label>
+                          <Textarea value={formData.authorizedAddress} onChange={e => update("authorizedAddress", e.target.value)} rows={2}
+                            placeholder={isTh ? "เลขที่ หมู่บ้าน ถนน ตำบล อำเภอ จังหวัด" : "House no., village, road, subdistrict, district, province"} />
+                        </div>
                       </div>
                     </div>
 
-                    {/* ── Section 4: Contact Person ── */}
+                    {/* ── Section 4: ผู้รับมอบอำนาจ (Proxy / Power of Attorney) ── */}
                     <div className="border-t pt-4">
                       <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
-                        <Phone className="h-3.5 w-3.5 text-teal-600" />
-                        {isTh ? "ผู้ประสานงาน" : "Contact Person"}
+                        <Shield className="h-3.5 w-3.5 text-teal-600" />
+                        {isTh ? "ผู้รับมอบอำนาจ (ถ้ามี)" : "Proxy / Power of Attorney (if applicable)"}
                       </h4>
+                      <p className="text-xs text-muted-foreground mb-3">
+                        {isTh
+                          ? "กรอกเฉพาะกรณีมอบอำนาจให้บุคคลอื่นดำเนินการแทน หากกรอกข้อมูลผู้รับมอบอำนาจ ต้องแนบสำเนาบัตรประชาชนผู้รับมอบอำนาจด้วย"
+                          : "Fill in only if someone else is authorized to act on behalf. If proxy info is provided, a copy of proxy's ID card is required."}
+                      </p>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <Label>{t("form.contactPerson")}</Label>
-                          <Input value={formData.contactPerson} onChange={e => update("contactPerson", e.target.value)}
+                          <Label>{isTh ? "ชื่อ-นามสกุล ผู้รับมอบอำนาจ" : "Proxy Full Name"}</Label>
+                          <Input value={formData.proxyName} onChange={e => update("proxyName", e.target.value)}
                             placeholder={isTh ? "ชื่อ-นามสกุล" : "Full name"} />
                         </div>
                         <div>
                           <Label>{isTh ? "ตำแหน่ง" : "Position"}</Label>
-                          <Input value={formData.contactPosition} onChange={e => update("contactPosition", e.target.value)}
+                          <Input value={formData.proxyPosition} onChange={e => update("proxyPosition", e.target.value)}
                             placeholder={isTh ? "เช่น ผู้จัดการโครงการ" : "e.g. Project Manager"} />
                         </div>
                         <div>
-                          <Label>{t("form.contactPhone")}</Label>
-                          <Input value={formData.contactPhone} onChange={e => update("contactPhone", e.target.value.replace(/[^\d-]/g, ""))}
+                          <Label className="flex items-center gap-1">
+                            <Hash className="h-3 w-3 text-muted-foreground" />
+                            {isTh ? "เลขบัตรประชาชน (ผู้รับมอบอำนาจ)" : "Citizen ID (Proxy)"}
+                            {formData.proxyName.trim() && <span className="text-red-500">*</span>}
+                          </Label>
+                          <Input value={formData.proxyCitizenId} onChange={e => update("proxyCitizenId", e.target.value.replace(/\D/g, ""))}
+                            maxLength={13} placeholder="X-XXXX-XXXXX-XX-X" />
+                        </div>
+                        <div>
+                          <Label className="flex items-center gap-1">
+                            <Phone className="h-3 w-3 text-muted-foreground" />
+                            {isTh ? "โทรศัพท์ (ผู้รับมอบอำนาจ)" : "Phone (Proxy)"}
+                          </Label>
+                          <Input value={formData.proxyPhone} onChange={e => update("proxyPhone", e.target.value.replace(/[^\d-]/g, ""))}
                             maxLength={12} placeholder="08X-XXX-XXXX" />
                         </div>
                         <div>
-                          <Label>{t("form.contactEmail")}</Label>
-                          <Input type="email" value={formData.contactEmail} onChange={e => update("contactEmail", e.target.value)}
-                            placeholder="contact@company.com" />
+                          <Label className="flex items-center gap-1">
+                            <Mail className="h-3 w-3 text-muted-foreground" />
+                            {isTh ? "อีเมล (ผู้รับมอบอำนาจ)" : "Email (Proxy)"}
+                          </Label>
+                          <Input type="email" value={formData.proxyEmail} onChange={e => update("proxyEmail", e.target.value)}
+                            placeholder="proxy@company.com" />
                         </div>
                         <div>
                           <Label>{isTh ? "Line ID" : "Line ID"}</Label>
                           <Input value={formData.contactLineId} onChange={e => update("contactLineId", e.target.value)}
                             placeholder="@lineid" />
                         </div>
+                        <div className="md:col-span-2">
+                          <Label className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3 text-muted-foreground" />
+                            {isTh ? "ที่อยู่ (ผู้รับมอบอำนาจ)" : "Address (Proxy)"}
+                            {formData.proxyName.trim() && <span className="text-red-500">*</span>}
+                          </Label>
+                          <Textarea value={formData.proxyAddress} onChange={e => update("proxyAddress", e.target.value)} rows={2}
+                            placeholder={isTh ? "เลขที่ หมู่บ้าน ถนน ตำบล อำเภอ จังหวัด" : "House no., village, road, subdistrict, district, province"} />
+                        </div>
                       </div>
+                      {/* Warning: proxy ID card upload required */}
+                      {formData.proxyName.trim() && (
+                        <div className="mt-3 flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200">
+                          <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                          <p className="text-xs text-amber-700">
+                            {isTh
+                              ? "เมื่อกรอกข้อมูลผู้รับมอบอำนาจ ต้องแนบสำเนาบัตรประชาชนผู้รับมอบอำนาจในส่วนเอกสารด้านล่างด้วย"
+                              : "When proxy information is provided, you must upload a copy of the proxy's ID card in the documents section below."}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -889,15 +963,102 @@ export default function ApplicationForm() {
               </div>
               <div>
                 <Label>{t("form.areaSize")}</Label>
-                <Input type="number" value={formData.areaSize} onChange={e => update("areaSize", e.target.value)}
-                  min={0.01} max={100000} step={0.01} placeholder={isTh ? "ไร่" : "Rai"} />
+                <Input
+                  type="text"
+                  inputMode="decimal"
+                  value={formData.areaSize}
+                  onChange={e => {
+                    const val = e.target.value.replace(/[^0-9.]/g, "");
+                    // Allow only one decimal point
+                    const parts = val.split(".");
+                    const sanitized = parts.length > 2 ? parts[0] + "." + parts.slice(1).join("") : val;
+                    update("areaSize", sanitized);
+                  }}
+                  placeholder={isTh ? "กรอกจำนวนพื้นที่ (ไร่) เช่น 10.5" : "Enter area size (Rai) e.g. 10.5"}
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {isTh ? "กรอกเฉพาะตัวเลข (0.01 - 100,000 ไร่)" : "Numbers only (0.01 - 100,000 Rai)"}
+                </p>
               </div>
             </div>
+
+            {/* Lat/Long manual input + map picker */}
+            <Card className="border-green-200">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-green-600" />
+                  {isTh ? "พิกัด (Latitude / Longitude)" : "Coordinates (Latitude / Longitude)"}
+                </CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  {isTh
+                    ? "กรอกพิกัดเอง หรือคลิกเลือกตำแหน่งจากแผนที่ด้านล่าง"
+                    : "Enter coordinates manually or click on the map below to select a location"}
+                </p>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <Label className="flex items-center gap-1">
+                      {isTh ? "ละติจูด (Latitude)" : "Latitude"}
+                    </Label>
+                    <Input
+                      type="text"
+                      inputMode="decimal"
+                      value={formData.latitude}
+                      onChange={e => {
+                        const val = e.target.value.replace(/[^0-9.\-]/g, "");
+                        update("latitude", val);
+                        // Sync to map if both lat/lng are valid
+                        const lat = parseFloat(val);
+                        const lng = parseFloat(formData.longitude);
+                        if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                          setSelectedMapLocation({ lat, lng });
+                        }
+                      }}
+                      placeholder={isTh ? "เช่น 13.756331" : "e.g. 13.756331"}
+                    />
+                  </div>
+                  <div>
+                    <Label className="flex items-center gap-1">
+                      {isTh ? "ลองจิจูด (Longitude)" : "Longitude"}
+                    </Label>
+                    <Input
+                      type="text"
+                      inputMode="decimal"
+                      value={formData.longitude}
+                      onChange={e => {
+                        const val = e.target.value.replace(/[^0-9.\-]/g, "");
+                        update("longitude", val);
+                        const lat = parseFloat(formData.latitude);
+                        const lng = parseFloat(val);
+                        if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                          setSelectedMapLocation({ lat, lng });
+                        }
+                      }}
+                      placeholder={isTh ? "เช่น 100.501765" : "e.g. 100.501765"}
+                    />
+                  </div>
+                </div>
+                {selectedMapLocation && (
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-green-50 border border-green-200 mb-4">
+                    <MapPin className="h-4 w-4 text-green-600 shrink-0" />
+                    <p className="text-xs text-green-700">
+                      {isTh ? "ตำแหน่งที่เลือก: " : "Selected: "}
+                      {selectedMapLocation.lat.toFixed(6)}, {selectedMapLocation.lng.toFixed(6)}
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
             <ForestMapOverlay
               province={formData.province}
               selectedLocation={selectedMapLocation}
-              onLocationSelect={(lat, lng) => setSelectedMapLocation({ lat, lng })}
+              onLocationSelect={(lat, lng) => {
+                setSelectedMapLocation({ lat, lng });
+                update("latitude", lat.toFixed(6));
+                update("longitude", lng.toFixed(6));
+              }}
               compact
             />
 

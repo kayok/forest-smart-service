@@ -5,8 +5,8 @@ import {
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
-  faqCategories, faqEntries,
-  type InsertFaqCategory, type InsertFaqEntry,
+  faqCategories, faqEntries, chatRatings,
+  type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -1831,4 +1831,30 @@ export async function seedFaqData(categories: { code: string; labelTh: string; l
   }
 
   return { seeded: true, message: `Seeded ${categories.length} categories and ${entries.length} entries` };
+}
+
+// ─── Chat Ratings ───
+export async function submitChatRating(data: InsertChatRating) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const result = await db.insert(chatRatings).values(data);
+  return result[0].insertId;
+}
+
+export async function getChatRatingByConversation(conversationId: number, userId: number) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(chatRatings)
+    .where(and(eq(chatRatings.conversationId, conversationId), eq(chatRatings.userId, userId)))
+    .limit(1);
+  return rows[0] || null;
+}
+
+export async function getChatRatingsStats() {
+  const db = await getDb(); if (!db) return { total: 0, average: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+  const rows = await db.select().from(chatRatings);
+  if (rows.length === 0) return { total: 0, average: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+  const total = rows.length;
+  const sum = rows.reduce((acc: number, r: typeof rows[0]) => acc + r.rating, 0);
+  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  rows.forEach((r: typeof rows[0]) => { distribution[r.rating] = (distribution[r.rating] || 0) + 1; });
+  return { total, average: Math.round((sum / total) * 100) / 100, distribution };
 }

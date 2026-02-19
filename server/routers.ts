@@ -52,6 +52,7 @@ import {
   getAllFaqCategories, createFaqCategory, updateFaqCategory, deleteFaqCategory,
   getAllFaqEntries, getFaqEntriesByCategory, createFaqEntry, updateFaqEntry, deleteFaqEntry, searchFaqEntries,
   seedFaqData,
+  submitChatRating, getChatRatingByConversation, getChatRatingsStats,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -1734,6 +1735,33 @@ export const appRouter = router({
       const fileKey = `chat-exports/chat-${input.conversationKey}-${timestamp}.pdf`;
       const { url } = await storagePut(fileKey, pdfBuffer, "application/pdf");
       return { url, fileName: `chat-${input.conversationKey}-${timestamp}.pdf` };
+    }),
+
+    // ─── Chat Rating ───
+    submitRating: protectedProcedure.input(z.object({
+      conversationId: z.number(),
+      rating: z.number().min(1).max(5),
+      feedback: z.string().max(500).optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const existing = await getChatRatingByConversation(input.conversationId, ctx.user.id);
+      if (existing) throw new TRPCError({ code: "CONFLICT", message: "คุณได้ให้คะแนนการสนทนานี้แล้ว" });
+      const id = await submitChatRating({
+        conversationId: input.conversationId,
+        userId: ctx.user.id,
+        rating: input.rating,
+        feedback: input.feedback || null,
+      });
+      return { id, success: true };
+    }),
+
+    getRating: protectedProcedure.input(z.object({
+      conversationId: z.number(),
+    })).query(async ({ ctx, input }) => {
+      return getChatRatingByConversation(input.conversationId, ctx.user.id);
+    }),
+
+    ratingStats: protectedProcedure.query(async () => {
+      return getChatRatingsStats();
     }),
 
     heartbeat: protectedProcedure.mutation(async ({ ctx }) => {

@@ -13,6 +13,8 @@ import {
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { compressImage, isCompressibleImage, formatFileSize } from "@/lib/imageCompression";
+import ChatRatingDialog from "@/components/ChatRatingDialog";
+import PushNotificationToggle from "@/components/PushNotificationToggle";
 
 type BotMessage = {
   id: string;
@@ -99,14 +101,17 @@ export default function FloatingChatPopup({
             )}
           </Button>
           {!showFaqBot && (
-            <Button
-              variant="ghost" size="sm"
-              className="h-7 w-7 p-0 text-white hover:bg-white/20"
-              onClick={openFullPage}
-              title={isTh ? "เปิดเต็มหน้า" : "Open full page"}
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </Button>
+            <>
+              <PushNotificationToggle variant="compact" />
+              <Button
+                variant="ghost" size="sm"
+                className="h-7 w-7 p-0 text-white hover:bg-white/20"
+                onClick={openFullPage}
+                title={isTh ? "เปิดเต็มหน้า" : "Open full page"}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Button>
+            </>
           )}
           <Button
             variant="ghost" size="sm"
@@ -393,10 +398,22 @@ function PopupChatConversation({
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [prevMsgCount, setPrevMsgCount] = useState(0);
+  const [showRatingDialog, setShowRatingDialog] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isAtBottomRef = useRef(true);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Derive a numeric conversationId from the key for rating
+  const conversationIdForRating = useMemo(() => {
+    let hash = 0;
+    for (let i = 0; i < conversationKey.length; i++) {
+      const char = conversationKey.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash |= 0;
+    }
+    return Math.abs(hash);
+  }, [conversationKey]);
 
   const { data: msgs, isLoading, refetch } = trpc.chat.messages.useQuery(
     { conversationKey, limit: 50 },
@@ -716,6 +733,28 @@ function PopupChatConversation({
       </div>
 
       {/* Pending file */}
+      {/* Rating prompt - show after messages exist */}
+      {displayMessages.length > 2 && userRole === "citizen" && (
+        <div className="border-t px-3 py-1 shrink-0 flex justify-center">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-[10px] text-muted-foreground hover:text-yellow-600 gap-1 h-6"
+            onClick={() => setShowRatingDialog(true)}
+          >
+            ⭐ {isTh ? "ให้คะแนนความพึงพอใจ" : "Rate this conversation"}
+          </Button>
+        </div>
+      )}
+
+      {showRatingDialog && (
+        <ChatRatingDialog
+          open={showRatingDialog}
+          onOpenChange={setShowRatingDialog}
+          conversationId={conversationIdForRating}
+        />
+      )}
+
       {pendingFile && (
         <div className="border-t px-3 py-1.5 flex items-center gap-2 bg-muted/50 shrink-0">
           {pendingFile.type.startsWith("image/") ? (

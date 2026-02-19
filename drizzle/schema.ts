@@ -443,3 +443,15 @@ export const faqEntries = mysqlTable("faq_entries", {
 });
 export type FaqEntry = typeof faqEntries.$inferSelect;
 export type InsertFaqEntry = typeof faqEntries.$inferInsert;
+
+// ─── Chat Ratings ───
+export const chatRatings = mysqlTable("chat_ratings", {
+  id: int("id").autoincrement().primaryKey(),
+  conversationId: int("conversationId").notNull(),
+  userId: int("userId").notNull(),
+  rating: int("rating").notNull(), // 1-5 stars
+  feedback: text("feedback"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type ChatRating = typeof chatRatings.$inferSelect;
+export type InsertChatRating = typeof chatRatings.$inferInsert;
