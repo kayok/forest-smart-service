@@ -1000,3 +1000,15 @@
 
 - [x] 1. Fix floating chat popup to open directly to chat input (no conversation list step)
 - [x] 2. Remove intermediate list selection - go straight to typing like LINE/Messenger + FAQ Bot toggle in header
+
+## Phase 124: Corporate Form Fix + Area Input + Map Picker + Chat Rating + Push Notification
+
+- [ ] 1. Sync to GitHub
+- [ ] 2. Corporate form: Add address fields for authorized signer (ผู้มีอำนาจลงนาม)
+- [ ] 3. Corporate form: Rename ผู้ประสานงาน to ผู้รับมอบอำนาจ
+- [ ] 4. Corporate form: Add ID card number and address fields for ผู้รับมอบอำนาจ
+- [ ] 5. Corporate form: Require upload of ผู้รับมอบอำนาจ ID card copy when proxy fields are filled
+- [ ] 6. Change area field (ขนาดพื้นที่ ไร่) to manual numeric input across all forms
+- [ ] 7. Lat/Long: Allow user to pick from map or type manually, show point on map
+- [ ] 8. Chat Rating/Feedback: Let citizens rate satisfaction after conversation ends
+- [ ] 9. Push Notification: Notify when officer replies to messages
