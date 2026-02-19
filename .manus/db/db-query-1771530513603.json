@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `verification_checklist_items` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`applicationId` int NOT NULL,\n\t`checkItemKey` varchar(100) NOT NULL,\n\t`checkItemLabel` varchar(500) NOT NULL,\n\t`category` varchar(100) NOT NULL,\n\t`status` enum('pending','passed','failed') NOT NULL DEFAULT 'pending',\n\t`remarks` text,\n\t`reviewerId` int,\n\t`reviewerName` varchar(255),\n\t`reviewerPosition` varchar(255),\n\t`reviewedAt` timestamp,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `verification_checklist_items_id` PRIMARY KEY(`id`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute CREATE TABLE `verification_checklist_items` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`applicationId` int NOT NULL,\n\t`checkItemKey` varchar(100) NOT NULL,\n\t`checkItemLabel` varchar(500) NOT NULL,\n\t`category` varchar(100) NOT NULL,\n\t`status` enum('pending','passed','failed') NOT NULL DEFAULT 'pending',\n\t`remarks` text,\n\t`reviewerId` int,\n\t`reviewerName` varchar(255),\n\t`reviewerPosition` varchar(255),\n\t`reviewedAt` timestamp,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `verification_checklist_items_id` PRIMARY KEY(`id`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1863
+}

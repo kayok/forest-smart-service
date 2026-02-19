@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 // ─── Legal Document Requirements per Service Type ───
-type LegalDocItem = {
+export type LegalDocItem = {
   key: string;
   th: string;
   en: string;
@@ -14,7 +14,7 @@ type LegalDocItem = {
   legalRef: string; // กฎหมายอ้างอิง
 };
 
-type LegalCheckSection = {
+export type LegalCheckSection = {
   title: { th: string; en: string };
   icon: "doc" | "area" | "env" | "legal";
   items: LegalDocItem[];
@@ -30,7 +30,7 @@ type OfficerResponseTemplate = {
 };
 
 // ─── Legal requirements by service type ───
-function getLegalRequirements(serviceType: string, applicantType?: string, areaSize?: number): LegalCheckSection[] {
+export function getLegalRequirements(serviceType: string, applicantType?: string, areaSize?: number): LegalCheckSection[] {
   const isJuristic = applicantType === "juristic";
   const isGov = serviceType === "section_13_1";
   const isOver50Rai = (areaSize || 0) > 50;

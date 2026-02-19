@@ -56,6 +56,7 @@ import {
   archiveConversation, unarchiveConversation, getArchivedConversationKeys,
   getAllAutoAssignRules, createAutoAssignRule, updateAutoAssignRule, deleteAutoAssignRule,
   getAuditLogsByResource, getAuditLogsByUser,
+  getChecklistForApplication, initializeChecklist, updateChecklistItem, batchUpdateChecklistItems,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2025,6 +2026,53 @@ export const appRouter = router({
     }),
     breakdown: protectedProcedure.input(z.object({ officerId: z.number() })).query(async ({ input }) => {
       return getOfficerActionBreakdown(input.officerId);
+    }),
+  }),
+
+  // ─── Verification Checklist ───
+  checklist: router({
+    get: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return getChecklistForApplication(input.applicationId);
+    }),
+
+    initialize: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      items: z.array(z.object({
+        applicationId: z.number(),
+        checkItemKey: z.string(),
+        checkItemLabel: z.string(),
+        category: z.string(),
+      })),
+    })).mutation(async ({ input }) => {
+      return initializeChecklist(input.applicationId, input.items);
+    }),
+
+    updateItem: protectedProcedure.input(z.object({
+      id: z.number(),
+      status: z.enum(["passed", "failed"]),
+      remarks: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      return updateChecklistItem(input.id, {
+        status: input.status,
+        remarks: input.remarks,
+        reviewerId: ctx.user.id,
+        reviewerName: ctx.user.name || "Unknown",
+        reviewerPosition: ctx.user.position || undefined,
+      });
+    }),
+
+    batchUpdate: protectedProcedure.input(z.object({
+      ids: z.array(z.number()),
+      status: z.enum(["passed", "failed"]),
+      remarks: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      return batchUpdateChecklistItems(input.ids, {
+        status: input.status,
+        remarks: input.remarks,
+        reviewerId: ctx.user.id,
+        reviewerName: ctx.user.name || "Unknown",
+        reviewerPosition: ctx.user.position || undefined,
+      });
     }),
   }),
 });

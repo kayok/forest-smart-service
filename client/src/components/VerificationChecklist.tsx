@@ -1,0 +1,550 @@
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { useI18n } from "@/lib/i18n";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  CheckCircle2, XCircle, AlertTriangle, Shield, Loader2,
+  ChevronDown, ChevronUp, Eye, FileText, User, Calendar,
+  MessageSquare, ClipboardCheck, RefreshCw, ExternalLink
+} from "lucide-react";
+import { getLegalRequirements, type LegalCheckSection } from "@/components/LegalComplianceChecklist";
+import { toast } from "sonner";
+
+// ─── Types ───
+type ChecklistItem = {
+  id: number;
+  applicationId: number;
+  checkItemKey: string;
+  checkItemLabel: string;
+  category: string;
+  status: "pending" | "passed" | "failed";
+  remarks: string | null;
+  reviewerId: number | null;
+  reviewerName: string | null;
+  reviewerPosition: string | null;
+  reviewedAt: string | Date | null;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+};
+
+type VerificationChecklistProps = {
+  applicationId: number;
+  serviceType: string;
+  applicantType?: string;
+  areaSize?: number;
+  onCompletionChange?: (allPassed: boolean, stats: { total: number; passed: number; failed: number; pending: number }) => void;
+  onViewDetails?: () => void;
+};
+
+// ─── Category labels ───
+const CATEGORY_LABELS: Record<string, { th: string; en: string }> = {
+  identity_docs: { th: "เอกสารแสดงตน", en: "Identity Documents" },
+  service_docs: { th: "เอกสารประกอบคำขอ", en: "Service Documents" },
+  env_docs: { th: "เอกสารด้านสิ่งแวดล้อม", en: "Environmental Documents" },
+  legal_checks: { th: "การตรวจสอบตามกฎหมาย", en: "Legal Compliance" },
+};
+
+const CATEGORY_ICONS: Record<string, React.ReactNode> = {
+  identity_docs: <User className="h-4 w-4" />,
+  service_docs: <FileText className="h-4 w-4" />,
+  env_docs: <AlertTriangle className="h-4 w-4" />,
+  legal_checks: <Shield className="h-4 w-4" />,
+};
+
+// ─── Map legal sections to category keys ───
+function mapSectionToCategory(sectionIndex: number, totalSections: number): string {
+  if (sectionIndex === 0) return "identity_docs";
+  if (sectionIndex === 1) return "service_docs";
+  if (sectionIndex === totalSections - 1) return "legal_checks";
+  return "env_docs";
+}
+
+// ─── Component ───
+export function VerificationChecklist({
+  applicationId,
+  serviceType,
+  applicantType,
+  areaSize,
+  onCompletionChange,
+  onViewDetails,
+}: VerificationChecklistProps) {
+  const { t, language } = useI18n();
+  const isTh = language === "th";
+
+  // State
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(["identity_docs", "service_docs", "env_docs", "legal_checks"]));
+  const [activeItemId, setActiveItemId] = useState<number | null>(null);
+  const [itemStatus, setItemStatus] = useState<"passed" | "failed" | null>(null);
+  const [itemRemarks, setItemRemarks] = useState("");
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
+
+  // Get legal requirements to build checklist items
+  const legalSections = useMemo(
+    () => getLegalRequirements(serviceType, applicantType, areaSize),
+    [serviceType, applicantType, areaSize]
+  );
+
+  // Build initialization items from legal requirements
+  const initItems = useMemo(() => {
+    const items: { applicationId: number; checkItemKey: string; checkItemLabel: string; category: string }[] = [];
+    legalSections.forEach((section, idx) => {
+      const category = mapSectionToCategory(idx, legalSections.length);
+      section.items.forEach((item) => {
+        items.push({
+          applicationId,
+          checkItemKey: item.key,
+          checkItemLabel: isTh ? item.th : item.en,
+          category,
+        });
+      });
+    });
+    return items;
+  }, [legalSections, applicationId, isTh]);
+
+  // tRPC queries
+  const { data: checklistItems, isLoading, refetch } = trpc.checklist.get.useQuery(
+    { applicationId },
+    { enabled: !!applicationId }
+  );
+
+  const initializeMutation = trpc.checklist.initialize.useMutation({
+    onSuccess: () => refetch(),
+  });
+
+  const updateItemMutation = trpc.checklist.updateItem.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "บันทึกผลตรวจสอบแล้ว" : "Verification saved");
+      setActiveItemId(null);
+      setItemStatus(null);
+      setItemRemarks("");
+      refetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  // Initialize checklist if empty
+  useEffect(() => {
+    if (checklistItems && checklistItems.length === 0 && initItems.length > 0) {
+      initializeMutation.mutate({ applicationId, items: initItems });
+    }
+  }, [checklistItems, initItems, applicationId]);
+
+  // Compute stats
+  const stats = useMemo(() => {
+    if (!checklistItems) return { total: 0, passed: 0, failed: 0, pending: 0 };
+    return {
+      total: checklistItems.length,
+      passed: checklistItems.filter((i: ChecklistItem) => i.status === "passed").length,
+      failed: checklistItems.filter((i: ChecklistItem) => i.status === "failed").length,
+      pending: checklistItems.filter((i: ChecklistItem) => i.status === "pending").length,
+    };
+  }, [checklistItems]);
+
+  const allPassed = stats.total > 0 && stats.pending === 0 && stats.failed === 0;
+
+  // Notify parent of completion change
+  useEffect(() => {
+    onCompletionChange?.(allPassed, stats);
+  }, [allPassed, stats.total, stats.passed, stats.failed, stats.pending]);
+
+  // Group items by category
+  const groupedItems = useMemo(() => {
+    if (!checklistItems) return {};
+    const groups: Record<string, ChecklistItem[]> = {};
+    for (const item of checklistItems as ChecklistItem[]) {
+      if (!groups[item.category]) groups[item.category] = [];
+      groups[item.category].push(item);
+    }
+    return groups;
+  }, [checklistItems]);
+
+  const toggleCategory = (cat: string) => {
+    setExpandedCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(cat)) next.delete(cat);
+      else next.add(cat);
+      return next;
+    });
+  };
+
+  const handleVerify = (item: ChecklistItem) => {
+    if (item.status !== "pending") return; // Already verified
+    setActiveItemId(item.id);
+    setItemStatus(null);
+    setItemRemarks("");
+  };
+
+  const submitVerification = () => {
+    if (!activeItemId || !itemStatus) return;
+    updateItemMutation.mutate({
+      id: activeItemId,
+      status: itemStatus,
+      remarks: itemRemarks || undefined,
+    });
+  };
+
+  const cancelVerification = () => {
+    setActiveItemId(null);
+    setItemStatus(null);
+    setItemRemarks("");
+  };
+
+  const formatDate = (date: string | Date | null) => {
+    if (!date) return "-";
+    return new Date(date).toLocaleDateString(isTh ? "th-TH" : "en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  // Find the legal item info for a checklist item
+  const findLegalInfo = useCallback((key: string) => {
+    for (const section of legalSections) {
+      const item = section.items.find((i) => i.key === key);
+      if (item) return item;
+    }
+    return null;
+  }, [legalSections]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <Loader2 className="h-6 w-6 animate-spin text-green-600" />
+        <span className="ml-2 text-sm text-gray-500">
+          {isTh ? "กำลังโหลดรายการตรวจสอบ..." : "Loading checklist..."}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Header with progress */}
+      <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg p-3">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <ClipboardCheck className="h-5 w-5 text-green-700" />
+            <span className="font-semibold text-green-800 text-sm">
+              {isTh ? "รายการตรวจสอบเอกสาร (Persistent)" : "Document Verification Checklist"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {onViewDetails && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs border-blue-300 text-blue-700 hover:bg-blue-50"
+                onClick={onViewDetails}
+              >
+                <Eye className="h-3.5 w-3.5 mr-1" />
+                {isTh ? "ดูรายละเอียดคำขอ" : "View Details"}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs"
+              onClick={() => refetch()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Progress bar */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 bg-green-100 rounded-full h-2.5 overflow-hidden flex">
+            {stats.total > 0 && (
+              <>
+                <div
+                  className="h-full bg-green-500 transition-all"
+                  style={{ width: `${(stats.passed / stats.total) * 100}%` }}
+                />
+                <div
+                  className="h-full bg-red-400 transition-all"
+                  style={{ width: `${(stats.failed / stats.total) * 100}%` }}
+                />
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-green-700 font-medium">{stats.passed}</span>
+            <span className="text-gray-400">/</span>
+            {stats.failed > 0 && (
+              <>
+                <span className="text-red-600 font-medium">{stats.failed}</span>
+                <span className="text-gray-400">/</span>
+              </>
+            )}
+            <span className="text-gray-500">{stats.total}</span>
+          </div>
+          {allPassed && <CheckCircle2 className="h-4 w-4 text-green-600" />}
+        </div>
+
+        {/* Stats badges */}
+        <div className="flex items-center gap-2 mt-2">
+          <Badge variant="outline" className="text-[10px] bg-green-100 text-green-700 border-green-300">
+            {isTh ? "ผ่าน" : "Passed"}: {stats.passed}
+          </Badge>
+          {stats.failed > 0 && (
+            <Badge variant="outline" className="text-[10px] bg-red-100 text-red-700 border-red-300">
+              {isTh ? "ไม่ผ่าน" : "Failed"}: {stats.failed}
+            </Badge>
+          )}
+          <Badge variant="outline" className="text-[10px] bg-gray-100 text-gray-600 border-gray-300">
+            {isTh ? "รอตรวจ" : "Pending"}: {stats.pending}
+          </Badge>
+        </div>
+      </div>
+
+      {/* Category sections */}
+      {Object.entries(groupedItems).map(([category, items]) => {
+        const isExpanded = expandedCategories.has(category);
+        const catLabel = CATEGORY_LABELS[category] || { th: category, en: category };
+        const catPassed = items.filter((i) => i.status === "passed").length;
+        const catFailed = items.filter((i) => i.status === "failed").length;
+        const catPending = items.filter((i) => i.status === "pending").length;
+
+        return (
+          <div key={category} className="border rounded-lg overflow-hidden">
+            {/* Category header */}
+            <button
+              onClick={() => toggleCategory(category)}
+              className="w-full flex items-center justify-between px-3 py-2.5 bg-gray-50 hover:bg-gray-100 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                {CATEGORY_ICONS[category] || <FileText className="h-4 w-4" />}
+                <span className="font-medium text-sm">{isTh ? catLabel.th : catLabel.en}</span>
+                <div className="flex items-center gap-1">
+                  {catPassed > 0 && (
+                    <Badge className="text-[10px] px-1.5 py-0 h-4 bg-green-100 text-green-700 border-green-200">
+                      {catPassed}✓
+                    </Badge>
+                  )}
+                  {catFailed > 0 && (
+                    <Badge className="text-[10px] px-1.5 py-0 h-4 bg-red-100 text-red-700 border-red-200">
+                      {catFailed}✗
+                    </Badge>
+                  )}
+                  {catPending > 0 && (
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                      {catPending}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              {isExpanded ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
+            </button>
+
+            {/* Items */}
+            {isExpanded && (
+              <div className="divide-y">
+                {items.map((item) => {
+                  const legalInfo = findLegalInfo(item.checkItemKey);
+                  const isActive = activeItemId === item.id;
+                  const isVerified = item.status !== "pending";
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`px-3 py-2.5 text-sm transition-colors ${
+                        item.status === "passed"
+                          ? "bg-green-50/60"
+                          : item.status === "failed"
+                          ? "bg-red-50/60"
+                          : isActive
+                          ? "bg-blue-50/60"
+                          : "hover:bg-gray-50"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        {/* Status icon */}
+                        <div className="shrink-0 mt-0.5">
+                          {item.status === "passed" ? (
+                            <CheckCircle2 className="h-5 w-5 text-green-600" />
+                          ) : item.status === "failed" ? (
+                            <XCircle className="h-5 w-5 text-red-500" />
+                          ) : (
+                            <div className="h-5 w-5 rounded-full border-2 border-gray-300" />
+                          )}
+                        </div>
+
+                        {/* Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`${isVerified ? (item.status === "passed" ? "text-green-800" : "text-red-800") : "text-gray-900"}`}>
+                              {item.checkItemLabel}
+                            </span>
+                            {legalInfo?.required && (
+                              <Badge variant="destructive" className="text-[10px] px-1 py-0 h-4">
+                                {isTh ? "จำเป็น" : "Required"}
+                              </Badge>
+                            )}
+                          </div>
+
+                          {/* Legal reference */}
+                          {legalInfo && (
+                            <p className="text-[11px] text-gray-400 mt-0.5">
+                              {legalInfo.legalRef}
+                            </p>
+                          )}
+
+                          {/* Verified info - read-only */}
+                          {isVerified && (
+                            <div className="mt-1.5 bg-white/80 rounded-md p-2 border border-gray-100">
+                              <div className="flex items-center gap-3 text-[11px] text-gray-500 flex-wrap">
+                                <span className="flex items-center gap-1">
+                                  <User className="h-3 w-3" />
+                                  {item.reviewerName || "-"}
+                                  {item.reviewerPosition && (
+                                    <span className="text-gray-400">({item.reviewerPosition})</span>
+                                  )}
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Calendar className="h-3 w-3" />
+                                  {formatDate(item.reviewedAt)}
+                                </span>
+                              </div>
+                              {item.remarks && (
+                                <div className="mt-1 flex items-start gap-1 text-[11px]">
+                                  <MessageSquare className="h-3 w-3 text-gray-400 shrink-0 mt-0.5" />
+                                  <span className={item.status === "failed" ? "text-red-700" : "text-gray-600"}>
+                                    {item.remarks}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Active verification form */}
+                          {isActive && (
+                            <div className="mt-2 space-y-2 bg-white rounded-lg p-3 border border-blue-200 shadow-sm">
+                              <p className="text-xs font-medium text-blue-800">
+                                {isTh ? "ผลการตรวจสอบ" : "Verification Result"}
+                              </p>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  variant={itemStatus === "passed" ? "default" : "outline"}
+                                  className={`h-8 text-xs ${itemStatus === "passed" ? "bg-green-600 hover:bg-green-700 text-white" : "text-green-700 border-green-300"}`}
+                                  onClick={() => setItemStatus("passed")}
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                  {isTh ? "ผ่าน" : "Pass"}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant={itemStatus === "failed" ? "default" : "outline"}
+                                  className={`h-8 text-xs ${itemStatus === "failed" ? "bg-red-600 hover:bg-red-700 text-white" : "text-red-600 border-red-300"}`}
+                                  onClick={() => setItemStatus("failed")}
+                                >
+                                  <XCircle className="h-3.5 w-3.5 mr-1" />
+                                  {isTh ? "ไม่ผ่าน" : "Fail"}
+                                </Button>
+                              </div>
+                              <Textarea
+                                value={itemRemarks}
+                                onChange={(e) => setItemRemarks(e.target.value)}
+                                placeholder={isTh ? "หมายเหตุ / เหตุผล (ไม่บังคับ)" : "Remarks / Reason (optional)"}
+                                rows={2}
+                                className="text-xs"
+                              />
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                                  onClick={submitVerification}
+                                  disabled={!itemStatus || updateItemMutation.isPending}
+                                >
+                                  {updateItemMutation.isPending && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                                  {isTh ? "บันทึก" : "Save"}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 text-xs"
+                                  onClick={cancelVerification}
+                                >
+                                  {isTh ? "ยกเลิก" : "Cancel"}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Action button */}
+                        <div className="shrink-0">
+                          {!isVerified && !isActive && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs"
+                              onClick={() => handleVerify(item)}
+                            >
+                              {isTh ? "ตรวจสอบ" : "Verify"}
+                            </Button>
+                          )}
+                          {isVerified && (
+                            <Badge
+                              className={`text-[10px] ${
+                                item.status === "passed"
+                                  ? "bg-green-100 text-green-700 border-green-200"
+                                  : "bg-red-100 text-red-700 border-red-200"
+                              }`}
+                            >
+                              {item.status === "passed"
+                                ? isTh ? "ผ่านแล้ว" : "Passed"
+                                : isTh ? "ไม่ผ่าน" : "Failed"}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {/* Summary */}
+      {allPassed && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-2.5 flex items-start gap-2">
+          <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
+          <p className="text-xs text-green-800">
+            {isTh
+              ? "ตรวจสอบเอกสารและข้อกำหนดตามกฎหมายครบถ้วนแล้ว ผลตรวจสอบถูกบันทึกในระบบ"
+              : "All verification checks completed. Results are persisted in the system."}
+          </p>
+        </div>
+      )}
+      {stats.failed > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 flex items-start gap-2">
+          <XCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+          <p className="text-xs text-red-800">
+            {isTh
+              ? `มีรายการที่ไม่ผ่านการตรวจสอบ ${stats.failed} รายการ กรุณาตรวจสอบหมายเหตุและดำเนินการแก้ไข`
+              : `${stats.failed} items failed verification. Please review remarks and take corrective action.`}
+          </p>
+        </div>
+      )}
+      {stats.pending > 0 && !allPassed && stats.failed === 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+          <p className="text-xs text-amber-800">
+            {isTh
+              ? `ยังมีรายการที่ต้องตรวจสอบอีก ${stats.pending} รายการ กรุณาตรวจสอบให้ครบก่อนดำเนินการ`
+              : `${stats.pending} items still pending verification. Please complete all checks before proceeding.`}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

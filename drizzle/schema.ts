@@ -480,3 +480,23 @@ export const chatRatings = mysqlTable("chat_ratings", {
 });
 export type ChatRating = typeof chatRatings.$inferSelect;
 export type InsertChatRating = typeof chatRatings.$inferInsert;
+
+
+// ─── Verification Checklist Items ───
+export const verificationChecklistItems = mysqlTable("verification_checklist_items", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  checkItemKey: varchar("checkItemKey", { length: 100 }).notNull(), // e.g. "id_card", "land_doc", "purpose_letter"
+  checkItemLabel: varchar("checkItemLabel", { length: 500 }).notNull(), // Thai label for display
+  category: varchar("category", { length: 100 }).notNull(), // e.g. "applicant_info", "area_info", "documents", "legal_conditions"
+  status: mysqlEnum("status", ["pending", "passed", "failed"]).default("pending").notNull(),
+  remarks: text("remarks"),
+  reviewerId: int("reviewerId"),
+  reviewerName: varchar("reviewerName", { length: 255 }),
+  reviewerPosition: varchar("reviewerPosition", { length: 255 }),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VerificationChecklistItem = typeof verificationChecklistItems.$inferSelect;
+export type InsertVerificationChecklistItem = typeof verificationChecklistItems.$inferInsert;

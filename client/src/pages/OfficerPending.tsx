@@ -21,6 +21,7 @@ import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
 import { ExportFilteredData } from "@/components/ExportFilteredData";
 import { DraggableApplicationList } from "@/components/DraggableApplicationList";
 import { LegalComplianceChecklist, ResponseTemplateSelector } from "@/components/LegalComplianceChecklist";
+import { VerificationChecklist } from "@/components/VerificationChecklist";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) Bangkok" },
@@ -43,6 +44,7 @@ export default function OfficerPending() {
   const [actionDialog, setActionDialog] = useState<{ app: any; action: string } | null>(null);
   const [comments, setComments] = useState("");
   const [legalCheckPassed, setLegalCheckPassed] = useState(false);
+  const [verificationChecklistPassed, setVerificationChecklistPassed] = useState(false);
 
   // Bulk action state
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -615,16 +617,18 @@ export default function OfficerPending() {
               </div>
             )}
 
-            {/* Legal Compliance Checklist */}
+            {/* Persistent Verification Checklist */}
             {actionDialog?.app && (
-              <LegalComplianceChecklist
+              <VerificationChecklist
+                applicationId={actionDialog.app.id}
                 serviceType={actionDialog.app.serviceType || "section_4_1_bangkok"}
                 applicantType={actionDialog.app.applicantType}
-                areaSize={actionDialog.app.areaSize}
-                uploadedDocKeys={actionDialog.app.documents?.map((d: any) => d.docType) || []}
-                language={language}
-                mode="review"
-                onChecklistChange={(_checked, allPassed) => setLegalCheckPassed(allPassed)}
+                areaSize={actionDialog.app.areaSize ? Number(actionDialog.app.areaSize) : undefined}
+                onCompletionChange={(allPassed) => {
+                  setLegalCheckPassed(allPassed);
+                  setVerificationChecklistPassed(allPassed);
+                }}
+                onViewDetails={() => setLocation(`/officer/applications/${actionDialog.app.id}`)}
               />
             )}
 
@@ -705,6 +709,9 @@ export default function OfficerPending() {
                             {SERVICE_LABELS[app.serviceType]?.[language] || app.serviceType}
                           </span>
                           <StatusBadge status={app.status} />
+                          <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => setLocation(`/officer/applications/${app.id}`)}>
+                            <Eye className="h-3.5 w-3.5 text-blue-600" />
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -712,26 +719,25 @@ export default function OfficerPending() {
               </div>
             )}
 
-            {/* Legal Compliance Checklist - show for the first selected app's service type */}
+            {/* Persistent Verification Checklists for each selected app */}
             {(() => {
               const selectedApps = filteredAndSortedApps?.filter((a: any) => selectedIds.has(a.id)) || [];
-              // Group by service type to show checklist per type
-              const serviceTypes = Array.from(new Set(selectedApps.map((a: any) => a.serviceType))) as string[];
-              return serviceTypes.map((st: string) => (
-                <div key={st} className="space-y-1">
-                  {serviceTypes.length > 1 && (
-                    <p className="text-xs font-medium text-gray-500">
-                      {SERVICE_LABELS[st]?.[language] || st} ({selectedApps.filter((a: any) => a.serviceType === st).length} {isTh ? "รายการ" : "items"})
-                    </p>
-                  )}
+              if (selectedApps.length === 0) return null;
+              // For bulk, show the first app's checklist as representative
+              const firstApp = selectedApps[0];
+              return (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-gray-500">
+                    {isTh ? "ตรวจสอบเอกสารตัวแทน:" : "Representative checklist:"} {firstApp.applicationNumber}
+                  </p>
                   <LegalComplianceChecklist
-                    serviceType={st}
+                    serviceType={firstApp.serviceType || "section_4_1_bangkok"}
                     language={language}
                     mode="bulk"
                     onChecklistChange={(_checked, allPassed) => setLegalCheckPassed(allPassed)}
                   />
                 </div>
-              ));
+              );
             })()}
 
             {/* Response Template Selector */}

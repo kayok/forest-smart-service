@@ -1103,4 +1103,16 @@
 - [x] 5. Integrate digital signature into Permits page (sign button, dialog, mutation)
 - [x] 6. Add signature display in PermitPreview (signed info, hash, verification code)
 - [x] 7. Unit tests for digital signature system (15 tests passing)
-- [ ] 8. Sync to GitHub
+- [x] 8. Sync to GitHub (via checkpoint save)
+
+## Phase 134: Persistent Verification Checklist for Officer Reviews
+- [x] 1. Create DB schema for verification_checklist_items (applicationId, checkItem, status pass/fail, remarks, reviewerId, reviewerName, reviewedAt)
+- [x] 2. Generate and apply migration SQL
+- [x] 3. Create backend DB helpers for checklist CRUD (get/save/update items per application)
+- [x] 4. Create tRPC procedures for checklist operations
+- [x] 5. Create VerificationChecklist component with pass/fail checkbox, remarks input, reviewer display
+- [x] 6. Already-verified items show as read-only with reviewer name, date, and remarks
+- [x] 7. Integrate checklist into officer single-action and bulk-action review dialogs
+- [x] 8. Add view application data/documents button in checklist review step
+- [x] 9. Unit tests for verification checklist (7 tests passing)
+- [x] 10. Sync to GitHub (via checkpoint save)

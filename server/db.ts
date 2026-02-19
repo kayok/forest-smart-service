@@ -5,8 +5,9 @@ import {
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
-  faqCategories, faqEntries, chatRatings, archivedConversations, autoAssignRules,
+  faqCategories, faqEntries, chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
+  type InsertVerificationChecklistItem,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -1943,4 +1944,66 @@ export async function getAuditLogsByUser(userId: number, limit = 50) {
     .where(eq(auditLogs.userId, userId))
     .orderBy(desc(auditLogs.createdAt))
     .limit(limit);
+}
+
+
+// ─── Verification Checklist Functions ───
+
+export async function getChecklistForApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(verificationChecklistItems)
+    .where(eq(verificationChecklistItems.applicationId, applicationId))
+    .orderBy(verificationChecklistItems.category, verificationChecklistItems.id);
+}
+
+export async function initializeChecklist(applicationId: number, items: InsertVerificationChecklistItem[]) {
+  const db = await getDb(); if (!db) return [];
+  // Only insert items that don't already exist for this application
+  const existing = await getChecklistForApplication(applicationId);
+  const existingKeys = new Set(existing.map(e => e.checkItemKey));
+  const newItems = items.filter(item => !existingKeys.has(item.checkItemKey));
+  if (newItems.length > 0) {
+    await db.insert(verificationChecklistItems).values(newItems);
+  }
+  return getChecklistForApplication(applicationId);
+}
+
+export async function updateChecklistItem(
+  id: number,
+  data: { status: "passed" | "failed"; remarks?: string; reviewerId: number; reviewerName: string; reviewerPosition?: string }
+) {
+  const db = await getDb(); if (!db) return null;
+  await db.update(verificationChecklistItems)
+    .set({
+      status: data.status,
+      remarks: data.remarks || null,
+      reviewerId: data.reviewerId,
+      reviewerName: data.reviewerName,
+      reviewerPosition: data.reviewerPosition || null,
+      reviewedAt: new Date(),
+    })
+    .where(eq(verificationChecklistItems.id, id));
+  return db.select().from(verificationChecklistItems)
+    .where(eq(verificationChecklistItems.id, id))
+    .then(rows => rows[0] || null);
+}
+
+export async function batchUpdateChecklistItems(
+  ids: number[],
+  data: { status: "passed" | "failed"; remarks?: string; reviewerId: number; reviewerName: string; reviewerPosition?: string }
+) {
+  const db = await getDb(); if (!db) return [];
+  for (const id of ids) {
+    await db.update(verificationChecklistItems)
+      .set({
+        status: data.status,
+        remarks: data.remarks || null,
+        reviewerId: data.reviewerId,
+        reviewerName: data.reviewerName,
+        reviewerPosition: data.reviewerPosition || null,
+        reviewedAt: new Date(),
+      })
+      .where(eq(verificationChecklistItems.id, id));
+  }
+  return ids;
 }
