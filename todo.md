@@ -917,3 +917,16 @@
 - [x] Tooltip shows label + shortcut hint on hover (replaces need for wide-screen labels)
 - [x] Write/update tests for chat role-based access (13 new tests + fixed 4 existing tests, all 210 pass)
 - [x] Change InspectionReport logo size to 200px (user requested)
+
+## Phase 116: Chat Enhancements - Push Notification, Export PDF, Online Status
+
+- [ ] Push Notification for Chat: trigger notification to officer when citizen sends new message
+- [ ] Push Notification for Chat: trigger notification to citizen when officer replies
+- [ ] Push Notification for Chat: use existing notifyOwner/push notification infrastructure
+- [ ] Chat History Export: add endpoint to generate PDF of conversation history
+- [ ] Chat History Export: include sender name, timestamp, message content, file attachments
+- [ ] Chat History Export: add "Export PDF" button in chat conversation header for officers
+- [ ] Online Status Indicator: track officer last-active timestamp in database
+- [ ] Online Status Indicator: show green/gray dot next to officer name in chat
+- [ ] Online Status Indicator: show "online"/"last seen X minutes ago" text for citizens
+- [ ] Write tests for all new features
