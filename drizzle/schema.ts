@@ -444,6 +444,31 @@ export const faqEntries = mysqlTable("faq_entries", {
 export type FaqEntry = typeof faqEntries.$inferSelect;
 export type InsertFaqEntry = typeof faqEntries.$inferInsert;
 
+// ─── Archived Conversations ───
+export const archivedConversations = mysqlTable("archived_conversations", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  conversationKey: varchar("conversationKey", { length: 100 }).notNull(),
+  archivedAt: timestamp("archivedAt").defaultNow().notNull(),
+});
+export type ArchivedConversation = typeof archivedConversations.$inferSelect;
+export type InsertArchivedConversation = typeof archivedConversations.$inferInsert;
+
+// ─── Auto-assign Rules ───
+export const autoAssignRules = mysqlTable("auto_assign_rules", {
+  id: int("id").autoincrement().primaryKey(),
+  province: varchar("province", { length: 100 }),
+  serviceType: varchar("serviceType", { length: 50 }),
+  assignToUserId: int("assignToUserId").notNull(),
+  assignToUserName: varchar("assignToUserName", { length: 255 }),
+  priority: int("priority").default(0).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type AutoAssignRule = typeof autoAssignRules.$inferSelect;
+export type InsertAutoAssignRule = typeof autoAssignRules.$inferInsert;
+
 // ─── Chat Ratings ───
 export const chatRatings = mysqlTable("chat_ratings", {
   id: int("id").autoincrement().primaryKey(),

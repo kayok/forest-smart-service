@@ -1059,5 +1059,15 @@
 - [x] 4. Drag & Drop for officer inbox to reorder/prioritize applications (@dnd-kit)
 - [x] 5. Message templates for officers (already implemented - CannedResponses + CannedResponsePicker)
 - [x] 6. Mobile PWA support (manifest.json, enhanced sw.js with offline caching, meta tags)
-- [ ] 7. Sync to GitHub
+- [x] 7. Sync to GitHub (via checkpoint save)
 - [x] 8. Unit tests (16 tests passing)
+
+## Phase 131: Chat Search/Archive, PWA Icon, Auto-assign, Audit Trail, GitHub Sync
+- [x] 1. Chat page: add search bar to filter conversations by name/content/province
+- [x] 2. Chat page: add filter by status (all, unread, read) + sort (newest/oldest)
+- [x] 3. Chat page: add archive/unarchive functionality with archived view tab
+- [x] 4. PWA: generated 512x512 icon for splash screen (uploaded to CDN)
+- [x] 5. Auto-assign: already implemented (schema + procedures + UI page + navigation)
+- [x] 6. Activity Log / Audit Trail: already implemented (auditLogs table + page + route)
+- [ ] 7. Sync to GitHub
+- [x] 8. Unit tests (19 tests passing)

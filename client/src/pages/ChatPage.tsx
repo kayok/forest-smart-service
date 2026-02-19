@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   MessageCircle, Send, Loader2, User, Clock, FileText,
   Search, Inbox, ChevronRight, Paperclip, Image, Download, X, Bell,
-  Zap, Trash2,
+  Zap, Trash2, Archive, ArchiveRestore, Filter, SortDesc, SortAsc,
 } from "lucide-react";
 import { useLocation, useParams } from "wouter";
 import { toast } from "sonner";
@@ -44,15 +44,27 @@ export default function ChatPage() {
 function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh: boolean; setLocation: (path: string) => void }) {
   const [search, setSearch] = useState("");
   const [provinceFilter, setProvinceFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "unread" | "read">("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [viewMode, setViewMode] = useState<"active" | "archived">("active");
   const { data: conversations, isLoading } = trpc.chat.conversations.useQuery(undefined, {
     refetchInterval: 5000,
   });
   const { data: unreadCount } = trpc.chat.unreadCount.useQuery(undefined, {
     refetchInterval: 5000,
   });
+  const { data: archivedKeys } = trpc.chat.archivedKeys.useQuery();
+  const archiveMutation = trpc.chat.archive.useMutation({
+    onSuccess: () => { toast.success(isTh ? "จัดเก็บแล้ว" : "Archived"); },
+  });
+  const unarchiveMutation = trpc.chat.unarchive.useMutation({
+    onSuccess: () => { toast.success(isTh ? "นำกลับมาแล้ว" : "Unarchived"); },
+  });
+  const utils = trpc.useUtils();
 
   const isOfficer = window.location.pathname.startsWith("/officer");
   const basePath = isOfficer ? "/officer/chat" : "/chat";
+  const archivedSet = useMemo(() => new Set(archivedKeys || []), [archivedKeys]);
 
   // Get unique provinces from conversations (officer view)
   const provinces = useMemo(() => {
@@ -67,10 +79,23 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
   const filtered = useMemo(() => {
     if (!conversations) return [];
     let result = conversations;
+    // Separate active vs archived
+    if (viewMode === "archived") {
+      result = result.filter((c: any) => archivedSet.has(c.conversationKey));
+    } else {
+      result = result.filter((c: any) => !archivedSet.has(c.conversationKey));
+    }
     // Province filter for officers
     if (isOfficer && provinceFilter !== "all") {
       result = result.filter((c: any) => c.province === provinceFilter);
     }
+    // Status filter
+    if (statusFilter === "unread") {
+      result = result.filter((c: any) => Number(c.unreadCount || 0) > 0);
+    } else if (statusFilter === "read") {
+      result = result.filter((c: any) => Number(c.unreadCount || 0) === 0);
+    }
+    // Search
     if (search) {
       const term = search.toLowerCase();
       result = result.filter((c: any) =>
@@ -80,14 +105,36 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
         (c.province || "").toLowerCase().includes(term)
       );
     }
+    // Sort
+    result = [...result].sort((a: any, b: any) => {
+      const dateA = new Date(a.lastMessageAt || 0).getTime();
+      const dateB = new Date(b.lastMessageAt || 0).getTime();
+      return sortOrder === "newest" ? dateB - dateA : dateA - dateB;
+    });
     return result;
-  }, [conversations, search, provinceFilter, isOfficer]);
+  }, [conversations, search, provinceFilter, statusFilter, sortOrder, viewMode, isOfficer, archivedSet]);
+
+  const handleArchive = (e: React.MouseEvent, key: string) => {
+    e.stopPropagation();
+    archiveMutation.mutate({ conversationKey: key }, {
+      onSuccess: () => utils.chat.archivedKeys.invalidate(),
+    });
+  };
+  const handleUnarchive = (e: React.MouseEvent, key: string) => {
+    e.stopPropagation();
+    unarchiveMutation.mutate({ conversationKey: key }, {
+      onSuccess: () => utils.chat.archivedKeys.invalidate(),
+    });
+  };
+
+  const archivedCount = conversations ? conversations.filter((c: any) => archivedSet.has(c.conversationKey)).length : 0;
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
               <MessageCircle className="h-6 w-6 text-green-600" />
               {isTh ? "ข้อความ" : "Messages"}
@@ -102,29 +149,92 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
         </div>
       </div>
 
-      {/* Search + Province filter for officers */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            className="pl-9"
-            placeholder={isTh ? "ค้นหาข้อความ..." : "Search messages..."}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-        </div>
-        {isOfficer && provinces.length > 1 && (
-          <select
-            value={provinceFilter}
-            onChange={e => setProvinceFilter(e.target.value)}
-            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          >
-            <option value="all">{isTh ? "ทุกจังหวัด" : "All Provinces"}</option>
-            {provinces.map(p => <option key={p} value={p}>{p}</option>)}
-          </select>
-        )}
+      {/* View Mode Tabs: Active / Archived */}
+      <div className="flex gap-1 bg-muted/50 rounded-lg p-1">
+        <button
+          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+            viewMode === "active" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+          }`}
+          onClick={() => setViewMode("active")}
+        >
+          <Inbox className="h-4 w-4" />
+          {isTh ? "กล่องข้อความ" : "Inbox"}
+        </button>
+        <button
+          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+            viewMode === "archived" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+          }`}
+          onClick={() => setViewMode("archived")}
+        >
+          <Archive className="h-4 w-4" />
+          {isTh ? "จัดเก็บ" : "Archived"}
+          {archivedCount > 0 && (
+            <Badge variant="secondary" className="text-[10px] px-1.5 py-0 ml-1">{archivedCount}</Badge>
+          )}
+        </button>
       </div>
 
+      {/* Search + Filters */}
+      <div className="space-y-2">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder={isTh ? "ค้นหาข้อความ, ชื่อ, จังหวัด..." : "Search messages, names, provinces..."}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            className="shrink-0"
+            onClick={() => setSortOrder(s => s === "newest" ? "oldest" : "newest")}
+            title={sortOrder === "newest" ? (isTh ? "ใหม่สุดก่อน" : "Newest first") : (isTh ? "เก่าสุดก่อน" : "Oldest first")}
+          >
+            {sortOrder === "newest" ? <SortDesc className="h-4 w-4" /> : <SortAsc className="h-4 w-4" />}
+          </Button>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          {/* Status filter pills */}
+          <div className="flex gap-1">
+            {(["all", "unread", "read"] as const).map(s => (
+              <button
+                key={s}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                  statusFilter === s
+                    ? "bg-green-600 text-white"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
+                onClick={() => setStatusFilter(s)}
+              >
+                {s === "all" ? (isTh ? "ทั้งหมด" : "All")
+                  : s === "unread" ? (isTh ? "ยังไม่อ่าน" : "Unread")
+                  : (isTh ? "อ่านแล้ว" : "Read")}
+              </button>
+            ))}
+          </div>
+          {isOfficer && provinces.length > 1 && (
+            <select
+              value={provinceFilter}
+              onChange={e => setProvinceFilter(e.target.value)}
+              className="h-7 rounded-full border border-input bg-background px-3 text-xs"
+            >
+              <option value="all">{isTh ? "ทุกจังหวัด" : "All Provinces"}</option>
+              {provinces.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+
+      {/* Results count */}
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>{isTh ? `${filtered.length} รายการ` : `${filtered.length} conversations`}</span>
+        <span>{sortOrder === "newest" ? (isTh ? "ใหม่สุดก่อน" : "Newest first") : (isTh ? "เก่าสุดก่อน" : "Oldest first")}</span>
+      </div>
+
+      {/* Conversation List */}
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-green-600" />
@@ -132,9 +242,19 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
       ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-            <Inbox className="h-12 w-12 mb-3 opacity-40" />
-            <p className="text-sm">{isTh ? "ยังไม่มีข้อความ" : "No messages yet"}</p>
-            <p className="text-xs mt-1">{isTh ? "ข้อความจะปรากฏเมื่อมีการสนทนาเกี่ยวกับคำขอ" : "Messages will appear when conversations start about applications"}</p>
+            {viewMode === "archived" ? (
+              <>
+                <Archive className="h-12 w-12 mb-3 opacity-40" />
+                <p className="text-sm">{isTh ? "ไม่มีข้อความที่จัดเก็บ" : "No archived messages"}</p>
+                <p className="text-xs mt-1">{isTh ? "ข้อความที่จัดเก็บจะแสดงที่นี่" : "Archived conversations will appear here"}</p>
+              </>
+            ) : (
+              <>
+                <Inbox className="h-12 w-12 mb-3 opacity-40" />
+                <p className="text-sm">{isTh ? "ยังไม่มีข้อความ" : "No messages yet"}</p>
+                <p className="text-xs mt-1">{isTh ? "ข้อความจะปรากฏเมื่อมีการสนทนาเกี่ยวกับคำขอ" : "Messages will appear when conversations start about applications"}</p>
+              </>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -143,10 +263,11 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
             const appId = conv.applicationId;
             const key = conv.conversationKey;
             const unread = Number(conv.unreadCount || 0);
+            const isArchived = archivedSet.has(key);
             return (
               <Card
                 key={key}
-                className={`cursor-pointer hover:bg-accent/50 transition-colors ${unread > 0 ? "border-green-300 dark:border-green-700" : ""}`}
+                className={`cursor-pointer hover:bg-accent/50 transition-colors group ${unread > 0 ? "border-green-300 dark:border-green-700" : ""}`}
                 onClick={() => setLocation(`${basePath}/${encodeURIComponent(key)}`)}
               >
                 <CardContent className="p-4">
@@ -177,12 +298,22 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0">
                       {conv.lastMessageAt && (
                         <span className="text-[10px] text-muted-foreground">
                           {new Date(conv.lastMessageAt).toLocaleDateString(isTh ? "th-TH" : "en-US", { month: "short", day: "numeric" })}
                         </span>
                       )}
+                      {/* Archive/Unarchive button */}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => isArchived ? handleUnarchive(e, key) : handleArchive(e, key)}
+                        title={isArchived ? (isTh ? "นำกลับมา" : "Unarchive") : (isTh ? "จัดเก็บ" : "Archive")}
+                      >
+                        {isArchived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+                      </Button>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </div>
                   </div>

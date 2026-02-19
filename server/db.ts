@@ -5,7 +5,7 @@ import {
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
-  faqCategories, faqEntries, chatRatings,
+  faqCategories, faqEntries, chatRatings, archivedConversations, autoAssignRules,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -1857,4 +1857,90 @@ export async function getChatRatingsStats() {
   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   rows.forEach((r: typeof rows[0]) => { distribution[r.rating] = (distribution[r.rating] || 0) + 1; });
   return { total, average: Math.round((sum / total) * 100) / 100, distribution };
+}
+
+
+// ─── Archived Conversations ───
+export async function archiveConversation(userId: number, conversationKey: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  // Check if already archived
+  const existing = await db.select().from(archivedConversations)
+    .where(and(eq(archivedConversations.userId, userId), eq(archivedConversations.conversationKey, conversationKey)))
+    .limit(1);
+  if (existing.length > 0) return existing[0].id;
+  const result = await db.insert(archivedConversations).values({ userId, conversationKey });
+  return result[0].insertId;
+}
+
+export async function unarchiveConversation(userId: number, conversationKey: string) {
+  const db = await getDb(); if (!db) return;
+  await db.delete(archivedConversations)
+    .where(and(eq(archivedConversations.userId, userId), eq(archivedConversations.conversationKey, conversationKey)));
+}
+
+export async function getArchivedConversationKeys(userId: number): Promise<string[]> {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.select({ conversationKey: archivedConversations.conversationKey })
+    .from(archivedConversations)
+    .where(eq(archivedConversations.userId, userId));
+  return rows.map(r => r.conversationKey);
+}
+
+// ─── Auto-assign Rules ───
+export async function getAutoAssignRules() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(autoAssignRules).where(eq(autoAssignRules.isActive, true)).orderBy(desc(autoAssignRules.priority));
+}
+
+export async function getAllAutoAssignRules() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(autoAssignRules).orderBy(desc(autoAssignRules.priority));
+}
+
+export async function createAutoAssignRule(data: { province?: string; serviceType?: string; assignToUserId: number; assignToUserName?: string; priority?: number }) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const result = await db.insert(autoAssignRules).values({
+    province: data.province || null,
+    serviceType: data.serviceType || null,
+    assignToUserId: data.assignToUserId,
+    assignToUserName: data.assignToUserName || null,
+    priority: data.priority || 0,
+  });
+  return result[0].insertId;
+}
+
+export async function updateAutoAssignRule(id: number, data: { province?: string | null; serviceType?: string | null; assignToUserId?: number; assignToUserName?: string | null; priority?: number; isActive?: boolean }) {
+  const db = await getDb(); if (!db) return;
+  const updateSet: Record<string, unknown> = {};
+  if (data.province !== undefined) updateSet.province = data.province;
+  if (data.serviceType !== undefined) updateSet.serviceType = data.serviceType;
+  if (data.assignToUserId !== undefined) updateSet.assignToUserId = data.assignToUserId;
+  if (data.assignToUserName !== undefined) updateSet.assignToUserName = data.assignToUserName;
+  if (data.priority !== undefined) updateSet.priority = data.priority;
+  if (data.isActive !== undefined) updateSet.isActive = data.isActive;
+  if (Object.keys(updateSet).length > 0) {
+    await db.update(autoAssignRules).set(updateSet).where(eq(autoAssignRules.id, id));
+  }
+}
+
+export async function deleteAutoAssignRule(id: number) {
+  const db = await getDb(); if (!db) return;
+  await db.delete(autoAssignRules).where(eq(autoAssignRules.id, id));
+}
+
+// ─── Activity Log / Audit Trail (enhanced query) ───
+export async function getAuditLogsByResource(resource: string, resourceId: string, limit = 50) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(auditLogs)
+    .where(and(eq(auditLogs.resource, resource), eq(auditLogs.resourceId, resourceId)))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(limit);
+}
+
+export async function getAuditLogsByUser(userId: number, limit = 50) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(auditLogs)
+    .where(eq(auditLogs.userId, userId))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(limit);
 }

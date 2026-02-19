@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `archived_conversations` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`userId` int NOT NULL,\n\t`conversationKey` varchar(100) NOT NULL,\n\t`archivedAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `archived_conversations_id` PRIMARY KEY(`id`)\n);\n\nCREATE TABLE `auto_assign_rules` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`province` varchar(100),\n\t`serviceType` varchar(50),\n\t`assignToUserId` int NOT NULL,\n\t`assignToUserName` varchar(255),\n\t`priority` int NOT NULL DEFAULT 0,\n\t`isActive` boolean NOT NULL DEFAULT true,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `auto_assign_rules_id` PRIMARY KEY(`id`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute CREATE TABLE `archived_conversations` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`userId` int NOT NULL,\n\t`conversationKey` varchar(100) NOT NULL,\n\t`archivedAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `archived_conversations_id` PRIMARY KEY(`id`)\n);\n\nCREATE TABLE `auto_assign_rules` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`province` varchar(100),\n\t`serviceType` varchar(50),\n\t`assignToUserId` int NOT NULL,\n\t`assignToUserName` varchar(255),\n\t`priority` int NOT NULL DEFAULT 0,\n\t`isActive` boolean NOT NULL DEFAULT true,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `auto_assign_rules_id` PRIMARY KEY(`id`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 2493
+}

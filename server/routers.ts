@@ -53,6 +53,9 @@ import {
   getAllFaqEntries, getFaqEntriesByCategory, createFaqEntry, updateFaqEntry, deleteFaqEntry, searchFaqEntries,
   seedFaqData,
   submitChatRating, getChatRatingByConversation, getChatRatingsStats,
+  archiveConversation, unarchiveConversation, getArchivedConversationKeys,
+  getAllAutoAssignRules, createAutoAssignRule, updateAutoAssignRule, deleteAutoAssignRule,
+  getAuditLogsByResource, getAuditLogsByUser,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -1762,6 +1765,25 @@ export const appRouter = router({
 
     ratingStats: protectedProcedure.query(async () => {
       return getChatRatingsStats();
+    }),
+
+    // ─── Archive Conversations ───
+    archive: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await archiveConversation(ctx.user.id, input.conversationKey);
+      return { success: true };
+    }),
+
+    unarchive: protectedProcedure.input(z.object({
+      conversationKey: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await unarchiveConversation(ctx.user.id, input.conversationKey);
+      return { success: true };
+    }),
+
+    archivedKeys: protectedProcedure.query(async ({ ctx }) => {
+      return getArchivedConversationKeys(ctx.user.id);
     }),
 
     heartbeat: protectedProcedure.mutation(async ({ ctx }) => {
