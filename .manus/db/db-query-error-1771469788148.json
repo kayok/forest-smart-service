@@ -1,0 +1,8 @@
+{
+  "query": "SELECT id, application_number, applicant_name, status, qualification_result FROM applications WHERE status IN ('submitted', 'under_review') LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, application_number, applicant_name, status, qualification_result FROM applications WHERE status IN ('submitted', 'under_review') LIMIT 5;",
+  "returncode": 1,
+  "logs": [
+    "ERROR 1054 (42S22) at line 1: Unknown column 'application_number' in 'field list'"
+  ]
+}

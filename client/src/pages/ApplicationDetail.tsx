@@ -3,10 +3,11 @@ import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
-  Shield,
+  Shield, Eye,
 } from "lucide-react";
 import { useState } from "react";
 import { ActivityTimeline } from "@/components/ActivityTimeline";
@@ -25,11 +26,13 @@ export default function ApplicationDetail() {
   const { data: workflow } = trpc.application.workflow.useQuery({ applicationId: appId }, { enabled: appId > 0 });
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState<any>(null);
+  const [showPreviewDialog, setShowPreviewDialog] = useState(false);
 
   const verifyAll = trpc.verification.verifyAll.useMutation({
     onSuccess: (result) => {
       setVerificationResult(result);
       setVerifying(false);
+      setShowPreviewDialog(false);
       if (result.overallPassed) {
         toast.success(language === "th" ? "ผ่านการตรวจสอบคุณสมบัติ" : "Qualification verified");
       } else {
@@ -68,6 +71,7 @@ export default function ApplicationDetail() {
   }
 
   const existingVerification = app.qualificationResult as any;
+  const formData = app.formData as any;
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -145,10 +149,10 @@ export default function ApplicationDetail() {
                   {language === "th" ? "ตรวจสอบคุณสมบัติผู้ยื่นคำขอ" : "Applicant Qualification Verification"}
                 </CardTitle>
                 {!existingVerification && !verificationResult && (
-                  <Button size="sm" onClick={handleVerify} disabled={verifying}
+                  <Button size="sm" onClick={() => setShowPreviewDialog(true)}
                     className="bg-gradient-to-r from-green-600 to-emerald-700 text-white">
-                    {verifying ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Shield className="h-3.5 w-3.5 mr-1" />}
-                    {language === "th" ? "ตรวจสอบ" : "Verify"}
+                    <Eye className="h-3.5 w-3.5 mr-1" />
+                    {language === "th" ? "ดูข้อมูลและตรวจสอบ" : "Review & Verify"}
                   </Button>
                 )}
               </div>
@@ -168,7 +172,7 @@ export default function ApplicationDetail() {
                 <div className="text-center py-8 text-gray-400">
                   <Shield className="h-8 w-8 mx-auto mb-2 opacity-50" />
                   <p className="text-sm">{language === "th" ? "ยังไม่ได้ตรวจสอบคุณสมบัติ" : "Not yet verified"}</p>
-                  <p className="text-xs mt-1">{language === "th" ? "คลิก 'ตรวจสอบ' เพื่อตรวจสอบข้อมูลจาก ThaID, DBD, ศาลยุติธรรม, กรมบังคับคดี" : "Click 'Verify' to check ThaID, DBD, Court, Legal Execution"}</p>
+                  <p className="text-xs mt-1">{language === "th" ? "คลิก 'ดูข้อมูลและตรวจสอบ' เพื่อดูรายละเอียดก่อนตรวจสอบ" : "Click 'Review & Verify' to preview details before verification"}</p>
                 </div>
               )}
             </CardContent>
@@ -203,6 +207,128 @@ export default function ApplicationDetail() {
           )}
         </div>
       </div>
+
+      {/* Verification Preview Dialog */}
+      <Dialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5 text-green-600" />
+              {language === "th" ? "ตรวจสอบข้อมูลก่อนยืนยัน" : "Review Details Before Verification"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Application Info Summary */}
+            <div className="rounded-lg border bg-gray-50 p-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <FileText className="h-4 w-4 text-green-600" />
+                {language === "th" ? "ข้อมูลคำขอ" : "Application Info"}
+              </h3>
+              <div className="grid grid-cols-2 gap-y-2 text-sm">
+                <span className="text-gray-500">{language === "th" ? "เลขที่คำขอ" : "Application No."}</span>
+                <span className="font-medium">{app.applicationNumber}</span>
+                <span className="text-gray-500">{language === "th" ? "ประเภทบริการ" : "Service Type"}</span>
+                <span className="font-medium">{t(`service.${app.serviceType}`)}</span>
+                <span className="text-gray-500">{language === "th" ? "สถานะ" : "Status"}</span>
+                <span><StatusBadge status={app.status} /></span>
+              </div>
+            </div>
+
+            {/* Applicant Info */}
+            <div className="rounded-lg border bg-blue-50/50 p-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <User className="h-4 w-4 text-blue-600" />
+                {language === "th" ? "ข้อมูลผู้ยื่นคำขอ" : "Applicant Info"}
+              </h3>
+              <div className="grid grid-cols-2 gap-y-2 text-sm">
+                <span className="text-gray-500">{language === "th" ? "ชื่อ-นามสกุล" : "Full Name"}</span>
+                <span className="font-medium">{app.applicantName || "-"}</span>
+                <span className="text-gray-500">{language === "th" ? "ประเภทผู้ยื่น" : "Applicant Type"}</span>
+                <span className="font-medium">{app.applicantType === "juristic" ? (language === "th" ? "นิติบุคคล" : "Juristic Person") : (language === "th" ? "บุคคลธรรมดา" : "Individual")}</span>
+                {formData?.citizenId && (
+                  <>
+                    <span className="text-gray-500">{language === "th" ? "เลขบัตรประชาชน" : "Citizen ID"}</span>
+                    <span className="font-medium font-mono">{formData.citizenId}</span>
+                  </>
+                )}
+                {app.companyName && (
+                  <>
+                    <span className="text-gray-500">{language === "th" ? "ชื่อบริษัท" : "Company"}</span>
+                    <span className="font-medium">{app.companyName}</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Location Info */}
+            <div className="rounded-lg border bg-green-50/50 p-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-green-600" />
+                {language === "th" ? "ข้อมูลพื้นที่" : "Location Info"}
+              </h3>
+              <div className="grid grid-cols-2 gap-y-2 text-sm">
+                <span className="text-gray-500">{language === "th" ? "จังหวัด" : "Province"}</span>
+                <span className="font-medium">{app.locationProvince || "-"}</span>
+                <span className="text-gray-500">{language === "th" ? "อำเภอ" : "District"}</span>
+                <span className="font-medium">{app.locationDistrict || "-"}</span>
+                <span className="text-gray-500">{language === "th" ? "พื้นที่ป่า" : "Forest Area"}</span>
+                <span className="font-medium">{app.forestAreaName || "-"}</span>
+                <span className="text-gray-500">{language === "th" ? "ขนาดพื้นที่" : "Area Size"}</span>
+                <span className="font-medium">{app.areaSize ? `${app.areaSize} ${language === "th" ? "ไร่" : "Rai"}` : "-"}</span>
+              </div>
+            </div>
+
+            {/* Verification Targets */}
+            <div className="rounded-lg border bg-amber-50/50 p-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <Shield className="h-4 w-4 text-amber-600" />
+                {language === "th" ? "รายการที่จะตรวจสอบ" : "Verification Checks"}
+              </h3>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <div className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span className="font-medium">ThaID</span>
+                  <span className="text-gray-500">— {language === "th" ? "ยืนยันตัวตนผ่านระบบ ThaID" : "Identity verification via ThaID"}</span>
+                </div>
+                {app.applicantType === "juristic" && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className="w-2 h-2 rounded-full bg-purple-500" />
+                    <span className="font-medium">DBD</span>
+                    <span className="text-gray-500">— {language === "th" ? "ตรวจสอบข้อมูลนิติบุคคล" : "Business registration check"}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-sm">
+                  <div className="w-2 h-2 rounded-full bg-red-500" />
+                  <span className="font-medium">{language === "th" ? "ศาลยุติธรรม" : "Court of Justice"}</span>
+                  <span className="text-gray-500">— {language === "th" ? "ตรวจสอบประวัติคดี" : "Criminal record check"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <div className="w-2 h-2 rounded-full bg-orange-500" />
+                  <span className="font-medium">{language === "th" ? "กรมบังคับคดี" : "Legal Execution Dept."}</span>
+                  <span className="text-gray-500">— {language === "th" ? "ตรวจสอบข้อมูลบังคับคดี" : "Legal execution check"}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowPreviewDialog(false)}>
+              {language === "th" ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button
+              onClick={handleVerify}
+              disabled={verifying}
+              className="bg-gradient-to-r from-green-600 to-emerald-700 text-white"
+            >
+              {verifying ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
+              {verifying
+                ? (language === "th" ? "กำลังตรวจสอบ..." : "Verifying...")
+                : (language === "th" ? "ยืนยันตรวจสอบคุณสมบัติ" : "Confirm Verification")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

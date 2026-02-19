@@ -1,0 +1,40 @@
+{
+  "query": "SELECT id, applicationNumber, qualificationVerified, IF(qualificationResult IS NULL, 'null', 'has_data') as qr FROM applications WHERE status IN ('submitted','under_review') ORDER BY id LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, applicationNumber, qualificationVerified, IF(qualificationResult IS NULL, 'null', 'has_data') as qr FROM applications WHERE status IN ('submitted','under_review') ORDER BY id LIMIT 5;",
+  "rows": [
+    {
+      "id": "119",
+      "applicationNumber": "RFD-2026-00004",
+      "qualificationVerified": "0",
+      "qr": "null"
+    },
+    {
+      "id": "120",
+      "applicationNumber": "RFD-2026-00005",
+      "qualificationVerified": "0",
+      "qr": "null"
+    },
+    {
+      "id": "121",
+      "applicationNumber": "RFD-2026-00006",
+      "qualificationVerified": "0",
+      "qr": "null"
+    },
+    {
+      "id": "122",
+      "applicationNumber": "RFD-2026-00007",
+      "qualificationVerified": "0",
+      "qr": "null"
+    },
+    {
+      "id": "123",
+      "applicationNumber": "RFD-2026-00008",
+      "qualificationVerified": "0",
+      "qr": "null"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tapplicationNumber\tqualificationVerified\tqr\n119\tRFD-2026-00004\t0\tnull\n120\tRFD-2026-00005\t0\tnull\n121\tRFD-2026-00006\t0\tnull\n122\tRFD-2026-00007\t0\tnull\n123\tRFD-2026-00008\t0\tnull\n",
+  "stderr": "",
+  "execution_time_ms": 1710
+}

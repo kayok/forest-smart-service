@@ -302,7 +302,7 @@ function DashboardLayoutContent({
               const isGroupCollapsed = collapsedGroups[groupKey] ?? false;
 
               return (
-                <div key={gi} style={{ display: 'block', width: '100%', position: 'relative', overflow: 'visible' }}>
+                <div key={gi} style={{ display: 'block', width: '100%', boxSizing: 'border-box' as const }}>
                   {hasLabel && (
                     <button
                       type="button"
@@ -312,22 +312,19 @@ function DashboardLayoutContent({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         width: '100%',
-                        padding: '8px 16px',
+                        padding: '10px 16px 6px 16px',
                         fontSize: '10px',
+                        lineHeight: '14px',
                         textTransform: 'uppercase' as const,
                         letterSpacing: '0.05em',
                         fontWeight: 700,
-                        borderTop: '1px solid var(--sidebar-border, rgba(0,0,0,0.1))',
                         background: 'transparent',
                         border: 'none',
-                        borderTopStyle: 'solid' as const,
-                        borderTopWidth: '1px',
-                        borderTopColor: 'var(--sidebar-border, rgba(0,0,0,0.1))',
+                        borderTop: '1px solid var(--sidebar-border, rgba(0,0,0,0.1))',
                         cursor: 'pointer',
                         color: 'var(--muted-foreground, #6b7280)',
-                        position: 'relative',
-                        zIndex: 1,
                         margin: 0,
+                        boxSizing: 'border-box' as const,
                       }}
                     >
                       <span>{t(group.labelKey)}</span>
@@ -335,6 +332,7 @@ function DashboardLayoutContent({
                         style={{
                           width: 12,
                           height: 12,
+                          flexShrink: 0,
                           transition: 'transform 0.2s',
                           transform: isGroupCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
                         }}
@@ -342,7 +340,7 @@ function DashboardLayoutContent({
                     </button>
                   )}
                   {(!hasLabel || !isGroupCollapsed) && (
-                    <div style={{ display: 'block', width: '100%', padding: '4px 8px' }}>
+                    <div style={{ display: 'block', width: '100%', padding: '2px 8px 4px 8px', boxSizing: 'border-box' as const }}>
                       {group.items.map((item) => {
                         const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
                         return (
@@ -354,24 +352,26 @@ function DashboardLayoutContent({
                               alignItems: 'center',
                               gap: '8px',
                               width: '100%',
-                              height: '36px',
-                              padding: '0 8px',
+                              minHeight: '36px',
+                              height: 'auto',
+                              padding: '6px 8px',
                               borderRadius: '6px',
                               fontSize: '13px',
+                              lineHeight: '18px',
                               fontWeight: isActive ? 500 : 400,
                               background: isActive ? 'var(--sidebar-accent, rgba(0,0,0,0.05))' : 'transparent',
                               color: isActive ? 'var(--sidebar-accent-foreground, inherit)' : 'inherit',
                               border: 'none',
                               cursor: 'pointer',
                               textAlign: 'left' as const,
-                              position: 'relative',
-                              overflow: 'hidden',
+                              boxSizing: 'border-box' as const,
+                              WebkitTapHighlightColor: 'transparent',
                             }}
                           >
                             <span style={{ display: 'inline-flex', width: 16, height: 16, flexShrink: 0, color: isActive ? 'var(--primary, #16a34a)' : 'currentColor' }}>
                               <item.icon className="h-4 w-4" />
                             </span>
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const, flex: 1 }}>{t(item.labelKey)}</span>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const, flex: 1, minWidth: 0 }}>{t(item.labelKey)}</span>
                             {item.path.includes("/chat") && unreadCount && unreadCount > 0 && (
                               <span style={{
                                 marginLeft: 'auto',

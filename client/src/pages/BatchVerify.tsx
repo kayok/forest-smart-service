@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { CheckSquare, FileSearch, Loader2, RefreshCw, CheckCircle, XCircle, AlertCircle } from "lucide-react";
+import { CheckSquare, FileSearch, Loader2, RefreshCw, CheckCircle, XCircle, Eye, User, MapPin, FileText, Shield } from "lucide-react";
 import { useState } from "react";
 
 type VerifyResult = {
@@ -17,14 +18,16 @@ type VerifyResult = {
 };
 
 export default function BatchVerify() {
-  const { language } = useI18n();
+  const { language, t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [results, setResults] = useState<VerifyResult[] | null>(null);
+  const [showPreviewDialog, setShowPreviewDialog] = useState(false);
 
   const applications = trpc.application.list.useQuery(undefined, { refetchInterval: 30000 });
   const verifyMutation = trpc.batchVerify.verify.useMutation({
     onSuccess: (data) => {
       setResults(data.results);
+      setShowPreviewDialog(false);
       toast.success(
         language === "th"
           ? `ตรวจสอบแล้ว ${data.total} รายการ — ผ่าน ${data.passed}, ไม่ผ่าน ${data.total - data.passed}`
@@ -54,14 +57,21 @@ export default function BatchVerify() {
     }
   };
 
-  const handleVerify = () => {
+  const handleOpenPreview = () => {
     if (selectedIds.length === 0) {
       toast.warning(language === "th" ? "กรุณาเลือกคำขออย่างน้อย 1 รายการ" : "Please select at least 1 application");
       return;
     }
+    setShowPreviewDialog(true);
+  };
+
+  const handleConfirmVerify = () => {
     setResults(null);
     verifyMutation.mutate({ applicationIds: selectedIds });
   };
+
+  // Get selected application details for preview
+  const selectedApps = unverified.filter((a: any) => selectedIds.includes(a.id));
 
   return (
     <div className="space-y-6">
@@ -84,14 +94,12 @@ export default function BatchVerify() {
             {language === "th" ? "รีเฟรช" : "Refresh"}
           </Button>
           <Button
-            onClick={handleVerify}
-            disabled={verifyMutation.isPending || selectedIds.length === 0}
+            onClick={handleOpenPreview}
+            disabled={selectedIds.length === 0}
             className="bg-indigo-600 hover:bg-indigo-700"
           >
-            {verifyMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <FileSearch className="h-4 w-4 mr-1" />}
-            {verifyMutation.isPending
-              ? (language === "th" ? `กำลังตรวจสอบ...` : `Verifying...`)
-              : (language === "th" ? `ตรวจสอบ ${selectedIds.length} รายการ` : `Verify ${selectedIds.length} items`)}
+            <Eye className="h-4 w-4 mr-1" />
+            {language === "th" ? `ดูข้อมูลและตรวจสอบ ${selectedIds.length} รายการ` : `Review & Verify ${selectedIds.length} items`}
           </Button>
         </div>
       </div>
@@ -179,9 +187,14 @@ export default function BatchVerify() {
                   />
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm">{app.applicationNumber}</p>
-                    <p className="text-xs text-muted-foreground">{app.applicantName || "-"}</p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-xs text-muted-foreground">{app.applicantName || "-"}</span>
+                      {app.serviceType && (
+                        <span className="text-xs text-muted-foreground">• {t(`service.${app.serviceType}`)}</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1 flex-shrink-0">
                     {app.locationProvince && (
                       <Badge variant="outline" className="text-xs">{app.locationProvince}</Badge>
                     )}
@@ -193,6 +206,95 @@ export default function BatchVerify() {
           )}
         </CardContent>
       </Card>
+
+      {/* Preview Dialog - Shows details before confirming verification */}
+      <Dialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5 text-indigo-600" />
+              {language === "th"
+                ? `ตรวจสอบข้อมูล ${selectedApps.length} รายการก่อนยืนยัน`
+                : `Review ${selectedApps.length} Applications Before Verification`}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Verification Targets */}
+            <div className="rounded-lg border bg-amber-50/50 p-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <Shield className="h-4 w-4 text-amber-600" />
+                {language === "th" ? "รายการที่จะตรวจสอบ" : "Verification Checks"}
+              </h3>
+              <div className="flex flex-wrap gap-3">
+                <div className="flex items-center gap-1.5 text-xs">
+                  <div className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span>ThaID — {language === "th" ? "ยืนยันตัวตน" : "Identity"}</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs">
+                  <div className="w-2 h-2 rounded-full bg-red-500" />
+                  <span>{language === "th" ? "ศาลยุติธรรม — ประวัติคดี" : "Court — Criminal"}</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs">
+                  <div className="w-2 h-2 rounded-full bg-orange-500" />
+                  <span>{language === "th" ? "กรมบังคับคดี — บังคับคดี" : "Legal Exec."}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Application Details */}
+            <div className="space-y-3">
+              {selectedApps.map((app: any, idx: number) => (
+                <div key={app.id} className="rounded-lg border bg-white p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">{idx + 1}</span>
+                    <span className="font-semibold text-sm">{app.applicationNumber}</span>
+                    <Badge variant="secondary" className="text-xs ml-auto">{app.status}</Badge>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                    <div className="flex items-center gap-2">
+                      <User className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
+                      <span className="text-gray-500">{language === "th" ? "ผู้ยื่น:" : "Applicant:"}</span>
+                      <span className="font-medium truncate">{app.applicantName || "-"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
+                      <span className="text-gray-500">{language === "th" ? "ประเภท:" : "Type:"}</span>
+                      <span className="font-medium truncate">{t(`service.${app.serviceType}`)}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />
+                      <span className="text-gray-500">{language === "th" ? "จังหวัด:" : "Province:"}</span>
+                      <span className="font-medium truncate">{app.locationProvince || "-"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-3.5 w-3.5 text-orange-500 flex-shrink-0" />
+                      <span className="text-gray-500">{language === "th" ? "พื้นที่:" : "Area:"}</span>
+                      <span className="font-medium truncate">{app.areaSize ? `${app.areaSize} ${language === "th" ? "ไร่" : "Rai"}` : "-"}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowPreviewDialog(false)}>
+              {language === "th" ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button
+              onClick={handleConfirmVerify}
+              disabled={verifyMutation.isPending}
+              className="bg-indigo-600 hover:bg-indigo-700"
+            >
+              {verifyMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <FileSearch className="h-4 w-4 mr-2" />}
+              {verifyMutation.isPending
+                ? (language === "th" ? "กำลังตรวจสอบ..." : "Verifying...")
+                : (language === "th" ? `ยืนยันตรวจสอบ ${selectedApps.length} รายการ` : `Confirm Verify ${selectedApps.length} items`)}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

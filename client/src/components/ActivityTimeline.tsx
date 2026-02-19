@@ -2,7 +2,6 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   FileText, CheckCircle2, XCircle, Clock, Send, UserCheck, AlertTriangle,
   CreditCard, Upload, Shield, ArrowRight, Loader2, History,
@@ -176,11 +175,14 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
   const timelineEvents = (events || []) as TimelineEvent[];
 
   return (
-    <Card>
+    <Card className="overflow-visible">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <History className="h-5 w-5 text-green-600" />
           {language === "th" ? "ประวัติการดำเนินการ" : "Activity Timeline"}
+          {timelineEvents.length > 0 && (
+            <Badge variant="secondary" className="text-xs ml-1">{timelineEvents.length}</Badge>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -190,75 +192,77 @@ export function ActivityTimeline({ applicationId }: { applicationId: number }) {
             <p className="text-sm">{language === "th" ? "ยังไม่มีประวัติการดำเนินการ" : "No activity history yet"}</p>
           </div>
         ) : (
-          <ScrollArea className="max-h-[60vh] sm:max-h-[400px] pr-1 sm:pr-2">
-            <div className="relative">
-              {/* Timeline line */}
-              <div className="absolute left-[15px] top-2 bottom-2 w-[2px] bg-border" />
+          <div className="relative">
+            {/* Timeline line - stretches full height of content */}
+            <div
+              className="absolute left-[15px] top-2 w-[2px] bg-border"
+              style={{ bottom: "16px" }}
+            />
 
-              <div className="space-y-0.5 pb-4">
-                {timelineEvents.map((event) => {
-                  const IconComp = actionIcons[event.action] || Clock;
-                  const colorClass = actionColors[event.action] || "bg-slate-500";
+            <div className="space-y-0">
+              {timelineEvents.map((event, index) => {
+                const IconComp = actionIcons[event.action] || Clock;
+                const colorClass = actionColors[event.action] || "bg-slate-500";
+                const isLast = index === timelineEvents.length - 1;
 
-                  return (
-                    <div
-                      key={event.id}
-                      className="relative flex gap-3 pb-4 last:pb-0"
-                    >
-                      {/* Icon dot */}
-                      <div className={`relative z-10 flex-shrink-0 w-8 h-8 rounded-full ${colorClass} flex items-center justify-center shadow-sm`}>
-                        <IconComp className="h-3.5 w-3.5 text-white" />
-                      </div>
-
-                      {/* Content */}
-                      <div className="flex-1 min-w-0 pt-0.5 overflow-hidden">
-                        <div className="flex items-start justify-between gap-1">
-                          <div className="min-w-0 flex-1">
-                            <p className="font-medium text-xs text-foreground truncate max-w-[calc(100%-4rem)] sm:max-w-none">
-                              {getActionLabel(event.action)}
-                            </p>
-                            {event.actorName && (
-                              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                                {language === "th" ? "โดย" : "by"} {event.actorName}
-                                {event.actorRole && (
-                                  <Badge variant="outline" className="ml-1 text-[9px] py-0 px-1">
-                                    {getRoleLabel(event.actorRole)}
-                                  </Badge>
-                                )}
-                              </p>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0 hidden xs:inline sm:inline" title={formatDate(event.createdAt)}>
-                            {getRelativeTime(event.createdAt)}
-                          </span>
-                        </div>
-
-                        {/* Status change */}
-                        {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
-                          <div className="flex items-center gap-1 mt-1 flex-wrap">
-                            <Badge variant="outline" className="text-[9px] py-0 px-1">
-                              {getStatusLabel(event.fromStatus)}
-                            </Badge>
-                            <ArrowRight className="h-2.5 w-2.5 text-muted-foreground flex-shrink-0" />
-                            <Badge variant="secondary" className="text-[9px] py-0 px-1">
-                              {getStatusLabel(event.toStatus)}
-                            </Badge>
-                          </div>
-                        )}
-
-                        {/* Comment */}
-                        {event.comment && (
-                          <div className="mt-1.5 p-2 rounded-md bg-muted/50 border border-border">
-                            <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-3">{event.comment}</p>
-                          </div>
-                        )}
-                      </div>
+                return (
+                  <div
+                    key={event.id}
+                    className={`relative flex gap-3 ${isLast ? "pb-0" : "pb-5"}`}
+                  >
+                    {/* Icon dot */}
+                    <div className={`relative z-10 flex-shrink-0 w-8 h-8 rounded-full ${colorClass} flex items-center justify-center shadow-sm`}>
+                      <IconComp className="h-3.5 w-3.5 text-white" />
                     </div>
-                  );
-                })}
-              </div>
+
+                    {/* Content */}
+                    <div className="flex-1 min-w-0 pt-0.5">
+                      <div className="flex items-start justify-between gap-1">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-xs text-foreground">
+                            {getActionLabel(event.action)}
+                          </p>
+                          {event.actorName && (
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              {language === "th" ? "โดย" : "by"} {event.actorName}
+                              {event.actorRole && (
+                                <Badge variant="outline" className="ml-1 text-[9px] py-0 px-1">
+                                  {getRoleLabel(event.actorRole)}
+                                </Badge>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0" title={formatDate(event.createdAt)}>
+                          {getRelativeTime(event.createdAt)}
+                        </span>
+                      </div>
+
+                      {/* Status change */}
+                      {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
+                        <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                          <Badge variant="outline" className="text-[9px] py-0 px-1">
+                            {getStatusLabel(event.fromStatus)}
+                          </Badge>
+                          <ArrowRight className="h-2.5 w-2.5 text-muted-foreground flex-shrink-0" />
+                          <Badge variant="secondary" className="text-[9px] py-0 px-1">
+                            {getStatusLabel(event.toStatus)}
+                          </Badge>
+                        </div>
+                      )}
+
+                      {/* Comment */}
+                      {event.comment && (
+                        <div className="mt-1.5 p-2 rounded-md bg-muted/50 border border-border">
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">{event.comment}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          </ScrollArea>
+          </div>
         )}
       </CardContent>
     </Card>

@@ -1,0 +1,64 @@
+{
+  "query": "SELECT id, applicationNumber, status, qualificationVerified FROM applications WHERE status IN ('submitted', 'under_review') LIMIT 10;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, applicationNumber, status, qualificationVerified FROM applications WHERE status IN ('submitted', 'under_review') LIMIT 10;",
+  "rows": [
+    {
+      "id": "119",
+      "applicationNumber": "RFD-2026-00004",
+      "status": "submitted",
+      "qualificationVerified": "1"
+    },
+    {
+      "id": "120",
+      "applicationNumber": "RFD-2026-00005",
+      "status": "submitted",
+      "qualificationVerified": "1"
+    },
+    {
+      "id": "121",
+      "applicationNumber": "RFD-2026-00006",
+      "status": "submitted",
+      "qualificationVerified": "1"
+    },
+    {
+      "id": "122",
+      "applicationNumber": "RFD-2026-00007",
+      "status": "submitted",
+      "qualificationVerified": "0"
+    },
+    {
+      "id": "123",
+      "applicationNumber": "RFD-2026-00008",
+      "status": "submitted",
+      "qualificationVerified": "0"
+    },
+    {
+      "id": "124",
+      "applicationNumber": "RFD-2026-00009",
+      "status": "under_review",
+      "qualificationVerified": "0"
+    },
+    {
+      "id": "125",
+      "applicationNumber": "RFD-2026-00010",
+      "status": "under_review",
+      "qualificationVerified": "1"
+    },
+    {
+      "id": "126",
+      "applicationNumber": "RFD-2026-00011",
+      "status": "under_review",
+      "qualificationVerified": "1"
+    },
+    {
+      "id": "127",
+      "applicationNumber": "RFD-2026-00012",
+      "status": "under_review",
+      "qualificationVerified": "1"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tapplicationNumber\tstatus\tqualificationVerified\n119\tRFD-2026-00004\tsubmitted\t1\n120\tRFD-2026-00005\tsubmitted\t1\n121\tRFD-2026-00006\tsubmitted\t1\n122\tRFD-2026-00007\tsubmitted\t0\n123\tRFD-2026-00008\tsubmitted\t0\n124\tRFD-2026-00009\tunder_review\t0\n125\tRFD-2026-00010\tunder_review\t1\n126\tRFD-2026-00011\tunder_review\t1\n127\tRFD-2026-00012\tunder_review\t1\n",
+  "stderr": "",
+  "execution_time_ms": 1539
+}

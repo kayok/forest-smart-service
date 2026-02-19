@@ -1,0 +1,35 @@
+{
+  "query": "SELECT id, applicationNumber, qualificationVerified FROM applications WHERE status = 'submitted';",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, applicationNumber, qualificationVerified FROM applications WHERE status = 'submitted';",
+  "rows": [
+    {
+      "id": "119",
+      "applicationNumber": "RFD-2026-00004",
+      "qualificationVerified": "0"
+    },
+    {
+      "id": "120",
+      "applicationNumber": "RFD-2026-00005",
+      "qualificationVerified": "0"
+    },
+    {
+      "id": "121",
+      "applicationNumber": "RFD-2026-00006",
+      "qualificationVerified": "0"
+    },
+    {
+      "id": "122",
+      "applicationNumber": "RFD-2026-00007",
+      "qualificationVerified": "0"
+    },
+    {
+      "id": "123",
+      "applicationNumber": "RFD-2026-00008",
+      "qualificationVerified": "0"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tapplicationNumber\tqualificationVerified\n119\tRFD-2026-00004\t0\n120\tRFD-2026-00005\t0\n121\tRFD-2026-00006\t0\n122\tRFD-2026-00007\t0\n123\tRFD-2026-00008\t0\n",
+  "stderr": "",
+  "execution_time_ms": 1596
+}

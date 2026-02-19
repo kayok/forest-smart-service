@@ -838,3 +838,19 @@
 - [x] Added role assignment (admin, officer, citizen) with dropdown in edit dialog
 - [x] Improved UI with search, role filter, and status badges
 - [x] All 198 tests passing across 12 test files
+
+## Phase 108: Fix Document Verification - Show Details Before Approval
+- [x] Single document verification: add detail preview dialog before approve/reject
+- [x] Batch document verification: add detail preview for each item before batch verify
+- [x] User must click to view details first, then can approve/reject
+
+## Phase 109: Fix Workflow History Background Box
+- [x] Make the background box expand dynamically with the number of status changes
+- [x] Removed fixed max-height ScrollArea, card now grows naturally with content
+- [x] Ensure proper styling and visual consistency regardless of content length
+- [x] All 198 tests passing across 12 test files
+
+## Phase 110: Mobile Sidebar Touch Improvements
+- [x] Improved mobile sidebar menu items with better lineHeight, boxSizing, and padding
+- [x] Added WebkitTapHighlightColor for better touch feedback on mobile Safari
+- [x] All 198 tests passing across 12 test files
