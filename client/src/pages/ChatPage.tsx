@@ -40,6 +40,7 @@ export default function ChatPage() {
 
 function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh: boolean; setLocation: (path: string) => void }) {
   const [search, setSearch] = useState("");
+  const [provinceFilter, setProvinceFilter] = useState<string>("all");
   const { data: conversations, isLoading } = trpc.chat.conversations.useQuery(undefined, {
     refetchInterval: 5000,
   });
@@ -47,18 +48,37 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
     refetchInterval: 5000,
   });
 
-  const filtered = useMemo(() => {
-    if (!conversations) return [];
-    if (!search) return conversations;
-    const term = search.toLowerCase();
-    return conversations.filter((c: any) =>
-      (c.conversationKey || "").toLowerCase().includes(term) ||
-      (c.lastMessage || "").toLowerCase().includes(term)
-    );
-  }, [conversations, search]);
-
   const isOfficer = window.location.pathname.startsWith("/officer");
   const basePath = isOfficer ? "/officer/chat" : "/chat";
+
+  // Get unique provinces from conversations (officer view)
+  const provinces = useMemo(() => {
+    if (!conversations || !isOfficer) return [];
+    const set = new Set<string>();
+    conversations.forEach((c: any) => {
+      if (c.province) set.add(c.province);
+    });
+    return Array.from(set).sort();
+  }, [conversations, isOfficer]);
+
+  const filtered = useMemo(() => {
+    if (!conversations) return [];
+    let result = conversations;
+    // Province filter for officers
+    if (isOfficer && provinceFilter !== "all") {
+      result = result.filter((c: any) => c.province === provinceFilter);
+    }
+    if (search) {
+      const term = search.toLowerCase();
+      result = result.filter((c: any) =>
+        (c.conversationKey || "").toLowerCase().includes(term) ||
+        (c.lastMessage || "").toLowerCase().includes(term) ||
+        (c.senderName || "").toLowerCase().includes(term) ||
+        (c.province || "").toLowerCase().includes(term)
+      );
+    }
+    return result;
+  }, [conversations, search, provinceFilter, isOfficer]);
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
@@ -76,14 +96,27 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
         </div>
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          className="pl-9"
-          placeholder={isTh ? "ค้นหาข้อความ..." : "Search messages..."}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+      {/* Search + Province filter for officers */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder={isTh ? "ค้นหาข้อความ..." : "Search messages..."}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        {isOfficer && provinces.length > 1 && (
+          <select
+            value={provinceFilter}
+            onChange={e => setProvinceFilter(e.target.value)}
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+          >
+            <option value="all">{isTh ? "ทุกจังหวัด" : "All Provinces"}</option>
+            {provinces.map(p => <option key={p} value={p}>{p}</option>)}
+          </select>
+        )}
       </div>
 
       {isLoading ? (
@@ -117,14 +150,22 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
                         {appId ? <FileText className="h-5 w-5" /> : <User className="h-5 w-5" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-medium text-sm truncate">
                             {appId ? `${isTh ? "คำขอ" : "Application"} #${appId}` : key}
                           </p>
                           {unread > 0 && (
                             <Badge className="bg-green-600 text-white text-[10px] px-1.5 py-0">{unread}</Badge>
                           )}
+                          {isOfficer && conv.province && (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0">{conv.province}</Badge>
+                          )}
                         </div>
+                        {isOfficer && conv.senderName && (
+                          <p className="text-[10px] text-primary/70 truncate">
+                            {isTh ? "ผู้ยื่นคำขอ" : "Applicant"}: {conv.senderName}
+                          </p>
+                        )}
                         <p className="text-xs text-muted-foreground truncate mt-0.5">
                           {conv.lastMessage || (isTh ? "ไม่มีข้อความ" : "No messages")}
                         </p>

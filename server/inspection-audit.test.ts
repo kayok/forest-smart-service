@@ -15,7 +15,9 @@ function createOfficerContext(): { ctx: TrpcContext } {
     createdAt: new Date(),
     updatedAt: new Date(),
     lastSignedIn: new Date(),
-  };
+    isCentralOfficer: true,
+    province: "กรุงเทพมหานคร",
+  } as AuthenticatedUser;
 
   const ctx: TrpcContext = {
     user,
@@ -42,7 +44,9 @@ function createAdminContext(): { ctx: TrpcContext } {
     createdAt: new Date(),
     updatedAt: new Date(),
     lastSignedIn: new Date(),
-  };
+    isCentralOfficer: true,
+    province: null,
+  } as AuthenticatedUser;
 
   const ctx: TrpcContext = {
     user,

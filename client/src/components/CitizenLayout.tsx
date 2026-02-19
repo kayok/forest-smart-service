@@ -22,9 +22,10 @@ import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
   Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, FileUp, HelpCircle, Star, MessageCircle, Bookmark,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { NotificationBell } from "./NotificationBell";
 import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
 
 type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
@@ -60,6 +61,27 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
     refetchInterval: 5000,
     enabled: !!user,
   });
+
+  // Keyboard shortcuts: Alt+1 to Alt+9 for nav items, Alt+0 for FAQ
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const allItems = [...citizenNavItems, faqNavItem];
+      const key = e.key;
+      if (key >= '1' && key <= '9') {
+        const idx = parseInt(key) - 1;
+        if (idx < allItems.length) {
+          e.preventDefault();
+          setLocation(allItems[idx].path);
+        }
+      } else if (key === '0') {
+        e.preventDefault();
+        setLocation(faqNavItem.path);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [setLocation]);
 
   if (loading) {
     return (
@@ -130,11 +152,12 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
             </div>
           </div>
 
-          {/* Desktop Nav - icon-only buttons with tooltips */}
+          {/* Desktop Nav - icon-only with active indicator dot + labels on wide screens */}
           <nav className="hidden lg:flex items-center gap-0.5 ml-auto">
-            {allNavItems.map((item) => {
+            {allNavItems.map((item, idx) => {
               const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
               const showBadge = item.path === "/chat" && unreadCount && unreadCount > 0;
+              const shortcutKey = idx < 9 ? `Alt+${idx + 1}` : (idx === allNavItems.length - 1 ? "Alt+0" : "");
               return (
                 <Tooltip key={item.path}>
                   <TooltipTrigger asChild>
@@ -150,10 +173,15 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
                           {unreadCount > 99 ? "99+" : unreadCount}
                         </span>
                       )}
+                      {/* Active indicator dot */}
+                      {isActive && (
+                        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-primary shadow-sm" />
+                      )}
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" className="text-xs">
-                    {t(item.labelKey)}
+                    <span>{t(item.labelKey)}</span>
+                    {shortcutKey && <span className="ml-1.5 text-muted-foreground/70">({shortcutKey})</span>}
                   </TooltipContent>
                 </Tooltip>
               );
@@ -254,6 +282,25 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
           {children}
         </div>
       </main>
+
+      {/* Floating Chat Button - visible on all pages except /chat */}
+      {!location.startsWith("/chat") && (
+        <button
+          onClick={() => setLocation("/chat")}
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 px-5 py-3.5 group"
+          title={language === "th" ? "แชทกับเจ้าหน้าที่" : "Chat with officer"}
+        >
+          <MessageCircle className="h-5 w-5" />
+          <span className="text-sm font-medium hidden sm:inline">
+            {language === "th" ? "แชทกับเจ้าหน้าที่" : "Chat with Officer"}
+          </span>
+          {unreadCount && unreadCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[20px] h-[20px] flex items-center justify-center px-1 shadow-md animate-pulse">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   );
 }

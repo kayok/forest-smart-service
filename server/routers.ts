@@ -34,6 +34,7 @@ import {
   getInspectionsForExport, getInspectionsNeedingReminder,
   sendMessage, getMessagesByConversation, getConversationsForUser,
   markMessagesAsRead, getUnreadMessageCount, getConversationParticipants,
+  getConversationsForOfficer, getUnreadCountForOfficer, canOfficerAccessConversation,
   getOfficersForAssignment, assignApplicationToOfficer, autoAssignApplication, getUnassignedApplications,
   getApplicationsNearingSLA, getAdminAndSupervisorIds,
   saveApplicationTemplate, getTemplatesByUser, getTemplateById, deleteTemplate, updateTemplate,
@@ -1320,12 +1321,19 @@ export const appRouter = router({
       fileUrl: z.string().optional(),
       fileName: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      const role = user.role || "citizen";
+      // Officers must have access to the conversation's province
+      if (isOfficerRole(role) && !user.isCentralOfficer && role !== "admin") {
+        const canAccess = await canOfficerAccessConversation(input.conversationKey, user.province, false);
+        if (!canAccess) throw new TRPCError({ code: "FORBIDDEN", message: "คุณไม่มีสิทธิ์เข้าถึงการสนทนานี้" });
+      }
       const msgId = await sendMessage({
         conversationKey: input.conversationKey,
         applicationId: input.applicationId,
         senderId: ctx.user.id,
         senderName: ctx.user.name || undefined,
-        senderRole: (ctx.user as any).role || "citizen",
+        senderRole: role,
         receiverId: input.receiverId,
         content: input.content,
         messageType: input.messageType || "text",
@@ -1350,16 +1358,35 @@ export const appRouter = router({
       limit: z.number().min(1).max(100).optional(),
       offset: z.number().min(0).optional(),
     })).query(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      const role = user.role || "citizen";
+      // Officers must have access to the conversation's province
+      if (isOfficerRole(role) && !user.isCentralOfficer && role !== "admin") {
+        const canAccess = await canOfficerAccessConversation(input.conversationKey, user.province, false);
+        if (!canAccess) throw new TRPCError({ code: "FORBIDDEN", message: "คุณไม่มีสิทธิ์เข้าถึงการสนทนานี้" });
+      }
       // Mark messages as read when fetching
       await markMessagesAsRead(input.conversationKey, ctx.user.id);
       return getMessagesByConversation(input.conversationKey, input.limit || 50, input.offset || 0);
     }),
 
     conversations: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const role = user.role || "citizen";
+      if (isOfficerRole(role)) {
+        const isCentral = user.isCentralOfficer || role === "admin";
+        return getConversationsForOfficer(ctx.user.id, user.province, isCentral);
+      }
       return getConversationsForUser(ctx.user.id);
     }),
 
     unreadCount: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      const role = user.role || "citizen";
+      if (isOfficerRole(role)) {
+        const isCentral = user.isCentralOfficer || role === "admin";
+        return getUnreadCountForOfficer(ctx.user.id, user.province, isCentral);
+      }
       return getUnreadMessageCount(ctx.user.id);
     }),
 

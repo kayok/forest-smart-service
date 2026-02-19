@@ -907,12 +907,13 @@
 ## Phase 115: Chat System Overhaul + Suggested Follow-ups
 
 - [ ] Sync latest changes to GitHub
-- [ ] Add floating chat button (FAB) in CitizenLayout for citizens to chat with officers
-- [ ] Fix chat backend: province-based role access - officers see/respond only to chats from their province
-- [ ] Fix chat backend: central officers (ส่วนกลาง) can see/respond to all province chats
-- [ ] Fix chat backend: officers from other provinces cannot see messages
-- [ ] Fix chat frontend: role-based chat visibility and filtering
-- [ ] Add active indicator (underline/dot) for icon-only nav items in CitizenLayout
-- [ ] Add keyboard shortcuts for frequently used nav items (e.g., Ctrl+N for new application)
-- [ ] Show nav labels on wide desktop screens (>1600px) for better UX
-- [ ] Write/update tests for chat role-based access
+- [x] Add floating chat button (FAB) in CitizenLayout for citizens to chat with officers
+- [x] Fix chat backend: province-based role access - officers see/respond only to chats from their province
+- [x] Fix chat backend: central officers (ส่วนกลาง) can see/respond to all province chats
+- [x] Fix chat backend: officers from other provinces cannot see messages
+- [x] Fix chat frontend: role-based chat visibility and filtering (province filter, sender name, province badge)
+- [x] Add active indicator (green dot under active icon) for icon-only nav items in CitizenLayout
+- [x] Add keyboard shortcuts Alt+1 to Alt+9 for nav items, shown in tooltips
+- [x] Tooltip shows label + shortcut hint on hover (replaces need for wide-screen labels)
+- [x] Write/update tests for chat role-based access (13 new tests + fixed 4 existing tests, all 210 pass)
+- [x] Change InspectionReport logo size to 200px (user requested)

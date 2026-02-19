@@ -1117,6 +1117,95 @@ export async function getConversationParticipants(conversationKey: string) {
   return rows;
 }
 
+// ─── Province-based Chat for Officers ───
+export async function getConversationsForOfficer(userId: number, userProvince: string | null, isCentralOfficer: boolean) {
+  const db = await getDb(); if (!db) return [];
+  // Central officers see all conversations linked to applications
+  // Province officers see only conversations linked to applications in their province
+  // Also include direct conversations where officer is sender/receiver
+  if (isCentralOfficer) {
+    // Central: see all app-based conversations + own direct conversations
+    const rows = await db.select({
+      conversationKey: messages.conversationKey,
+      applicationId: messages.applicationId,
+      lastMessage: sql<string>`(SELECT content FROM messages m2 WHERE m2.conversationKey = messages.conversationKey ORDER BY m2.createdAt DESC LIMIT 1)`,
+      lastMessageAt: sql<Date>`MAX(messages.createdAt)`,
+      unreadCount: sql<number>`SUM(CASE WHEN messages.receiverId = ${userId} AND messages.readAt IS NULL THEN 1 ELSE 0 END)`,
+      senderName: sql<string>`(SELECT senderName FROM messages m3 WHERE m3.conversationKey = messages.conversationKey AND m3.senderRole IN ('citizen','EXT-CITIZEN','EXT-BUSINESS-REP') ORDER BY m3.createdAt DESC LIMIT 1)`,
+      province: sql<string>`(SELECT a.locationProvince FROM applications a WHERE a.id = messages.applicationId LIMIT 1)`,
+    }).from(messages)
+      .groupBy(messages.conversationKey, messages.applicationId)
+      .orderBy(desc(sql`MAX(messages.createdAt)`));
+    return rows;
+  } else if (userProvince) {
+    // Province officer: see conversations for apps in their province + own direct conversations
+    const rows = await db.select({
+      conversationKey: messages.conversationKey,
+      applicationId: messages.applicationId,
+      lastMessage: sql<string>`(SELECT content FROM messages m2 WHERE m2.conversationKey = messages.conversationKey ORDER BY m2.createdAt DESC LIMIT 1)`,
+      lastMessageAt: sql<Date>`MAX(messages.createdAt)`,
+      unreadCount: sql<number>`SUM(CASE WHEN messages.receiverId = ${userId} AND messages.readAt IS NULL THEN 1 ELSE 0 END)`,
+      senderName: sql<string>`(SELECT senderName FROM messages m3 WHERE m3.conversationKey = messages.conversationKey AND m3.senderRole IN ('citizen','EXT-CITIZEN','EXT-BUSINESS-REP') ORDER BY m3.createdAt DESC LIMIT 1)`,
+      province: sql<string>`(SELECT a.locationProvince FROM applications a WHERE a.id = messages.applicationId LIMIT 1)`,
+    }).from(messages)
+      .where(or(
+        // Direct conversations
+        or(eq(messages.senderId, userId), eq(messages.receiverId, userId)),
+        // App-based conversations where app is in officer's province
+        sql`messages.applicationId IN (SELECT id FROM applications WHERE locationProvince = ${userProvince})`
+      ))
+      .groupBy(messages.conversationKey, messages.applicationId)
+      .orderBy(desc(sql`MAX(messages.createdAt)`));
+    return rows;
+  }
+  // Fallback: only own conversations
+  return getConversationsForUser(userId);
+}
+
+export async function getUnreadCountForOfficer(userId: number, userProvince: string | null, isCentralOfficer: boolean) {
+  const db = await getDb(); if (!db) return 0;
+  if (isCentralOfficer) {
+    // Central officers: count all unread messages where they could be receiver
+    const [result] = await db.select({ count: sql<number>`count(*)` })
+      .from(messages)
+      .where(and(eq(messages.receiverId, userId), sql`readAt IS NULL`));
+    return Number(result?.count || 0);
+  } else if (userProvince) {
+    // Province officers: count unread from their province apps + direct messages
+    const [result] = await db.select({ count: sql<number>`count(*)` })
+      .from(messages)
+      .where(and(
+        eq(messages.receiverId, userId),
+        sql`readAt IS NULL`,
+        or(
+          sql`messages.applicationId IS NULL`,
+          sql`messages.applicationId IN (SELECT id FROM applications WHERE locationProvince = ${userProvince})`
+        )
+      ));
+    return Number(result?.count || 0);
+  }
+  return getUnreadMessageCount(userId);
+}
+
+/** Check if an officer can access a specific conversation based on province */
+export async function canOfficerAccessConversation(conversationKey: string, userProvince: string | null, isCentralOfficer: boolean): Promise<boolean> {
+  if (isCentralOfficer) return true;
+  if (!userProvince) return false;
+  const db = await getDb(); if (!db) return false;
+  // Check if conversation is linked to an application
+  const [msg] = await db.select({ applicationId: messages.applicationId })
+    .from(messages)
+    .where(eq(messages.conversationKey, conversationKey))
+    .limit(1);
+  if (!msg?.applicationId) return true; // Non-app conversations are accessible
+  // Check if the application is in the officer's province
+  const [app] = await db.select({ locationProvince: applications.locationProvince })
+    .from(applications)
+    .where(eq(applications.id, msg.applicationId))
+    .limit(1);
+  return app?.locationProvince === userProvince;
+}
+
 // ─── Auto-assign Helpers ───
 export async function getOfficersForAssignment(province?: string | null) {
   const db = await getDb(); if (!db) return [];
