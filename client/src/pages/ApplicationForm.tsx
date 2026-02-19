@@ -188,10 +188,18 @@ export default function ApplicationForm() {
     authorizedPhone: "",
     authorizedEmail: "",
     authorizedAddress: "",
+    authorizedAddrProvince: "",
+    authorizedAddrDistrict: "",
+    authorizedAddrSubdistrict: "",
+    authorizedAddrPostalCode: "",
     // ผู้รับมอบอำนาจ (Proxy / Power of Attorney)
     proxyName: "",
     proxyCitizenId: "",
     proxyAddress: "",
+    proxyAddrProvince: "",
+    proxyAddrDistrict: "",
+    proxyAddrSubdistrict: "",
+    proxyAddrPostalCode: "",
     proxyPhone: "",
     proxyEmail: "",
     proxyPosition: "",
@@ -846,9 +854,19 @@ export default function ApplicationForm() {
                             <MapPin className="h-3 w-3 text-muted-foreground" />
                             {isTh ? "ที่อยู่ (ผู้มีอำนาจลงนาม)" : "Address (Authorized Signatory)"}
                           </Label>
-                          <Textarea value={formData.authorizedAddress} onChange={e => update("authorizedAddress", e.target.value)} rows={2}
-                            placeholder={isTh ? "เลขที่ หมู่บ้าน ถนน ตำบล อำเภอ จังหวัด" : "House no., village, road, subdistrict, district, province"} />
+                          <Input value={formData.authorizedAddress} onChange={e => update("authorizedAddress", e.target.value)}
+                            placeholder={isTh ? "เลขที่ หมู่ ซอย ถนน" : "House no., Moo, Soi, Road"} />
                         </div>
+                      </div>
+                      <div className="mt-2">
+                        <AddressChainSelect
+                          sectionLabel={isTh ? "ที่อยู่ผู้มีอำนาจลงนาม" : "Authorized Signer Address"}
+                          onProvinceChange={(_code, name) => update("authorizedAddrProvince", name)}
+                          onDistrictChange={(_code, name) => update("authorizedAddrDistrict", name)}
+                          onSubdistrictChange={(_code, name) => update("authorizedAddrSubdistrict", name)}
+                          onPostalCodeChange={(val) => update("authorizedAddrPostalCode", val)}
+                          compact
+                        />
                       </div>
                     </div>
 
@@ -910,9 +928,19 @@ export default function ApplicationForm() {
                             {isTh ? "ที่อยู่ (ผู้รับมอบอำนาจ)" : "Address (Proxy)"}
                             {formData.proxyName.trim() && <span className="text-red-500">*</span>}
                           </Label>
-                          <Textarea value={formData.proxyAddress} onChange={e => update("proxyAddress", e.target.value)} rows={2}
-                            placeholder={isTh ? "เลขที่ หมู่บ้าน ถนน ตำบล อำเภอ จังหวัด" : "House no., village, road, subdistrict, district, province"} />
+                          <Input value={formData.proxyAddress} onChange={e => update("proxyAddress", e.target.value)}
+                            placeholder={isTh ? "เลขที่ หมู่ ซอย ถนน" : "House no., Moo, Soi, Road"} />
                         </div>
+                      </div>
+                      <div className="mt-2">
+                        <AddressChainSelect
+                          sectionLabel={isTh ? "ที่อยู่ผู้รับมอบอำนาจ" : "Proxy Address"}
+                          onProvinceChange={(_code, name) => update("proxyAddrProvince", name)}
+                          onDistrictChange={(_code, name) => update("proxyAddrDistrict", name)}
+                          onSubdistrictChange={(_code, name) => update("proxyAddrSubdistrict", name)}
+                          onPostalCodeChange={(val) => update("proxyAddrPostalCode", val)}
+                          compact
+                        />
                       </div>
                       {/* Warning: proxy ID card upload required */}
                       {formData.proxyName.trim() && (

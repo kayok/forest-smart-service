@@ -265,8 +265,8 @@ function FaqBotView({ isTh, language }: { isTh: boolean; language: "th" | "en" }
         )}
       </div>
 
-      {/* FAQ Suggestions */}
-      {suggestions && suggestions.length > 0 && messages.length <= 2 && (
+      {/* FAQ Suggestions - always visible during FAQ session */}
+      {suggestions && suggestions.length > 0 && (
         <FaqSuggestionsPanel
           isTh={isTh}
           language={language}
@@ -320,6 +320,7 @@ function FaqSuggestionsPanel({
   disabled: boolean;
 }) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
   const { data: categories } = trpc.ai.faqCategories.useQuery({ language });
 
   const filteredSuggestions = useMemo(() => {
@@ -328,54 +329,62 @@ function FaqSuggestionsPanel({
   }, [suggestions, selectedCategory]);
 
   return (
-    <div className="border-t px-3 py-2 shrink-0 max-h-[200px] overflow-y-auto">
-      <p className="text-[10px] text-muted-foreground mb-1.5 flex items-center gap-1">
+    <div className="border-t px-3 py-1.5 shrink-0">
+      <button
+        onClick={() => setCollapsed(!collapsed)}
+        className="text-[10px] text-muted-foreground mb-1 flex items-center gap-1 hover:text-foreground transition-colors w-full"
+      >
         <HelpCircle className="h-3 w-3" />
-        {isTh ? "คำถามที่พบบ่อย:" : "Common questions:"}
-      </p>
+        {isTh ? "คำถามที่พบบ่อย" : "Common questions"}
+        <span className={`ml-auto text-[9px] transition-transform ${collapsed ? "" : "rotate-180"}`}>▲</span>
+      </button>
 
-      {/* Category chips */}
-      {categories && categories.length > 0 && (
-        <div className="flex gap-1 mb-1.5 overflow-x-auto pb-1 scrollbar-thin">
-          <button
-            onClick={() => setSelectedCategory(null)}
-            className={`text-[9px] px-2 py-0.5 rounded-full border whitespace-nowrap transition-colors ${
-              !selectedCategory
-                ? "bg-green-600 text-white border-green-600"
-                : "border-border text-muted-foreground hover:border-green-300"
-            }`}
-          >
-            {isTh ? "ทั้งหมด" : "All"}
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id === selectedCategory ? null : cat.id)}
-              className={`text-[9px] px-2 py-0.5 rounded-full border whitespace-nowrap transition-colors ${
-                selectedCategory === cat.id
-                  ? "bg-green-600 text-white border-green-600"
-                  : "border-border text-muted-foreground hover:border-green-300"
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
+      {!collapsed && (
+        <div className="max-h-[160px] overflow-y-auto">
+          {/* Category chips */}
+          {categories && categories.length > 0 && (
+            <div className="flex gap-1 mb-1.5 overflow-x-auto pb-1 scrollbar-thin">
+              <button
+                onClick={() => setSelectedCategory(null)}
+                className={`text-[9px] px-2 py-0.5 rounded-full border whitespace-nowrap transition-colors ${
+                  !selectedCategory
+                    ? "bg-green-600 text-white border-green-600"
+                    : "border-border text-muted-foreground hover:border-green-300"
+                }`}
+              >
+                {isTh ? "ทั้งหมด" : "All"}
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(cat.id === selectedCategory ? null : cat.id)}
+                  className={`text-[9px] px-2 py-0.5 rounded-full border whitespace-nowrap transition-colors ${
+                    selectedCategory === cat.id
+                      ? "bg-green-600 text-white border-green-600"
+                      : "border-border text-muted-foreground hover:border-green-300"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Suggestion buttons */}
+          <div className="flex flex-wrap gap-1">
+            {filteredSuggestions.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => onSelect(s.question)}
+                className="text-[10px] px-2 py-1 rounded-full border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors text-left"
+                disabled={disabled}
+              >
+                {s.question}
+              </button>
+            ))}
+          </div>
         </div>
       )}
-
-      {/* Suggestion buttons */}
-      <div className="flex flex-wrap gap-1">
-        {filteredSuggestions.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => onSelect(s.question)}
-            className="text-[10px] px-2 py-1 rounded-full border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors text-left"
-            disabled={disabled}
-          >
-            {s.question}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

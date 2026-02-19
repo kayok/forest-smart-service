@@ -195,10 +195,17 @@ export default function FaqAdmin() {
   }
 
   // ─── Entry dialog handlers ───
+  function generateFaqId(categoryCode: string) {
+    const ts = Date.now().toString(36);
+    const rand = Math.random().toString(36).substring(2, 6);
+    return `${categoryCode || "faq"}-${ts}-${rand}`;
+  }
+
   function openNewEntry() {
     setEditingEntry(null);
+    const catCode = categories[0]?.code || "";
     setEntryForm({
-      faqId: "", categoryCode: categories[0]?.code || "",
+      faqId: generateFaqId(catCode), categoryCode: catCode,
       questionTh: "", questionEn: "", answerTh: "", answerEn: "",
       keywords: "", sortOrder: filteredEntries.length, isActive: true,
     });
@@ -223,7 +230,12 @@ export default function FaqAdmin() {
   }
 
   function saveEntry() {
-    if (!entryForm.faqId || !entryForm.categoryCode || !entryForm.questionTh || !entryForm.answerTh) {
+    // Auto-generate faqId if empty
+    let faqId = entryForm.faqId;
+    if (!faqId) {
+      faqId = generateFaqId(entryForm.categoryCode);
+    }
+    if (!entryForm.categoryCode || !entryForm.questionTh || !entryForm.answerTh) {
       toast.error(language === "th" ? "กรุณากรอกข้อมูลให้ครบ" : "Please fill required fields");
       return;
     }
@@ -235,7 +247,7 @@ export default function FaqAdmin() {
     if (editingEntry) {
       updateEntryMutation.mutate({
         id: editingEntry.id,
-        faqId: entryForm.faqId,
+        faqId: faqId,
         categoryCode: entryForm.categoryCode,
         questionTh: entryForm.questionTh,
         questionEn: entryForm.questionEn,
@@ -247,7 +259,7 @@ export default function FaqAdmin() {
       });
     } else {
       createEntryMutation.mutate({
-        faqId: entryForm.faqId,
+        faqId: faqId,
         categoryCode: entryForm.categoryCode,
         questionTh: entryForm.questionTh,
         questionEn: entryForm.questionEn,
@@ -553,18 +565,24 @@ export default function FaqAdmin() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>FAQ ID</Label>
+                <Label>FAQ ID <span className="text-[10px] text-muted-foreground">(auto)</span></Label>
                 <Input
                   value={entryForm.faqId}
-                  onChange={(e) => setEntryForm({ ...entryForm, faqId: e.target.value })}
-                  placeholder="e.g., permit-renewal"
+                  readOnly
+                  className="bg-muted/50 text-muted-foreground cursor-not-allowed text-xs"
                 />
               </div>
               <div>
                 <Label>{language === "th" ? "หมวดหมู่" : "Category"}</Label>
                 <Select
                   value={entryForm.categoryCode}
-                  onValueChange={(v) => setEntryForm({ ...entryForm, categoryCode: v })}
+                  onValueChange={(v) => {
+                    const newForm = { ...entryForm, categoryCode: v };
+                    if (!editingEntry) {
+                      newForm.faqId = generateFaqId(v);
+                    }
+                    setEntryForm(newForm);
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue />

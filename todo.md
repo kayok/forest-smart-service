@@ -1012,3 +1012,9 @@
 - [x] 7. Lat/Long: Allow user to pick from map or type manually, show point on map (bidirectional sync)
 - [x] 8. Chat Rating/Feedback: star rating + feedback dialog in FloatingChatPopup + ChatPage + DB table + tRPC endpoints
 - [x] 9. Push Notification: frontend service worker registration + PushNotificationToggle in FloatingChatPopup + ChatPage + UserProfile WebPushToggle already existed
+
+## Phase 125: Bug Fixes & UX Improvements
+- [x] 1. Fix map: allow pin placement on forest reserve overlay areas (polygon click now forwards to onLocationSelect)
+- [x] 2. Fix FAQ floating chat: keep FAQ menu visible (collapsible) during conversation + session history preserved
+- [x] 3. Fix FAQ admin form: auto-generate FAQ ID (category-timestamp-random, read-only field)
+- [x] 4. Fix corporate form: chain link address (AddressChainSelect) for authorized signer and proxy

@@ -144,10 +144,28 @@ export function ForestMapOverlay({ province, onLocationSelect, selectedLocation,
         map: showOverlay ? map : undefined,
       });
 
-      polygon.addListener("click", () => {
+      polygon.addListener("click", (e: google.maps.MapMouseEvent) => {
         setSelectedReserve(reserve);
-        map.panTo(reserve.center);
-        map.setZoom(10);
+        
+        // Also allow pin placement on forest reserve areas
+        if (e.latLng && onLocationSelect) {
+          const lat = e.latLng.lat();
+          const lng = e.latLng.lng();
+          onLocationSelect(lat, lng);
+
+          // Update marker
+          if (markerRef.current) {
+            markerRef.current.position = { lat, lng };
+          } else {
+            const pinDiv = document.createElement("div");
+            pinDiv.innerHTML = `<div style="width: 24px; height: 24px; background: #dc2626; border: 3px solid white; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.4);"></div>`;
+            markerRef.current = new google.maps.marker.AdvancedMarkerElement({
+              map,
+              position: { lat, lng },
+              content: pinDiv,
+            });
+          }
+        }
       });
 
       polygonsRef.current.push(polygon);
