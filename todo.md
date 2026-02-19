@@ -968,15 +968,17 @@
 
 ## Phase 121: Expand FAQ Bot Knowledge Base
 
-- [ ] 1. Sync to GitHub
-- [ ] 2. Add permit renewal FAQ (การต่ออายุใบอนุญาต)
-- [ ] 3. Add appeal process FAQ (การอุทธรณ์)
-- [ ] 4. Add specific legal provisions FAQ (ข้อกฎหมายเฉพาะทาง - พ.ร.บ.ป่าไม้, พ.ร.บ.ป่าสงวน)
-- [ ] 5. Add area measurement & land survey FAQ
-- [ ] 6. Add environmental impact assessment FAQ
-- [ ] 7. Add penalty & violation FAQ
-- [ ] 8. Add forest plantation & reforestation FAQ
-- [ ] 9. Add community forest FAQ
-- [ ] 10. Add timber transport & logging permit FAQ
-- [ ] 11. Update FAQ suggestions to show more categories
-- [ ] 12. Update tests for expanded FAQ entries
+- [x] 1. Sync to GitHub (version: 655cdcf7)
+- [x] 2. Add permit renewal FAQ (การต่ออายุใบอนุญาต) - 2 entries: renewal process + conditions
+- [x] 3. Add appeal process FAQ (การอุทธรณ์) - 2 entries: appeal + complaint channels
+- [x] 4. Add specific legal provisions FAQ - 3 entries: พ.ร.บ.ป่าไม้ 2484, พ.ร.บ.ป่าสงวน 2507, ค่าภาคหลวง
+- [x] 5. Add area measurement & land survey FAQ
+- [x] 6. Add environmental impact assessment FAQ (EIA/IEE)
+- [x] 7. Add penalty & violation FAQ
+- [x] 8. Add forest plantation & reforestation FAQ (ม.20)
+- [x] 9. Add community forest FAQ (พ.ร.บ.ป่าชุมชน 2562)
+- [x] 10. Add timber transport & logging permit FAQ
+- [x] 11. Update FAQ suggestions with 12 categories + category filter chips
+- [x] 12. Update tests for expanded FAQ entries (44 tests passed)
+- [x] 13. Add digital services FAQ (digital signature, account registration)
+- [x] 14. Add section details FAQ (ม.4(1), ม.13/1, ม.16/17/18 comparison)

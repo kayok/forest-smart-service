@@ -354,26 +354,15 @@ function FaqBotView({ isTh, language }: { isTh: boolean; language: "th" | "en" }
         )}
       </div>
 
-      {/* FAQ Suggestions (shown when few messages) */}
+      {/* FAQ Suggestions with categories (shown when few messages) */}
       {messages.length <= 2 && suggestions && suggestions.length > 0 && (
-        <div className="border-t px-3 py-2 shrink-0">
-          <p className="text-[10px] text-muted-foreground mb-1.5 flex items-center gap-1">
-            <HelpCircle className="h-3 w-3" />
-            {isTh ? "คำถามที่พบบ่อย:" : "Common questions:"}
-          </p>
-          <div className="flex flex-wrap gap-1">
-            {suggestions.slice(0, 4).map((s) => (
-              <button
-                key={s.id}
-                onClick={() => handleSend(s.question)}
-                className="text-[10px] px-2 py-1 rounded-full border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors"
-                disabled={faqAnswerMutation.isPending}
-              >
-                {s.question}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FaqSuggestionsPanel
+          isTh={isTh}
+          language={language}
+          suggestions={suggestions}
+          onSelect={handleSend}
+          disabled={faqAnswerMutation.isPending}
+        />
       )}
 
       {/* Input */}
@@ -401,6 +390,81 @@ function FaqBotView({ isTh, language }: { isTh: boolean; language: "th" | "en" }
             )}
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── FAQ Suggestions Panel with Categories ─── */
+function FaqSuggestionsPanel({
+  isTh,
+  language,
+  suggestions,
+  onSelect,
+  disabled,
+}: {
+  isTh: boolean;
+  language: "th" | "en";
+  suggestions: { id: string; question: string; category: string }[];
+  onSelect: (text: string) => void;
+  disabled: boolean;
+}) {
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const { data: categories } = trpc.ai.faqCategories.useQuery({ language });
+
+  const filteredSuggestions = useMemo(() => {
+    if (!selectedCategory) return suggestions.slice(0, 6);
+    return suggestions.filter((s) => s.category === selectedCategory);
+  }, [suggestions, selectedCategory]);
+
+  return (
+    <div className="border-t px-3 py-2 shrink-0 max-h-[200px] overflow-y-auto">
+      <p className="text-[10px] text-muted-foreground mb-1.5 flex items-center gap-1">
+        <HelpCircle className="h-3 w-3" />
+        {isTh ? "คำถามที่พบบ่อย:" : "Common questions:"}
+      </p>
+
+      {/* Category chips */}
+      {categories && categories.length > 0 && (
+        <div className="flex gap-1 mb-1.5 overflow-x-auto pb-1 scrollbar-thin">
+          <button
+            onClick={() => setSelectedCategory(null)}
+            className={`text-[9px] px-2 py-0.5 rounded-full border whitespace-nowrap transition-colors ${
+              !selectedCategory
+                ? "bg-green-600 text-white border-green-600"
+                : "border-border text-muted-foreground hover:border-green-300"
+            }`}
+          >
+            {isTh ? "ทั้งหมด" : "All"}
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setSelectedCategory(cat.id === selectedCategory ? null : cat.id)}
+              className={`text-[9px] px-2 py-0.5 rounded-full border whitespace-nowrap transition-colors ${
+                selectedCategory === cat.id
+                  ? "bg-green-600 text-white border-green-600"
+                  : "border-border text-muted-foreground hover:border-green-300"
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Suggestion buttons */}
+      <div className="flex flex-wrap gap-1">
+        {filteredSuggestions.map((s) => (
+          <button
+            key={s.id}
+            onClick={() => onSelect(s.question)}
+            className="text-[10px] px-2 py-1 rounded-full border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors text-left"
+            disabled={disabled}
+          >
+            {s.question}
+          </button>
+        ))}
       </div>
     </div>
   );

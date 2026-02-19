@@ -58,7 +58,7 @@ import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
-import { matchFaq, getFaqAnswer, getFaqSuggestions, generateBotResponse } from "./chatBotFaq";
+import { matchFaq, getFaqAnswer, getFaqSuggestions, getFaqCategories, generateBotResponse } from "./chatBotFaq";
 import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
@@ -700,9 +700,17 @@ export const appRouter = router({
     // FAQ Bot - auto-respond to common questions
     faqSuggestions: publicProcedure.input(z.object({
       language: z.enum(["th", "en"]).optional(),
+      category: z.string().optional(),
     }).optional()).query(async ({ input }) => {
       const lang = input?.language || "th";
-      return getFaqSuggestions(lang);
+      return getFaqSuggestions(lang, input?.category);
+    }),
+
+    faqCategories: publicProcedure.input(z.object({
+      language: z.enum(["th", "en"]).optional(),
+    }).optional()).query(async ({ input }) => {
+      const lang = input?.language || "th";
+      return getFaqCategories(lang);
     }),
 
     faqAnswer: publicProcedure.input(z.object({
