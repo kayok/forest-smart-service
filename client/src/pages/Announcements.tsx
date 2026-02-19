@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Megaphone, Send, Loader2, Search, Users, CheckCircle2,
-  Filter, FileText, Clock, AlertTriangle,
+  Filter, FileText, Clock, AlertTriangle, Zap, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -191,6 +191,15 @@ export default function Announcements() {
               <CardTitle className="text-base">{isTh ? "เขียนประกาศ" : "Compose Announcement"}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Canned Response Picker */}
+              <AnnouncementCannedPicker
+                isTh={isTh}
+                onSelect={(title, body) => {
+                  setSubject(title);
+                  setContent(body);
+                }}
+              />
+
               <div>
                 <label className="text-sm font-medium mb-1 block">{isTh ? "หัวข้อ" : "Subject"}</label>
                 <Input
@@ -455,6 +464,109 @@ export default function Announcements() {
               {isTh ? "ยืนยันส่ง" : "Confirm Send"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// ─── Canned Response Picker for Announcements ───
+function AnnouncementCannedPicker({ isTh, onSelect }: { isTh: boolean; onSelect: (title: string, content: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const { data: responses, isLoading } = trpc.cannedResponse.list.useQuery(undefined, { enabled: open });
+
+  const CATEGORY_LABELS: Record<string, string> = {
+    general: isTh ? "ทั่วไป" : "General",
+    request_docs: isTh ? "ขอเอกสาร" : "Request Docs",
+    approval: isTh ? "อนุมัติ" : "Approval",
+    rejection: isTh ? "ปฏิเสธ" : "Rejection",
+    inspection: isTh ? "ตรวจพื้นที่" : "Inspection",
+    status_update: isTh ? "อัปเดตสถานะ" : "Status Update",
+    payment: isTh ? "ชำระเงิน" : "Payment",
+    permit: isTh ? "ใบอนุญาต" : "Permit",
+  };
+
+  const filtered = useMemo(() => {
+    if (!responses) return [];
+    if (!search.trim()) return responses;
+    const term = search.toLowerCase();
+    return responses.filter((r: any) =>
+      r.title.toLowerCase().includes(term) || r.content.toLowerCase().includes(term)
+    );
+  }, [responses, search]);
+
+  return (
+    <div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="gap-1.5 text-green-700 border-green-300 hover:bg-green-50 hover:border-green-400"
+        onClick={() => setOpen(true)}
+      >
+        <Zap className="h-3.5 w-3.5" />
+        {isTh ? "ดึงจากข้อความสำเร็จรูป" : "Use Canned Response"}
+      </Button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-green-600" />
+              {isTh ? "เลือกข้อความสำเร็จรูป" : "Select Canned Response"}
+            </DialogTitle>
+            <DialogDescription>
+              {isTh ? "เลือกข้อความเพื่อนำไปใช้ในฟอร์มประกาศ (หัวข้อและเนื้อหาจะถูกกรอกอัตโนมัติ)" : "Select a response to auto-fill the announcement form (subject and content)"}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder={isTh ? "ค้นหาข้อความสำเร็จรูป..." : "Search canned responses..."}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="max-h-[350px] overflow-y-auto space-y-1 -mx-1 px-1">
+            {isLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Zap className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                <p className="text-sm">
+                  {isTh
+                    ? (search ? "ไม่พบข้อความที่ตรงกัน" : "ยังไม่มีข้อความสำเร็จรูป กรุณาสร้างในหน้า 'ข้อความสำเร็จรูป'")
+                    : (search ? "No matching responses" : "No canned responses yet. Create them in 'Canned Responses' page.")}
+                </p>
+              </div>
+            ) : (
+              filtered.map((r: any) => (
+                <button
+                  key={r.id}
+                  className="w-full text-left px-3 py-3 rounded-lg border hover:border-green-400 hover:bg-green-50/50 transition-all group"
+                  onClick={() => {
+                    onSelect(r.title, r.content);
+                    setOpen(false);
+                    toast.success(isTh ? `ใช้ข้อความ "${r.title}" แล้ว` : `Applied "${r.title}"`);
+                  }}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
+                      {CATEGORY_LABELS[r.category] || r.category || (isTh ? "ทั่วไป" : "General")}
+                    </Badge>
+                    <span className="font-medium text-sm group-hover:text-green-700 transition-colors">{r.title}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{r.content}</p>
+                </button>
+              ))
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -939,3 +939,9 @@
 - [x] Store uploaded files in S3 with metadata in DB (inspectionAttachments table)
 - [x] Display attachments in appointment history/detail view (grid with image preview, download, delete)
 - [x] Write tests for appointment file upload feature (12 new tests, all 243 tests pass)
+
+## Phase 118: Announcement Form - Canned Response Integration
+
+- [x] Integrate canned response selector into announcement/news broadcast form
+- [x] Allow officers to select a canned response to auto-fill subject and content (title→subject, content→content)
+- [x] Write tests for the integration (all 243 tests pass, no regressions)
