@@ -1027,3 +1027,11 @@
 - [x] 5. Implement form draft auto-save every 30 seconds using localStorage
 - [x] 6. Add restore draft prompt when returning to form (blue banner with restore/dismiss buttons)
 - [x] 7. Clear draft on successful submission + auto-save timestamp indicator
+
+## Phase 127: Sort/Filter & Form Progress
+- [x] 1. Inbox (รอพิจารณา): Add sort by date (newest/oldest) + date range calendar filter
+- [x] 2. Permits (ใบอนุญาต): Add sort by date (newest/oldest) + date range calendar filter
+- [x] 3. Inspections (นัดตรวจพื้นที่): Add sort by date (newest/oldest) + date range calendar filter
+- [x] 4. Create reusable SortDateFilter component for consistent UI
+- [x] 5. Form Progress Indicator: Add step progress bar (ข้อมูลผู้ขอ → พื้นที่ → เอกสาร → ยืนยัน)
+- [x] 6. Unit tests for sort/filter logic and progress indicator (12 tests passing)

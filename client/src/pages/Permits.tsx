@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
+import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) กรุงเทพฯ", en: "Forest Area Utilization Permit - Sec.4(1) Bangkok" },
@@ -25,6 +26,8 @@ export default function Permits() {
   const [search, setSearch] = useState("");
   const [serviceFilter, setServiceFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
 
   const { data: permits, isLoading } = trpc.permit.listFiltered.useQuery({
     serviceType: serviceFilter !== "all" ? serviceFilter : undefined,
@@ -32,6 +35,34 @@ export default function Permits() {
     search: search || undefined,
   });
   const [previewPermit, setPreviewPermit] = useState<any>(null);
+
+  // Filter by date range & sort
+  const filteredPermits = useMemo(() => {
+    if (!permits) return [];
+    let result = [...permits];
+    if (dateRange.from) {
+      const from = new Date(dateRange.from);
+      from.setHours(0, 0, 0, 0);
+      result = result.filter((p: any) => {
+        const d = new Date(p.issueDate || p.createdAt);
+        return d >= from;
+      });
+    }
+    if (dateRange.to) {
+      const to = new Date(dateRange.to);
+      to.setHours(23, 59, 59, 999);
+      result = result.filter((p: any) => {
+        const d = new Date(p.issueDate || p.createdAt);
+        return d <= to;
+      });
+    }
+    result.sort((a: any, b: any) => {
+      const da = new Date(a.issueDate || a.createdAt).getTime();
+      const db = new Date(b.issueDate || b.createdAt).getTime();
+      return sortOrder === "newest" ? db - da : da - db;
+    });
+    return result;
+  }, [permits, dateRange, sortOrder]);
 
   const handlePrintPermit = (permit: any) => {
     const html = generatePermitHTML(permit, language);
@@ -76,6 +107,17 @@ export default function Permits() {
         </div>
       </div>
 
+      {/* Sort & Date Filter */}
+      <div className="mb-3">
+        <SortDateFilter
+          sortOrder={sortOrder}
+          onSortChange={setSortOrder}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          language={language}
+        />
+      </div>
+
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-5">
         <div className="relative flex-1">
@@ -103,7 +145,7 @@ export default function Permits() {
         </Select>
       </div>
 
-      {!permits?.length ? (
+      {!filteredPermits?.length ? (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <Award className="h-12 w-12 text-gray-300 mb-4" />
@@ -113,7 +155,7 @@ export default function Permits() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {permits.map((p: any) => {
+          {filteredPermits.map((p: any) => {
             const isExpired = p.expiryDate && new Date(p.expiryDate) < new Date();
             return (
               <Card key={p.id} className={`overflow-hidden ${isExpired ? "border-red-200" : "border-green-200"}`}>

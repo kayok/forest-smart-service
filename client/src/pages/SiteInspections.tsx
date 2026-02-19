@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,6 +51,8 @@ export default function SiteInspections() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
   const [page, setPage] = useState(1);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showDetailDialog, setShowDetailDialog] = useState(false);
@@ -89,6 +92,8 @@ export default function SiteInspections() {
   const { data, isLoading, refetch } = trpc.inspection.list.useQuery({
     status: statusFilter !== "all" ? statusFilter : undefined,
     search: search || undefined,
+    startDate: dateRange.from || undefined,
+    endDate: dateRange.to ? new Date(new Date(dateRange.to).setHours(23, 59, 59, 999)) : undefined,
     page, pageSize: 20,
   });
 
@@ -151,10 +156,21 @@ export default function SiteInspections() {
     onError: (err) => toast.error(isTh ? "ลบไฟล์ล้มเหลว" : "Delete failed", { description: err.message }),
   });
 
-  const inspections = data?.inspections || [];
+  const rawInspections = data?.inspections || [];
   const total = data?.total || 0;
   const totalPages = Math.ceil(total / 20);
   const upcoming = upcomingQuery.data || [];
+
+  // Client-side sort
+  const inspections = useMemo(() => {
+    const sorted = [...rawInspections];
+    sorted.sort((a: any, b: any) => {
+      const da = new Date(a.scheduledDate || a.createdAt).getTime();
+      const db = new Date(b.scheduledDate || b.createdAt).getTime();
+      return sortOrder === "newest" ? db - da : da - db;
+    });
+    return sorted;
+  }, [rawInspections, sortOrder]);
 
   const handleCreate = () => {
     if (!createForm.applicationNumber || !createForm.scheduledDate) {
@@ -677,6 +693,17 @@ export default function SiteInspections() {
           </CardContent>
         </Card>
       )}
+
+      {/* Sort & Date Filter */}
+      <div className="mb-3">
+        <SortDateFilter
+          sortOrder={sortOrder}
+          onSortChange={(v) => { setSortOrder(v); setPage(1); }}
+          dateRange={dateRange}
+          onDateRangeChange={(r) => { setDateRange(r); setPage(1); }}
+          language={language}
+        />
+      </div>
 
       {/* Filters */}
       <Card>

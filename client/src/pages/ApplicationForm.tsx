@@ -13,6 +13,7 @@ import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Bui
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ForestMapOverlay } from "@/components/ForestMapOverlay";
 import { AddressChainSelect } from "@/components/AddressChainSelect";
+import { FormProgressIndicator } from "@/components/FormProgressIndicator";
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import type { ServiceType } from "../../../shared/services";
@@ -246,6 +247,42 @@ export default function ApplicationForm() {
 
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [selectedMapLocation, setSelectedMapLocation] = useState<{ lat: number; lng: number } | null>(null);
+
+  // ─── Form Progress Indicator ───
+  const [currentStep, setCurrentStep] = useState(1);
+  const sectionRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  // Scroll-based step detection
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Find the most visible section
+        let maxRatio = 0;
+        let visibleStep = currentStep;
+        entries.forEach((entry) => {
+          const step = Number(entry.target.getAttribute("data-step"));
+          if (entry.isIntersecting && entry.intersectionRatio > maxRatio) {
+            maxRatio = entry.intersectionRatio;
+            visibleStep = step;
+          }
+        });
+        if (maxRatio > 0) setCurrentStep(visibleStep);
+      },
+      { threshold: [0.1, 0.3, 0.5, 0.7], rootMargin: "-80px 0px -40% 0px" }
+    );
+    Object.entries(sectionRefs.current).forEach(([, el]) => {
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [currentStep]);
+
+  const scrollToStep = (stepId: number) => {
+    const el = sectionRefs.current[stepId];
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      setCurrentStep(stepId);
+    }
+  };
   // Per-document-type file tracking: key = doc.key, value = array of files
   const [docFiles, setDocFiles] = useState<Record<string, UploadedFile[]>>({});
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -609,6 +646,15 @@ export default function ApplicationForm() {
         <p className="text-sm text-gray-500 mt-1">{t(`service.${serviceType}.short`)}</p>
       </div>
 
+      {/* Form Progress Indicator */}
+      <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm py-3 -mx-4 px-4 border-b border-gray-100 mb-4">
+        <FormProgressIndicator
+          currentStep={currentStep}
+          language={language}
+          onStepClick={scrollToStep}
+        />
+      </div>
+
       {/* Draft restore prompt */}
       {showDraftPrompt && (
         <div className="mb-4 flex items-center gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
@@ -641,6 +687,7 @@ export default function ApplicationForm() {
 
       <div className="space-y-6">
         {/* ─── Applicant Info ─── */}
+        <div ref={el => { sectionRefs.current[1] = el; }} data-step="1">
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -1063,7 +1110,9 @@ export default function ApplicationForm() {
           </CardContent>
         </Card>
 
+        </div>
         {/* ─── Location Info with Chain Select ─── */}
+        <div ref={el => { sectionRefs.current[2] = el; }} data-step="2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -1263,7 +1312,9 @@ export default function ApplicationForm() {
           </CardContent>
         </Card>
 
+        </div>
         {/* ─── Document Requirements & Upload ─── */}
+        <div ref={el => { sectionRefs.current[3] = el; }} data-step="3">
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -1430,6 +1481,9 @@ export default function ApplicationForm() {
           </CardContent>
         </Card>
 
+        </div>
+        {/* ─── Confirm / Submit ─── */}
+        <div ref={el => { sectionRefs.current[4] = el; }} data-step="4">
         {/* Warning if docs incomplete */}
         {!hasAllRequiredDocs && Object.values(docFiles).some(f => f.length > 0) && (
           <div className="flex items-start gap-3 p-4 rounded-lg bg-amber-50 border border-amber-200">
@@ -1467,6 +1521,7 @@ export default function ApplicationForm() {
                 ? t("common.submit")
                 : (isTh ? "ยื่นคำขอ (เอกสารยังไม่ครบ)" : "Submit (Docs Incomplete)")}
           </Button>
+        </div>
         </div>
 
         {/* Save as Template Dialog */}

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
+import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) Bangkok" },
@@ -42,6 +43,10 @@ export default function OfficerPending() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkActionDialog, setBulkActionDialog] = useState<string | null>(null);
   const [bulkComments, setBulkComments] = useState("");
+
+  // Sort & date filter
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
 
   // Collapsible province groups
   const [collapsedProvinces, setCollapsedProvinces] = useState<Set<string>>(new Set());
@@ -108,11 +113,11 @@ export default function OfficerPending() {
   };
 
   const toggleSelectAll = () => {
-    if (!apps) return;
-    if (selectedIds.size === apps.length) {
+    if (!filteredAndSortedApps.length) return;
+    if (selectedIds.size === filteredAndSortedApps.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(apps.map((a: any) => a.id)));
+      setSelectedIds(new Set(filteredAndSortedApps.map((a: any) => a.id)));
     }
   };
 
@@ -125,11 +130,41 @@ export default function OfficerPending() {
     });
   };
 
+  // ─── Filter by date range & sort ───
+  const filteredAndSortedApps = useMemo(() => {
+    if (!apps) return [];
+    let result = [...apps];
+    // Date range filter
+    if (dateRange.from) {
+      const from = new Date(dateRange.from);
+      from.setHours(0, 0, 0, 0);
+      result = result.filter((a: any) => {
+        const d = new Date(a.createdAt || a.submittedAt);
+        return d >= from;
+      });
+    }
+    if (dateRange.to) {
+      const to = new Date(dateRange.to);
+      to.setHours(23, 59, 59, 999);
+      result = result.filter((a: any) => {
+        const d = new Date(a.createdAt || a.submittedAt);
+        return d <= to;
+      });
+    }
+    // Sort
+    result.sort((a: any, b: any) => {
+      const da = new Date(a.createdAt || a.submittedAt).getTime();
+      const db = new Date(b.createdAt || b.submittedAt).getTime();
+      return sortOrder === "newest" ? db - da : da - db;
+    });
+    return result;
+  }, [apps, dateRange, sortOrder]);
+
   // ─── Group apps by province → service type ───
   const grouped = useMemo(() => {
-    if (!apps) return {};
+    if (!filteredAndSortedApps.length) return {};
     const map: Record<string, any[]> = {};
-    for (const app of apps) {
+    for (const app of filteredAndSortedApps) {
       const prov = app.locationProvince || (isTh ? "ไม่ระบุจังหวัด" : "No Province");
       if (!map[prov]) map[prov] = [];
       map[prov].push(app);
@@ -140,19 +175,19 @@ export default function OfficerPending() {
       sorted[key] = map[key];
     }
     return sorted;
-  }, [apps, isTh]);
+  }, [filteredAndSortedApps, isTh]);
 
   // Summary stats
   const stats = useMemo(() => {
-    if (!apps) return { total: 0, submitted: 0, underReview: 0, approved: 0, provinces: 0 };
+    if (!filteredAndSortedApps.length) return { total: 0, submitted: 0, underReview: 0, approved: 0, provinces: 0 };
     return {
-      total: apps.length,
-      submitted: apps.filter((a: any) => a.status === "submitted").length,
-      underReview: apps.filter((a: any) => a.status === "under_review").length,
-      approved: apps.filter((a: any) => ["officer_approved", "governor_approved", "committee_approved"].includes(a.status)).length,
+      total: filteredAndSortedApps.length,
+      submitted: filteredAndSortedApps.filter((a: any) => a.status === "submitted").length,
+      underReview: filteredAndSortedApps.filter((a: any) => a.status === "under_review").length,
+      approved: filteredAndSortedApps.filter((a: any) => ["officer_approved", "governor_approved", "committee_approved"].includes(a.status)).length,
       provinces: Object.keys(grouped).length,
     };
-  }, [apps, grouped]);
+  }, [filteredAndSortedApps, grouped]);
 
   // Determine which bulk actions are available based on selected items
   const availableBulkActions = useMemo(() => {
@@ -242,6 +277,17 @@ export default function OfficerPending() {
         </div>
       </div>
 
+      {/* Sort & Date Filter */}
+      <div className="mb-3">
+        <SortDateFilter
+          sortOrder={sortOrder}
+          onSortChange={setSortOrder}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          language={language}
+        />
+      </div>
+
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
@@ -324,7 +370,7 @@ export default function OfficerPending() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-green-600" />
         </div>
-      ) : !apps?.length ? (
+      ) : !filteredAndSortedApps?.length ? (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <ClipboardCheck className="h-12 w-12 text-gray-300 mb-4" />
@@ -339,12 +385,12 @@ export default function OfficerPending() {
           {/* Select All */}
           <div className="flex items-center gap-2 px-1">
             <Checkbox
-              checked={selectedIds.size === apps.length && apps.length > 0}
+              checked={selectedIds.size === filteredAndSortedApps.length && filteredAndSortedApps.length > 0}
               onCheckedChange={toggleSelectAll}
               className="data-[state=checked]:bg-primary"
             />
             <span className="text-xs text-muted-foreground">
-              {isTh ? "เลือกทั้งหมด" : "Select All"} ({apps.length})
+              {isTh ? "เลือกทั้งหมด" : "Select All"} ({filteredAndSortedApps.length})
             </span>
           </div>
 
