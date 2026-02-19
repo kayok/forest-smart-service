@@ -159,3 +159,91 @@ describe("Verification Checklist", () => {
     expect(allItems.length).toBe(3);
   });
 });
+
+describe("Verification Checklist - Reset", () => {
+  // Use a separate applicationId to avoid conflicts with the main tests
+  const RESET_APP_ID = 999997;
+
+  it("setup: initialize and fail items for reset tests", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const items = [
+      { applicationId: RESET_APP_ID, checkItemKey: "reset_doc_1", checkItemLabel: "เอกสารทดสอบ 1", category: "identity_docs" },
+      { applicationId: RESET_APP_ID, checkItemKey: "reset_doc_2", checkItemLabel: "เอกสารทดสอบ 2", category: "identity_docs" },
+      { applicationId: RESET_APP_ID, checkItemKey: "reset_doc_3", checkItemLabel: "เอกสารทดสอบ 3", category: "service_docs" },
+    ];
+    await caller.checklist.initialize({ applicationId: RESET_APP_ID, items });
+
+    // Mark all as failed
+    const allItems = await caller.checklist.get({ applicationId: RESET_APP_ID });
+    for (const item of allItems) {
+      await caller.checklist.updateItem({ id: item.id, status: "failed", remarks: "ไม่ผ่าน" });
+    }
+    const failedItems = await caller.checklist.get({ applicationId: RESET_APP_ID });
+    expect(failedItems.every((i: any) => i.status === "failed")).toBe(true);
+  });
+
+  it("checklist.resetItem resets a failed item back to pending", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const items = await caller.checklist.get({ applicationId: RESET_APP_ID });
+    const failedItem = items.find((i: any) => i.status === "failed");
+    expect(failedItem).toBeDefined();
+
+    const result = await caller.checklist.resetItem({
+      id: failedItem!.id,
+      reason: "เอกสารไม่ชัดเจน กรุณาส่งใหม่",
+    });
+    expect(result).toBeDefined();
+    expect(result?.status).toBe("pending");
+    expect(result?.reviewerId).toBeNull();
+    expect(result?.reviewerName).toBeNull();
+    expect(result?.reviewerPosition).toBeNull();
+    expect(result?.reviewedAt).toBeNull();
+    expect(result?.remarks).toContain("รีเซ็ตโดย");
+    expect(result?.remarks).toContain("เอกสารไม่ชัดเจน");
+  });
+
+  it("checklist.resetItem without reason still records who reset", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+    const items = await caller.checklist.get({ applicationId: RESET_APP_ID });
+    const failedItem = items.find((i: any) => i.status === "failed");
+    expect(failedItem).toBeDefined();
+
+    const result = await caller.checklist.resetItem({ id: failedItem!.id });
+    expect(result?.status).toBe("pending");
+    expect(result?.remarks).toContain("รีเซ็ตโดย Test Officer");
+  });
+
+  it("checklist.batchReset resets all failed items at once", async () => {
+    const { ctx } = createOfficerContext();
+    const caller = appRouter.createCaller(ctx);
+
+    // Re-fail the items that were reset
+    const items = await caller.checklist.get({ applicationId: RESET_APP_ID });
+    const pendingItems = items.filter((i: any) => i.status === "pending");
+    for (const item of pendingItems) {
+      await caller.checklist.updateItem({ id: item.id, status: "failed", remarks: "ไม่ผ่านอีกครั้ง" });
+    }
+
+    // Now batch reset all failed
+    const allItems = await caller.checklist.get({ applicationId: RESET_APP_ID });
+    const failedIds = allItems.filter((i: any) => i.status === "failed").map((i: any) => i.id);
+    expect(failedIds.length).toBeGreaterThan(0);
+
+    const result = await caller.checklist.batchReset({
+      ids: failedIds,
+      reason: "ให้ผู้ยื่นแก้ไขทั้งหมดและส่งใหม่",
+    });
+    expect(Array.isArray(result)).toBe(true);
+    expect(result.length).toBe(failedIds.length);
+
+    // Verify all are now pending
+    const updated = await caller.checklist.get({ applicationId: RESET_APP_ID });
+    for (const item of updated) {
+      expect(item.status).toBe("pending");
+      expect(item.reviewerId).toBeNull();
+    }
+  });
+});

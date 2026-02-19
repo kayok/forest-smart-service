@@ -8,8 +8,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   CheckCircle2, XCircle, AlertTriangle, Shield, Loader2,
   ChevronDown, ChevronUp, Eye, FileText, User, Calendar,
-  MessageSquare, ClipboardCheck, RefreshCw, ExternalLink
+  MessageSquare, ClipboardCheck, RefreshCw, ExternalLink, RotateCcw
 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { getLegalRequirements, type LegalCheckSection } from "@/components/LegalComplianceChecklist";
 import { toast } from "sonner";
 
@@ -80,6 +84,10 @@ export function VerificationChecklist({
   const [itemStatus, setItemStatus] = useState<"passed" | "failed" | null>(null);
   const [itemRemarks, setItemRemarks] = useState("");
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
+  const [resetItemId, setResetItemId] = useState<number | null>(null);
+  const [resetReason, setResetReason] = useState("");
+  const [showBatchResetConfirm, setShowBatchResetConfirm] = useState(false);
+  const [batchResetReason, setBatchResetReason] = useState("");
 
   // Get legal requirements to build checklist items
   const legalSections = useMemo(
@@ -120,6 +128,26 @@ export function VerificationChecklist({
       setActiveItemId(null);
       setItemStatus(null);
       setItemRemarks("");
+      refetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const resetItemMutation = trpc.checklist.resetItem.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "รีเซ็ตรายการแล้ว ผู้ยื่นสามารถแก้ไขและส่งตรวจใหม่ได้" : "Item reset. Applicant can fix and resubmit.");
+      setResetItemId(null);
+      setResetReason("");
+      refetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const batchResetMutation = trpc.checklist.batchReset.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "รีเซ็ตรายการที่ไม่ผ่านทั้งหมดแล้ว" : "All failed items have been reset.");
+      setShowBatchResetConfirm(false);
+      setBatchResetReason("");
       refetch();
     },
     onError: (err) => toast.error(err.message),
@@ -190,6 +218,28 @@ export function VerificationChecklist({
     setActiveItemId(null);
     setItemStatus(null);
     setItemRemarks("");
+  };
+
+  const handleResetItem = (itemId: number) => {
+    setResetItemId(itemId);
+    setResetReason("");
+  };
+
+  const confirmResetItem = () => {
+    if (!resetItemId) return;
+    resetItemMutation.mutate({
+      id: resetItemId,
+      reason: resetReason || undefined,
+    });
+  };
+
+  const handleBatchReset = () => {
+    const failedIds = (checklistItems as ChecklistItem[] || []).filter(i => i.status === "failed").map(i => i.id);
+    if (failedIds.length === 0) return;
+    batchResetMutation.mutate({
+      ids: failedIds,
+      reason: batchResetReason || undefined,
+    });
   };
 
   const formatDate = (date: string | Date | null) => {
@@ -479,7 +529,7 @@ export function VerificationChecklist({
                         </div>
 
                         {/* Action button */}
-                        <div className="shrink-0">
+                        <div className="shrink-0 flex items-center gap-1">
                           {!isVerified && !isActive && (
                             <Button
                               size="sm"
@@ -491,17 +541,30 @@ export function VerificationChecklist({
                             </Button>
                           )}
                           {isVerified && (
-                            <Badge
-                              className={`text-[10px] ${
-                                item.status === "passed"
-                                  ? "bg-green-100 text-green-700 border-green-200"
-                                  : "bg-red-100 text-red-700 border-red-200"
-                              }`}
-                            >
-                              {item.status === "passed"
-                                ? isTh ? "ผ่านแล้ว" : "Passed"
-                                : isTh ? "ไม่ผ่าน" : "Failed"}
-                            </Badge>
+                            <>
+                              <Badge
+                                className={`text-[10px] ${
+                                  item.status === "passed"
+                                    ? "bg-green-100 text-green-700 border-green-200"
+                                    : "bg-red-100 text-red-700 border-red-200"
+                                }`}
+                              >
+                                {item.status === "passed"
+                                  ? isTh ? "ผ่านแล้ว" : "Passed"
+                                  : isTh ? "ไม่ผ่าน" : "Failed"}
+                              </Badge>
+                              {item.status === "failed" && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 text-xs text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                                  onClick={() => handleResetItem(item.id)}
+                                  title={isTh ? "รีเซ็ตเพื่อให้แก้ไขใหม่" : "Reset for re-verification"}
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -526,13 +589,26 @@ export function VerificationChecklist({
         </div>
       )}
       {stats.failed > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 flex items-start gap-2">
-          <XCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-          <p className="text-xs text-red-800">
-            {isTh
-              ? `มีรายการที่ไม่ผ่านการตรวจสอบ ${stats.failed} รายการ กรุณาตรวจสอบหมายเหตุและดำเนินการแก้ไข`
-              : `${stats.failed} items failed verification. Please review remarks and take corrective action.`}
-          </p>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 space-y-2">
+          <div className="flex items-start gap-2">
+            <XCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-xs text-red-800">
+                {isTh
+                  ? `มีรายการที่ไม่ผ่านการตรวจสอบ ${stats.failed} รายการ กรุณาตรวจสอบหมายเหตุและดำเนินการแก้ไข`
+                  : `${stats.failed} items failed verification. Please review remarks and take corrective action.`}
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs border-amber-300 text-amber-700 hover:bg-amber-50"
+            onClick={() => { setBatchResetReason(""); setShowBatchResetConfirm(true); }}
+          >
+            <RotateCcw className="h-3.5 w-3.5 mr-1" />
+            {isTh ? `รีเซ็ตรายการไม่ผ่านทั้งหมด (${stats.failed})` : `Reset All Failed (${stats.failed})`}
+          </Button>
         </div>
       )}
       {stats.pending > 0 && !allPassed && stats.failed === 0 && (
@@ -545,6 +621,85 @@ export function VerificationChecklist({
           </p>
         </div>
       )}
+      {/* Single item reset confirmation dialog */}
+      <AlertDialog open={!!resetItemId} onOpenChange={(open) => { if (!open) { setResetItemId(null); setResetReason(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-amber-600" />
+              {isTh ? "รีเซ็ตผลตรวจสอบ" : "Reset Verification Result"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-left">
+              {isTh
+                ? "รายการนี้จะถูกรีเซ็ตกลับเป็นสถานะ \"รอตรวจสอบ\" เพื่อให้ผู้ยื่นคำขอแก้ไขเอกสารและส่งตรวจใหม่ได้ ข้อมูลผู้ตรวจสอบเดิมจะถูกล้าง"
+                : "This item will be reset to \"Pending\" status so the applicant can fix and resubmit. Previous reviewer information will be cleared."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-2">
+            <label className="text-sm font-medium mb-1.5 block">
+              {isTh ? "เหตุผลในการรีเซ็ต (ไม่บังคับ)" : "Reset reason (optional)"}
+            </label>
+            <Textarea
+              value={resetReason}
+              onChange={(e) => setResetReason(e.target.value)}
+              placeholder={isTh ? "เช่น เอกสารไม่ชัดเจน กรุณาส่งใหม่" : "e.g., Document unclear, please resubmit"}
+              rows={2}
+              className="text-sm"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{isTh ? "ยกเลิก" : "Cancel"}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmResetItem}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+              disabled={resetItemMutation.isPending}
+            >
+              {resetItemMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}
+              {isTh ? "ยืนยันรีเซ็ต" : "Confirm Reset"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Batch reset confirmation dialog */}
+      <AlertDialog open={showBatchResetConfirm} onOpenChange={(open) => { if (!open) { setShowBatchResetConfirm(false); setBatchResetReason(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-amber-600" />
+              {isTh ? "รีเซ็ตรายการไม่ผ่านทั้งหมด" : "Reset All Failed Items"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-left">
+              {isTh
+                ? `รายการที่ไม่ผ่านทั้งหมด ${stats.failed} รายการจะถูกรีเซ็ตกลับเป็น "รอตรวจสอบ" เพื่อให้ผู้ยื่นคำขอแก้ไขและส่งตรวจใหม่ได้`
+                : `All ${stats.failed} failed items will be reset to "Pending" so the applicant can fix and resubmit.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-2">
+            <label className="text-sm font-medium mb-1.5 block">
+              {isTh ? "เหตุผลในการรีเซ็ต (ไม่บังคับ)" : "Reset reason (optional)"}
+            </label>
+            <Textarea
+              value={batchResetReason}
+              onChange={(e) => setBatchResetReason(e.target.value)}
+              placeholder={isTh ? "เช่น ให้ผู้ยื่นแก้ไขเอกสารที่ไม่ผ่านทั้งหมดแล้วส่งใหม่" : "e.g., Applicant to fix all failed documents and resubmit"}
+              rows={2}
+              className="text-sm"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{isTh ? "ยกเลิก" : "Cancel"}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBatchReset}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+              disabled={batchResetMutation.isPending}
+            >
+              {batchResetMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}
+              {isTh ? `ยืนยันรีเซ็ต (${stats.failed} รายการ)` : `Confirm Reset (${stats.failed})`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

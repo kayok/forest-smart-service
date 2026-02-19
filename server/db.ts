@@ -2007,3 +2007,43 @@ export async function batchUpdateChecklistItems(
   }
   return ids;
 }
+
+export async function resetChecklistItem(
+  id: number,
+  data: { resetBy: number; resetByName: string; resetReason?: string }
+) {
+  const db = await getDb(); if (!db) return null;
+  await db.update(verificationChecklistItems)
+    .set({
+      status: "pending",
+      remarks: data.resetReason ? `[รีเซ็ตโดย ${data.resetByName}] ${data.resetReason}` : `[รีเซ็ตโดย ${data.resetByName}]`,
+      reviewerId: null,
+      reviewerName: null,
+      reviewerPosition: null,
+      reviewedAt: null,
+    })
+    .where(eq(verificationChecklistItems.id, id));
+  return db.select().from(verificationChecklistItems)
+    .where(eq(verificationChecklistItems.id, id))
+    .then(rows => rows[0] || null);
+}
+
+export async function batchResetChecklistItems(
+  ids: number[],
+  data: { resetBy: number; resetByName: string; resetReason?: string }
+) {
+  const db = await getDb(); if (!db) return [];
+  for (const id of ids) {
+    await db.update(verificationChecklistItems)
+      .set({
+        status: "pending",
+        remarks: data.resetReason ? `[รีเซ็ตโดย ${data.resetByName}] ${data.resetReason}` : `[รีเซ็ตโดย ${data.resetByName}]`,
+        reviewerId: null,
+        reviewerName: null,
+        reviewerPosition: null,
+        reviewedAt: null,
+      })
+      .where(eq(verificationChecklistItems.id, id));
+  }
+  return ids;
+}

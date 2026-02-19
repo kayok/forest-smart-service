@@ -1116,3 +1116,13 @@
 - [x] 8. Add view application data/documents button in checklist review step
 - [x] 9. Unit tests for verification checklist (7 tests passing)
 - [x] 10. Sync to GitHub (via checkpoint save)
+
+## Phase 135: Reset Failed Verification Checklist Items
+- [x] 1. Add resetChecklistItem DB helper (set status back to pending, clear reviewer info)
+- [x] 2. Add checklist.resetItem tRPC procedure
+- [x] 3. Add checklist.batchReset tRPC procedure for resetting multiple items
+- [x] 4. Add reset button UI in VerificationChecklist for failed items (RotateCcw icon)
+- [x] 5. Add confirmation dialog before reset (AlertDialog with reason input)
+- [x] 6. Show reset history (who reset, when) in remarks field
+- [x] 7. Unit tests for reset functionality (4 new tests, 11 total checklist tests passing)
+- [x] 8. Sync to GitHub (via checkpoint save)

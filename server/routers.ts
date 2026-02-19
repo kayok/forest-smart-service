@@ -57,6 +57,7 @@ import {
   getAllAutoAssignRules, createAutoAssignRule, updateAutoAssignRule, deleteAutoAssignRule,
   getAuditLogsByResource, getAuditLogsByUser,
   getChecklistForApplication, initializeChecklist, updateChecklistItem, batchUpdateChecklistItems,
+  resetChecklistItem, batchResetChecklistItems,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2072,6 +2073,28 @@ export const appRouter = router({
         reviewerId: ctx.user.id,
         reviewerName: ctx.user.name || "Unknown",
         reviewerPosition: ctx.user.position || undefined,
+      });
+    }),
+
+    resetItem: protectedProcedure.input(z.object({
+      id: z.number(),
+      reason: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      return resetChecklistItem(input.id, {
+        resetBy: ctx.user.id,
+        resetByName: ctx.user.name || "Unknown",
+        resetReason: input.reason,
+      });
+    }),
+
+    batchReset: protectedProcedure.input(z.object({
+      ids: z.array(z.number()),
+      reason: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      return batchResetChecklistItems(input.ids, {
+        resetBy: ctx.user.id,
+        resetByName: ctx.user.name || "Unknown",
+        resetReason: input.reason,
       });
     }),
   }),
