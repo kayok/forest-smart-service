@@ -374,3 +374,22 @@ export const orgUnits = mysqlTable("org_units", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type OrgUnit = typeof orgUnits.$inferSelect;
+
+// ─── Role Change Requests (Maker-Checker) ───
+export const roleChangeRequests = mysqlTable("role_change_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  requestedBy: int("requestedBy").notNull(),
+  requestedByName: varchar("requestedByName", { length: 255 }),
+  currentRole: varchar("currentRole", { length: 50 }).notNull(),
+  requestedRole: varchar("requestedRole", { length: 50 }).notNull(),
+  reason: text("reason"),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  reviewedBy: int("reviewedBy"),
+  reviewedByName: varchar("reviewedByName", { length: 255 }),
+  reviewNote: text("reviewNote"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  reviewedAt: timestamp("reviewedAt"),
+});
+export type RoleChangeRequest = typeof roleChangeRequests.$inferSelect;

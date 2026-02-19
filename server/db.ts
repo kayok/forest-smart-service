@@ -4,7 +4,7 @@ import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
-  permissions, rolePermissions, orgUnits,
+  permissions, rolePermissions, orgUnits, roleChangeRequests,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -306,6 +306,41 @@ export async function getAuditLogsFiltered(filters: {
 export async function getAllUsers() {
   const db = await getDb(); if (!db) return [];
   return db.select().from(users).orderBy(desc(users.createdAt));
+}
+
+export async function createUser(data: {
+  name: string;
+  email?: string;
+  phone?: string;
+  citizenId?: string;
+  role: string;
+  department?: string;
+  position?: string;
+  province?: string;
+  orgUnitCode?: string;
+  regionCode?: string;
+  isCentralOfficer?: boolean;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const openId = `manual-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  await db.insert(users).values({
+    openId,
+    name: data.name,
+    email: data.email || null,
+    phone: data.phone || null,
+    citizenId: data.citizenId || null,
+    role: data.role as any,
+    department: data.department || null,
+    position: data.position || null,
+    province: data.province || null,
+    orgUnitCode: data.orgUnitCode || null,
+    regionCode: data.regionCode || null,
+    isCentralOfficer: data.isCentralOfficer || false,
+    isActive: true,
+    lastSignedIn: new Date(),
+  });
+  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
+  return result[0];
 }
 
 export async function updateUserRole(userId: number, role: string) {
@@ -1497,6 +1532,44 @@ export async function getOrgUnitByCode(code: string) {
 export async function updateUserOrgUnit(userId: number, orgUnitCode: string | null, regionCode: string | null) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
   await db.update(users).set({ orgUnitCode, regionCode } as any).where(eq(users.id, userId));
+}
+
+// ─── Role Change Request Helpers (Maker-Checker) ───
+export async function createRoleChangeRequest(data: {
+  userId: number; requestedBy: number; requestedByName?: string;
+  currentRole: string; requestedRole: string; reason?: string;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.insert(roleChangeRequests).values(data as any);
+}
+
+export async function getRoleChangeRequests(statusFilter?: string) {
+  const db = await getDb(); if (!db) return [];
+  if (statusFilter && statusFilter !== 'all') {
+    return db.select().from(roleChangeRequests)
+      .where(eq(roleChangeRequests.status, statusFilter as any))
+      .orderBy(desc(roleChangeRequests.createdAt));
+  }
+  return db.select().from(roleChangeRequests).orderBy(desc(roleChangeRequests.createdAt));
+}
+
+export async function reviewRoleChangeRequest(id: number, data: {
+  status: 'approved' | 'rejected'; reviewedBy: number; reviewedByName?: string; reviewNote?: string;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(roleChangeRequests).set({
+    status: data.status, reviewedBy: data.reviewedBy,
+    reviewedByName: data.reviewedByName || null, reviewNote: data.reviewNote || null,
+    reviewedAt: new Date(),
+  } as any).where(eq(roleChangeRequests.id, id));
+  // If approved, also update the user's role
+  if (data.status === 'approved') {
+    const [req] = await db.select().from(roleChangeRequests).where(eq(roleChangeRequests.id, id)).limit(1);
+    if (req) {
+      await db.update(users).set({ role: req.requestedRole as any }).where(eq(users.id, req.userId));
+    }
+  }
+  return { success: true };
 }
 
 

@@ -872,3 +872,16 @@
 - [x] Create test users (62 users = 31 roles x 2 per role)
 - [x] Generate Word document with test user credentials
 - [x] Fix @shared alias imports for all client-side files (6 files fixed)
+
+## Phase 112: Follow-up Features & Testing Manual
+
+- [x] Add "เพิ่มผู้ใช้" (Add User) button in Admin user management page
+- [x] Fix logo size in inspection report page (70px → 40px)
+- [x] Implement Role Assignment Workflow (Maker-Checker for role change requests)
+- [x] Implement SEC-ADMIN Audit Dashboard (login history, permission changes, suspicious activities)
+- [x] Verify test users exist with correct roles (OAuth-based auth, admin assigns roles)
+- [ ] Create comprehensive testing manual PDF with:
+  - [ ] All roles and their functions explained
+  - [ ] All test users with credentials
+  - [ ] Complete test case scenarios for every role
+- [ ] Save checkpoint and sync to GitHub

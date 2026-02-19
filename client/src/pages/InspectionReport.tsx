@@ -70,7 +70,7 @@ export default function InspectionReport() {
           .header h1 { font-size: 20px; font-weight: 700; color: #166534; }
           .header h2 { font-size: 14px; font-weight: 400; color: #555; margin-top: 4px; }
           .header .date { font-size: 11px; color: #888; margin-top: 8px; }
-          .logo-img { width: 70px; height: 70px; border-radius: 50%; object-fit: contain; margin: 0 auto 8px; display: block; }
+          .logo-img { width: 40px; height: 40px; border-radius: 50%; object-fit: contain; margin: 0 auto 6px; display: block; }
           .summary { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
           .summary-card { flex: 1; min-width: 120px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; text-align: center; }
           .summary-card .value { font-size: 24px; font-weight: 700; }

@@ -15,11 +15,12 @@ import {
   Loader2, Users, Shield, Settings, Search, UserCheck, Globe,
   MapPin, Filter, X, ChevronDown, ChevronUp, Pencil, Ban, CheckCircle2,
   Download, Building2, Activity, Clock, Trash2, AlertTriangle, UserPlus,
-  Key, ShieldCheck, Building, Layers, Info, Scale, FileText,
+  Key, ShieldCheck, Building, Layers, Info, Scale, FileText, UserCog,
 } from "lucide-react";
 import { useState, useMemo, useCallback } from "react";
 import { toast } from "sonner";
 import { ROLE_CATALOG, getRoleLabel, getRoleColor, getRolesByTier, isOfficerRole, isAdminRole, ALL_ROLE_IDS, LEGACY_ROLE_IDS, type RoleTier } from "@shared/roles";
+import { RoleChangeRequestsPanel } from "@/components/RoleChangeRequestsPanel";
 
 const PROVINCES = [
   "กรุงเทพมหานคร", "กระบี่", "กาญจนบุรี", "กาฬสินธุ์", "กำแพงเพชร",
@@ -74,6 +75,9 @@ export default function Admin() {
   const [roleDetailDialog, setRoleDetailDialog] = useState<string | null>(null);
   const [sortField, setSortField] = useState<string>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [addUserDialog, setAddUserDialog] = useState(false);
+  const [newUser, setNewUser] = useState({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false });
+  const resetNewUser = () => setNewUser({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false });
 
   // ─── Data ───
   const { data: users, isLoading: usersLoading, refetch: refetchUsers } = trpc.admin.users.useQuery();
@@ -108,6 +112,10 @@ export default function Admin() {
   });
   const updateOrgUnit = trpc.admin.updateUserOrgUnit.useMutation({
     onSuccess: () => { toast.success(isTh ? "อัปเดตหน่วยงานสำเร็จ" : "Org unit updated"); refetchUsers(); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const createUserMut = trpc.admin.createUser.useMutation({
+    onSuccess: () => { toast.success(isTh ? "สร้างผู้ใช้สำเร็จ" : "User created"); refetchUsers(); setAddUserDialog(false); resetNewUser(); },
     onError: (e: any) => toast.error(e.message),
   });
   const softDelete = trpc.admin.deleteUser.useMutation({
@@ -289,7 +297,7 @@ export default function Admin() {
 
       {/* ─── Tabs ─── */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-grid">
+        <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-grid">
           <TabsTrigger value="users" className="gap-1.5">
             <Users className="h-4 w-4" />
             <span className="hidden sm:inline">{isTh ? "ผู้ใช้" : "Users"}</span>
@@ -301,6 +309,10 @@ export default function Admin() {
           <TabsTrigger value="logs" className="gap-1.5">
             <Activity className="h-4 w-4" />
             <span className="hidden sm:inline">{isTh ? "บันทึก" : "Audit"}</span>
+          </TabsTrigger>
+          <TabsTrigger value="roleRequests" className="gap-1.5">
+            <UserCog className="h-4 w-4" />
+            <span className="hidden sm:inline">{isTh ? "คำขอเปลี่ยนสิทธิ์" : "Role Requests"}</span>
           </TabsTrigger>
           <TabsTrigger value="settings" className="gap-1.5">
             <Settings className="h-4 w-4" />
@@ -411,6 +423,10 @@ export default function Admin() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">{isTh ? "รายชื่อผู้ใช้" : "Users"} ({filteredUsers.length})</CardTitle>
+                <Button size="sm" onClick={() => setAddUserDialog(true)} className="bg-green-600 hover:bg-green-700 text-white gap-1.5">
+                  <UserPlus className="h-4 w-4" />
+                  {isTh ? "เพิ่มผู้ใช้" : "Add User"}
+                </Button>
               </div>
             </CardHeader>
             <CardContent>
@@ -681,6 +697,11 @@ export default function Admin() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* ═══ Role Change Requests Tab (Maker-Checker) ═══ */}
+        <TabsContent value="roleRequests" className="space-y-4 mt-4">
+          <RoleChangeRequestsPanel isTh={isTh} />
         </TabsContent>
 
         {/* ═══ Settings Tab ═══ */}
@@ -1007,6 +1028,129 @@ export default function Admin() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRoleDetailDialog(null)}>{isTh ? "ปิด" : "Close"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── Add User Dialog ─── */}
+      <Dialog open={addUserDialog} onOpenChange={setAddUserDialog}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-green-600" />
+              {isTh ? "เพิ่มผู้ใช้ใหม่" : "Add New User"}
+            </DialogTitle>
+            <DialogDescription>{isTh ? "กรอกข้อมูลผู้ใช้ใหม่ที่ต้องการเพิ่มเข้าระบบ" : "Fill in the details for the new user"}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+              <p className="text-sm font-semibold flex items-center gap-1.5">
+                <Users className="h-4 w-4 text-green-600" />
+                {isTh ? "ข้อมูลส่วนตัว" : "Personal Information"}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ชื่อ-นามสกุล *" : "Full Name *"}</label>
+                  <Input value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} placeholder={isTh ? "ชื่อ-นามสกุล" : "Full name"} className="h-9" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
+                  <Input value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} placeholder="email@example.com" className="h-9" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "โทรศัพท์" : "Phone"}</label>
+                  <Input value={newUser.phone} onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })} placeholder="0812345678" className="h-9" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "เลขบัตรประชาชน" : "Citizen ID"}</label>
+                  <Input value={newUser.citizenId} onChange={(e) => setNewUser({ ...newUser, citizenId: e.target.value })} placeholder="1234567890123" maxLength={13} className="h-9" />
+                </div>
+              </div>
+            </div>
+            <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+              <p className="text-sm font-semibold flex items-center gap-1.5">
+                <Shield className="h-4 w-4 text-green-600" />
+                {isTh ? "บทบาทและหน่วยงาน" : "Role & Organization"}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "บทบาท *" : "Role *"}</label>
+                  <Select value={newUser.role} onValueChange={(v) => setNewUser({ ...newUser, role: v })}>
+                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(["HQ", "Regional", "Province", "External"] as RoleTier[]).map(tier => (
+                        <div key={tier}>
+                          <div className="px-2 py-1 text-xs font-bold text-muted-foreground bg-muted/50">{TIER_LABELS[tier][isTh ? "th" : "en"]}</div>
+                          {getRolesByTier(tier).map(r => (
+                            <SelectItem key={r.id} value={r.id}>
+                              <span className="flex items-center gap-2">
+                                <span className={`w-2 h-2 rounded-full ${getRoleColor(r.id).split(" ")[0]}`} />
+                                {isTh ? r.labelTh : r.labelEn}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </div>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "หน่วยงาน" : "Department"}</label>
+                  <Input value={newUser.department} onChange={(e) => setNewUser({ ...newUser, department: e.target.value })} className="h-9" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ตำแหน่ง" : "Position"}</label>
+                  <Input value={newUser.position} onChange={(e) => setNewUser({ ...newUser, position: e.target.value })} className="h-9" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "จังหวัด" : "Province"}</label>
+                  <Select value={newUser.province || "none"} onValueChange={(v) => setNewUser({ ...newUser, province: v === "none" ? "" : v })}>
+                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{isTh ? "-- ไม่ระบุ --" : "-- None --"}</SelectItem>
+                      {PROVINCES.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "รหัสหน่วยงาน" : "Org Unit Code"}</label>
+                  <Select value={newUser.orgUnitCode || "none"} onValueChange={(v) => setNewUser({ ...newUser, orgUnitCode: v === "none" ? "" : v })}>
+                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{isTh ? "-- ไม่ระบุ --" : "-- None --"}</SelectItem>
+                      {orgUnits?.map((ou: any) => <SelectItem key={ou.code} value={ou.code}>{ou.code} - {isTh ? ou.nameTh : ou.nameEn}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <Switch checked={newUser.isCentralOfficer} onCheckedChange={(v) => setNewUser({ ...newUser, isCentralOfficer: v })} />
+                  <label className="text-sm">{isTh ? "เจ้าหน้าที่ส่วนกลาง (เข้าถึงทุกจังหวัด)" : "Central Officer (access all provinces)"}</label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => { setAddUserDialog(false); resetNewUser(); }}>{isTh ? "ยกเลิก" : "Cancel"}</Button>
+            <Button
+              onClick={() => createUserMut.mutate({
+                name: newUser.name,
+                email: newUser.email || undefined,
+                phone: newUser.phone || undefined,
+                citizenId: newUser.citizenId || undefined,
+                role: newUser.role,
+                department: newUser.department || undefined,
+                position: newUser.position || undefined,
+                province: newUser.province || undefined,
+                orgUnitCode: newUser.orgUnitCode || undefined,
+                regionCode: newUser.regionCode || undefined,
+                isCentralOfficer: newUser.isCentralOfficer,
+              })}
+              disabled={!newUser.name || createUserMut.isPending}
+              className="bg-green-600 hover:bg-green-700 text-white"
+            >
+              {createUserMut.isPending && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
+              {isTh ? "สร้างผู้ใช้" : "Create User"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -26,6 +26,7 @@ const translations: TranslationMap = {
   "nav.users": { th: "จัดการผู้ใช้", en: "User Management" },
   "nav.roles": { th: "สิทธิ์และบทบาท", en: "Roles & Permissions" },
   "nav.auditLog": { th: "บันทึกการใช้งาน", en: "Audit Log" },
+  "nav.securityAudit": { th: "ตรวจสอบความปลอดภัย", en: "Security Audit" },
   "nav.settings": { th: "ตั้งค่าระบบ", en: "System Settings" },
   "nav.reports": { th: "รายงาน", en: "Reports" },
   "nav.citizenPortal": { th: "ระบบประชาชน", en: "Citizen Portal" },

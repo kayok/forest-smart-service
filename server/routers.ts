@@ -41,7 +41,8 @@ import {
   getOfficerPerformanceStats, getOfficerActionTimeline, getOfficerActionBreakdown,
   getCannedResponses, createCannedResponse, updateCannedResponse, deleteCannedResponse,
   getScheduledReportData,
-  deleteUser, hardDeleteUser,
+  deleteUser, hardDeleteUser, createUser,
+  createRoleChangeRequest, getRoleChangeRequests, reviewRoleChangeRequest,
   getAllPermissions, getPermissionsByRole, getAllRolePermissions,
   grantPermission, revokePermission, checkUserPermission,
   getAllOrgUnits, getOrgUnitByCode, updateUserOrgUnit,
@@ -748,6 +749,27 @@ export const appRouter = router({
     users: adminProcedure.query(async () => {
       return getAllUsers();
     }),
+    createUser: adminProcedure.input(z.object({
+      name: z.string().min(1),
+      email: z.string().email().optional(),
+      phone: z.string().optional(),
+      citizenId: z.string().optional(),
+      role: z.string(),
+      department: z.string().optional(),
+      position: z.string().optional(),
+      province: z.string().optional(),
+      orgUnitCode: z.string().optional(),
+      regionCode: z.string().optional(),
+      isCentralOfficer: z.boolean().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const newUser = await createUser(input);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "create_user", resource: "user", resourceId: newUser?.id?.toString() || "unknown",
+        details: { name: input.name, role: input.role, province: input.province },
+      });
+      return { success: true, user: newUser };
+    }),
     updateRole: adminProcedure.input(z.object({
       userId: z.number(), role: z.string(),
     })).mutation(async ({ ctx, input }) => {
@@ -910,6 +932,50 @@ export const appRouter = router({
     // ─── Role Catalog ───
     roleCatalog: adminProcedure.query(async () => {
       return ROLE_CATALOG;
+    }),
+    // ─── Role Change Requests (Maker-Checker) ───
+    roleChangeRequests: adminProcedure.input(z.object({
+      status: z.string().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getRoleChangeRequests(input?.status);
+    }),
+    createRoleChangeRequest: adminProcedure.input(z.object({
+      userId: z.number(),
+      currentRole: z.string(),
+      requestedRole: z.string(),
+      reason: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      await createRoleChangeRequest({
+        ...input,
+        requestedBy: ctx.user.id,
+        requestedByName: ctx.user.name || undefined,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "create_role_change_request", resource: "role_change_request",
+        resourceId: input.userId.toString(),
+        details: { currentRole: input.currentRole, requestedRole: input.requestedRole, reason: input.reason },
+      });
+      return { success: true };
+    }),
+    reviewRoleChangeRequest: adminProcedure.input(z.object({
+      id: z.number(),
+      status: z.enum(["approved", "rejected"]),
+      reviewNote: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      await reviewRoleChangeRequest(input.id, {
+        status: input.status,
+        reviewedBy: ctx.user.id,
+        reviewedByName: ctx.user.name || undefined,
+        reviewNote: input.reviewNote,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: `role_change_${input.status}`, resource: "role_change_request",
+        resourceId: input.id.toString(),
+        details: { status: input.status, reviewNote: input.reviewNote },
+      });
+      return { success: true };
     }),
   }),
 
