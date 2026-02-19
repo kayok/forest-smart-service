@@ -224,6 +224,17 @@ function DashboardLayoutContent({
 
   const userRole = (user as any)?.role || "citizen";
 
+  // Prevent scroll jumping on navigation - scroll main content to top
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Scroll main content area to top on route change
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+    // Also scroll window to top
+    window.scrollTo(0, 0);
+  }, [location]);
+
   const filteredGroups = useMemo(() => {
     return menuGroups
       .map((group) => ({
@@ -378,7 +389,7 @@ function DashboardLayoutContent({
                             <span style={{ display: 'inline-flex', width: 16, height: 16, flexShrink: 0, color: isActive ? 'var(--primary, #16a34a)' : 'currentColor' }}>
                               <item.icon className="h-4 w-4" />
                             </span>
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const, flex: 1, minWidth: 0 }}>{t(item.labelKey)}</span>
+                            <span title={t(item.labelKey)} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const, flex: 1, minWidth: 0 }}>{t(item.labelKey)}</span>
                             {item.path.includes("/chat") && unreadCount && unreadCount > 0 && (
                               <span style={{
                                 marginLeft: 'auto',
@@ -491,7 +502,7 @@ function DashboardLayoutContent({
             </div>
           </div>
         )}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+        <main ref={mainRef} className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
       </SidebarInset>
     </>
   );

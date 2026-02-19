@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
-import DashboardLayout from "@/components/DashboardLayout";
+// DashboardLayout is provided by OfficerRoute in App.tsx
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,7 +136,7 @@ export default function SecurityAuditDashboard() {
   const maxDaily = analytics ? Math.max(...analytics.dailyActivity.map(d => d.count), 1) : 1;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -499,6 +499,6 @@ export default function SecurityAuditDashboard() {
           </TabsContent>
         </Tabs>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

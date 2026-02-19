@@ -203,7 +203,7 @@ export default function InspectionReport() {
             <div ref={reportRef} className="p-8 bg-white text-gray-900" style={{ minHeight: "600px" }}>
               {/* Report Header */}
               <div className="header">
-                <img className="logo-img" src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG" alt="กรมป่าไม้" />
+                <img className="logo-img" src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG" alt="กรมป่าไม้" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'contain', margin: '0 auto 6px', display: 'block' }} />
                 <h1>{isTh ? "รายงานผลการตรวจพื้นที่" : "Site Inspection Report"}</h1>
                 <h2>{isTh ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Royal Forest Department, Ministry of Natural Resources and Environment"}</h2>
                 <div className="date">{isTh ? `วันที่ออกรายงาน: ${report.reportDate}` : `Report Date: ${report.reportDate}`}</div>

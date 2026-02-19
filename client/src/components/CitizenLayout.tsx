@@ -11,6 +11,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "./ui/tooltip";
 import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
@@ -102,64 +107,61 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
     );
   }
 
+  const allNavItems = [...citizenNavItems, faqNavItem];
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Top Navigation Bar */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-xl border-b border-border">
-        <div className="container flex items-center justify-between h-16">
-          {/* Logo */}
+        <div className="container flex items-center h-14 gap-2">
+          {/* Logo + Title - fixed width, no shrink */}
           <div
-            className="flex items-center gap-3 cursor-pointer"
+            className="flex items-center gap-2.5 cursor-pointer shrink-0"
             onClick={() => setLocation("/")}
           >
             <img
               src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
               alt="กรมป่าไม้"
-              className="h-10 w-10 rounded-full object-contain shrink-0 shadow-md"
+              className="h-9 w-9 rounded-full object-contain shrink-0 shadow-md"
             />
             <div className="hidden sm:block">
-              <p className="font-bold text-sm text-foreground leading-tight">{t("app.title")}</p>
-              <p className="text-[10px] text-muted-foreground">{t("app.subtitle")}</p>
+              <p className="font-bold text-sm text-foreground leading-tight whitespace-nowrap">{t("app.title")}</p>
+              <p className="text-[10px] text-muted-foreground whitespace-nowrap">{t("app.subtitle")}</p>
             </div>
           </div>
 
-          {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-1">
-            {citizenNavItems.map((item) => {
+          {/* Desktop Nav - icon-only buttons with tooltips */}
+          <nav className="hidden lg:flex items-center gap-0.5 ml-auto">
+            {allNavItems.map((item) => {
               const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
               const showBadge = item.path === "/chat" && unreadCount && unreadCount > 0;
               return (
-                <Button
-                  key={item.path}
-                  variant={isActive ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setLocation(item.path)}
-                  className={`gap-2 text-xs font-medium relative ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  <item.icon className="h-4 w-4" />
-                  {t(item.labelKey)}
-                  {showBadge && (
-                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shadow-sm">
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
-                </Button>
+                <Tooltip key={item.path}>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant={isActive ? "secondary" : "ghost"}
+                      size="icon"
+                      onClick={() => setLocation(item.path)}
+                      className={`h-9 w-9 relative ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      <item.icon className="h-4 w-4" />
+                      {showBadge && (
+                        <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full min-w-[16px] h-[16px] flex items-center justify-center px-0.5 shadow-sm">
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs">
+                    {t(item.labelKey)}
+                  </TooltipContent>
+                </Tooltip>
               );
             })}
-            {/* FAQ - icon only */}
-            <Button
-              variant={location === faqNavItem.path ? "secondary" : "ghost"}
-              size="icon"
-              onClick={() => setLocation(faqNavItem.path)}
-              className={`h-8 w-8 ${location === faqNavItem.path ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-              title={t(faqNavItem.labelKey)}
-            >
-              <HelpCircle className="h-4 w-4" />
-            </Button>
           </nav>
 
-          {/* Right side */}
-          <div className="flex items-center gap-2">
+          {/* Right side utilities */}
+          <div className="flex items-center gap-1 lg:ml-2 ml-auto shrink-0">
             <LanguageSwitcher compact />
             <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9 text-muted-foreground">
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -169,13 +171,13 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
             {/* User Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2 h-9">
+                <Button variant="ghost" size="sm" className="gap-1.5 h-9 px-2">
                   <Avatar className="h-7 w-7 border border-primary/20">
                     <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
                       {user?.name?.charAt(0).toUpperCase() || "U"}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="hidden sm:inline text-sm font-medium">{user?.name}</span>
+                  <span className="hidden xl:inline text-sm font-medium max-w-[100px] truncate">{user?.name}</span>
                   <ChevronDown className="h-3 w-3 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
@@ -216,11 +218,11 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
           </div>
         </div>
 
-        {/* Mobile Nav */}
+        {/* Mobile Nav - full labels */}
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-border bg-background/95 backdrop-blur-xl">
             <nav className="container py-3 flex flex-col gap-1">
-              {[...citizenNavItems, faqNavItem].map((item) => {
+              {allNavItems.map((item) => {
                 const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
                 const showBadge = item.path === "/chat" && unreadCount && unreadCount > 0;
                 return (
@@ -247,7 +249,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
       </header>
 
       {/* Main Content */}
-      <main className="pt-16 min-h-screen">
+      <main className="pt-14 min-h-screen">
         <div className="container py-6">
           {children}
         </div>

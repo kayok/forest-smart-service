@@ -887,3 +887,19 @@
   - [x] Role-Function Binding Matrix (Citizen + Officer + Admin portals)
   - [x] Acceptance criteria and legal references appendix
 - [x] Save checkpoint and sync to GitHub (version: b3515555)
+
+## Phase 113: UI Display Fixes and Follow-ups
+
+- [x] Fix top menu overlap with system name (logo/title area)
+- [x] Fix inspection report logo size (still too large in form) → set to 40px inline style
+- [x] Fix security audit dashboard layout/sizing issues → removed double DashboardLayout
+- [x] Fix sidebar menu jumping/bouncing when clicking menu items → added scroll restoration
+- [x] Fix AuditLog double DashboardLayout nesting
+- [x] Add title tooltip to sidebar menu items for long text
+- [x] Review and fix all other UI display issues across the system
+
+## Phase 114: Fix Desktop Top Menu Too Wide / Title Wrapping
+
+- [x] Fix CitizenLayout desktop nav: 10 nav items with full Thai labels take too much space, pushing title "ระบบบริการอัจฉริยะ กรมป่าไม้" to wrap across 3+ lines
+- [x] Redesign nav to icon-only with tooltips on desktop to save horizontal space
+- [x] Ensure title + subtitle stay on one line each (whitespace-nowrap + shrink-0)
