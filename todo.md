@@ -903,3 +903,16 @@
 - [x] Fix CitizenLayout desktop nav: 10 nav items with full Thai labels take too much space, pushing title "ระบบบริการอัจฉริยะ กรมป่าไม้" to wrap across 3+ lines
 - [x] Redesign nav to icon-only with tooltips on desktop to save horizontal space
 - [x] Ensure title + subtitle stay on one line each (whitespace-nowrap + shrink-0)
+
+## Phase 115: Chat System Overhaul + Suggested Follow-ups
+
+- [ ] Sync latest changes to GitHub
+- [ ] Add floating chat button (FAB) in CitizenLayout for citizens to chat with officers
+- [ ] Fix chat backend: province-based role access - officers see/respond only to chats from their province
+- [ ] Fix chat backend: central officers (ส่วนกลาง) can see/respond to all province chats
+- [ ] Fix chat backend: officers from other provinces cannot see messages
+- [ ] Fix chat frontend: role-based chat visibility and filtering
+- [ ] Add active indicator (underline/dot) for icon-only nav items in CitizenLayout
+- [ ] Add keyboard shortcuts for frequently used nav items (e.g., Ctrl+N for new application)
+- [ ] Show nav labels on wide desktop screens (>1600px) for better UX
+- [ ] Write/update tests for chat role-based access
