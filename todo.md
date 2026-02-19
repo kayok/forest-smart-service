@@ -959,9 +959,9 @@
 
 ## Phase 120: Dashboard Redesign + Chat Enhancements + Compression
 
-- [ ] 1. Sync to GitHub
-- [ ] 2. Redesign dashboard/report sidebar: merge multiple dashboard/report menus into one menu with tabs/submenu/filters inside
-- [ ] 3. Floating chat window: open inline chat popup instead of navigating to messages page
-- [ ] 4. Chat Bot FAQ: auto-respond to common questions before forwarding to officer
-- [ ] 5. Online Status Indicator: green/gray dot with heartbeat every 30s in floating chat
-- [ ] 6. Attachment Compression: auto-compress images before upload to save storage
+- [x] 1. Sync to GitHub (version: 1f14d90c)
+- [x] 2. Redesign dashboard/report sidebar: merge multiple dashboard/report menus into one menu with tabs/submenu/filters inside
+- [x] 3. Floating chat window: open inline chat popup instead of navigating to messages page
+- [x] 4. Chat Bot FAQ: auto-respond to common questions before forwarding to officer
+- [x] 5. Online Status Indicator: green/gray dot with heartbeat every 30s in floating chat
+- [x] 6. Attachment Compression: auto-compress images before upload to save storage

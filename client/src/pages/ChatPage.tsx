@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useLocation, useParams } from "wouter";
 import { toast } from "sonner";
+import { compressImage, isCompressibleImage, formatFileSize } from "@/lib/imageCompression";
 
 export default function ChatPage() {
   const { language } = useI18n();
@@ -340,6 +341,19 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
     if (pendingFile) {
       setUploading(true);
       try {
+        // Auto-compress images before upload
+        let fileToUpload = pendingFile;
+        if (isCompressibleImage(pendingFile)) {
+          const result = await compressImage(pendingFile);
+          if (result.compressed) {
+            fileToUpload = result.file;
+            toast.info(
+              isTh ? "บีบอัดรูปภาพแล้ว" : "Image compressed",
+              { description: `${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)}` }
+            );
+          }
+        }
+
         const reader = new FileReader();
         const base64 = await new Promise<string>((resolve, reject) => {
           reader.onload = () => {
@@ -347,15 +361,15 @@ function ChatConversation({ conversationKey, userId, userName, userRole, isTh, s
             resolve(result.split(",")[1]);
           };
           reader.onerror = reject;
-          reader.readAsDataURL(pendingFile);
+          reader.readAsDataURL(fileToUpload);
         });
 
         const uploadResult = await uploadMutation.mutateAsync({
           applicationId: applicationId || 0,
           documentType: "chat_attachment",
-          fileName: pendingFile.name,
+          fileName: fileToUpload.name,
           fileBase64: base64,
-          mimeType: pendingFile.type,
+          mimeType: fileToUpload.type,
         });
 
         const otherParticipant = participants?.find((p: any) => p.userId !== userId);

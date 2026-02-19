@@ -58,6 +58,7 @@ import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
+import { matchFaq, getFaqAnswer, getFaqSuggestions, generateBotResponse } from "./chatBotFaq";
 import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
@@ -694,6 +695,39 @@ export const appRouter = router({
         console.error("AI Chat error:", error);
         return { content: "ขออภัย ระบบ AI ไม่สามารถตอบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง" };
       }
+    }),
+
+    // FAQ Bot - auto-respond to common questions
+    faqSuggestions: publicProcedure.input(z.object({
+      language: z.enum(["th", "en"]).optional(),
+    }).optional()).query(async ({ input }) => {
+      const lang = input?.language || "th";
+      return getFaqSuggestions(lang);
+    }),
+
+    faqAnswer: publicProcedure.input(z.object({
+      message: z.string().min(1).max(500),
+      language: z.enum(["th", "en"]).optional(),
+    })).mutation(async ({ input }) => {
+      const lang = input.language || "th";
+      // First try FAQ keyword matching for instant response
+      const faqMatch = matchFaq(input.message, lang);
+      if (faqMatch) {
+        return {
+          source: "faq" as const,
+          faqId: faqMatch.id,
+          content: getFaqAnswer(faqMatch, lang),
+          question: lang === "th" ? faqMatch.questionTh : faqMatch.questionEn,
+        };
+      }
+      // Fallback to LLM for complex questions
+      const content = await generateBotResponse(input.message);
+      return {
+        source: "llm" as const,
+        faqId: null,
+        content,
+        question: null,
+      };
     }),
   }),
 

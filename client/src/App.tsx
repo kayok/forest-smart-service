@@ -39,6 +39,7 @@ import OfficerPerformance from "./pages/OfficerPerformance";
 import CannedResponses from "./pages/CannedResponses";
 import ScheduledReports from "./pages/ScheduledReports";
 import SecurityAuditDashboard from "./pages/SecurityAuditDashboard";
+import ReportsHub from "./pages/ReportsHub";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -92,26 +93,26 @@ function Router() {
       {/* Officer Portal (requires officer/governor/committee/admin role) */}
       <Route path={"/officer"}>{() => <OfficerRoute component={OfficerPending} />}</Route>
       <Route path={"/officer/applications/:id"}>{() => <OfficerRoute component={ApplicationDetail} />}</Route>
-      <Route path={"/dashboard"}>{() => <OfficerRoute component={Dashboard} />}</Route>
+      <Route path={"/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/permits"}>{() => <OfficerRoute component={Permits} />}</Route>
-      <Route path={"/reports"}>{() => <OfficerRoute component={Reports} />}</Route>
+      <Route path={"/reports"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/executive"}>{() => <OfficerRoute component={Executive} />}</Route>
       <Route path={"/admin"}>{() => <OfficerRoute component={Admin} />}</Route>
       <Route path={"/admin/permissions"}>{() => <OfficerRoute component={PermissionManagement} />}</Route>
       <Route path={"/admin/audit-log"}>{() => <OfficerRoute component={AuditLog} />}</Route>
       <Route path={"/admin/security-audit"}>{() => <OfficerRoute component={SecurityAuditDashboard} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
-      <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={InspectionDashboard} />}</Route>
-      <Route path={"/inspections/report"}>{() => <OfficerRoute component={InspectionReport} />}</Route>
+      <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
+      <Route path={"/inspections/report"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/officer/chat/:conversationKey"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/chat"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/announcements"}>{() => <OfficerRoute component={Announcements} />}</Route>
       <Route path={"/officer/auto-assign"}>{() => <OfficerRoute component={AutoAssign} />}</Route>
       <Route path={"/officer/sla-monitor"}>{() => <OfficerRoute component={SLAMonitor} />}</Route>
       <Route path={"/officer/batch-verify"}>{() => <OfficerRoute component={BatchVerify} />}</Route>
-      <Route path={"/officer/performance"}>{() => <OfficerRoute component={OfficerPerformance} />}</Route>
+      <Route path={"/officer/performance"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/officer/canned-responses"}>{() => <OfficerRoute component={CannedResponses} />}</Route>
-      <Route path={"/officer/scheduled-reports"}>{() => <OfficerRoute component={ScheduledReports} />}</Route>
+      <Route path={"/officer/scheduled-reports"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

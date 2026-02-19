@@ -91,12 +91,7 @@ const menuGroups: MenuGroup[] = [
   {
     labelKey: "nav.reportsAndAnalytics",
     items: [
-      { icon: BarChart3, labelKey: "nav.dashboard", path: "/dashboard", roles: REPORT_ROLES },
-      { icon: Briefcase, labelKey: "nav.reportsCenter", path: "/reports", roles: REPORT_ROLES },
-      { icon: MapPin, labelKey: "nav.inspectionDashboard", path: "/inspections/dashboard", roles: INSPECTION_ROLES },
-      { icon: FileText, labelKey: "nav.inspectionReport", path: "/inspections/report", roles: INSPECTION_ROLES },
-      { icon: TrendingUp, labelKey: "nav.officerPerformance", path: "/officer/performance", roles: REPORT_ROLES },
-      { icon: CalendarClock, labelKey: "nav.scheduledReports", path: "/officer/scheduled-reports", roles: SCHEDULED_REPORT_ROLES },
+      { icon: BarChart3, labelKey: "nav.dashboardAndReports", path: "/dashboard", roles: REPORT_ROLES },
     ],
   },
   {
@@ -273,6 +268,11 @@ function DashboardLayoutContent({
   }, [isResizing, setSidebarWidth]);
 
   const activeLabel = useMemo(() => {
+    // Check for report-related routes that map to dashboard
+    const reportPaths = ["/reports", "/inspections/dashboard", "/inspections/report", "/officer/performance", "/officer/scheduled-reports"];
+    if (reportPaths.some(p => location === p || location.startsWith(p + "/"))) {
+      return t("nav.dashboardAndReports");
+    }
     for (const g of filteredGroups) {
       for (const item of g.items) {
         if (location === item.path || location.startsWith(item.path + "/")) {
@@ -360,7 +360,7 @@ function DashboardLayoutContent({
                   {(!hasLabel || !isGroupCollapsed) && (
                     <div style={{ display: 'block', width: '100%', padding: '2px 8px 4px 8px', boxSizing: 'border-box' as const }}>
                       {group.items.map((item) => {
-                        const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+                        const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path)) || (item.path === "/dashboard" && ["/reports", "/inspections/dashboard", "/inspections/report", "/officer/performance", "/officer/scheduled-reports"].some(p => location === p || location.startsWith(p + "/")));
                         return (
                           <button
                             key={item.path}

@@ -18,6 +18,7 @@ const translations: TranslationMap = {
   "nav.payments": { th: "ชำระเงิน", en: "Payments" },
   "nav.notifications": { th: "การแจ้งเตือน", en: "Notifications" },
   "nav.dashboard": { th: "แดชบอร์ด", en: "Dashboard" },
+  "nav.dashboardAndReports": { th: "แดชบอร์ดและรายงาน", en: "Dashboard & Reports" },
   "nav.officerPanel": { th: "ระบบเจ้าหน้าที่", en: "Officer Panel" },
   "nav.pendingReview": { th: "รอพิจารณา", en: "Pending Review" },
   "nav.allApplications": { th: "คำขอทั้งหมด", en: "All Applications" },

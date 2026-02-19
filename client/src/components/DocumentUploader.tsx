@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload, FileText, Trash2, Loader2, File, Image, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { compressImage, isCompressibleImage, formatFileSize as formatCompressedSize } from "@/lib/imageCompression";
 
 interface DocumentUploaderProps {
   applicationId: number;
@@ -73,18 +74,32 @@ export default function DocumentUploader({ applicationId, readOnly = false }: Do
     }
 
     setUploading(true);
+
+    // Auto-compress images before upload
+    let fileToUpload = file;
+    if (isCompressibleImage(file)) {
+      const compResult = await compressImage(file);
+      if (compResult.compressed) {
+        fileToUpload = compResult.file;
+        toast.info(
+          language === "th" ? "บีบอัดรูปภาพแล้ว" : "Image compressed",
+          { description: `${formatCompressedSize(compResult.originalSize)} → ${formatCompressedSize(compResult.compressedSize)}` }
+        );
+      }
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       const base64 = (reader.result as string).split(",")[1];
       uploadMutation.mutate({
         applicationId,
         documentType: selectedType,
-        fileName: file.name,
+        fileName: fileToUpload.name,
         fileBase64: base64,
-        mimeType: file.type,
+        mimeType: fileToUpload.type,
       });
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(fileToUpload);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 

@@ -26,6 +26,7 @@ import { useState, useEffect, useCallback } from "react";
 import { NotificationBell } from "./NotificationBell";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import FloatingChatPopup from "./FloatingChatPopup";
 
 type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
@@ -55,6 +56,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
   const { theme, toggleTheme } = useTheme();
   const [location, setLocation] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [chatPopupOpen, setChatPopupOpen] = useState(false);
 
   // Unread chat message count
   const { data: unreadCount } = trpc.chat.unreadCount.useQuery(undefined, {
@@ -283,10 +285,13 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
         </div>
       </main>
 
+      {/* Floating Chat Popup */}
+      <FloatingChatPopup open={chatPopupOpen} onClose={() => setChatPopupOpen(false)} />
+
       {/* Floating Chat Button - visible on all pages except /chat */}
-      {!location.startsWith("/chat") && (
+      {!location.startsWith("/chat") && !chatPopupOpen && (
         <button
-          onClick={() => setLocation("/chat")}
+          onClick={() => setChatPopupOpen(true)}
           className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 px-5 py-3.5 group"
           title={language === "th" ? "แชทกับเจ้าหน้าที่" : "Chat with officer"}
         >
