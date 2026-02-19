@@ -982,3 +982,16 @@
 - [x] 12. Update tests for expanded FAQ entries (44 tests passed)
 - [x] 13. Add digital services FAQ (digital signature, account registration)
 - [x] 14. Add section details FAQ (ม.4(1), ม.13/1, ม.16/17/18 comparison)
+
+## Phase 122: FAQ Admin Management
+
+- [ ] 1. Sync to GitHub
+- [ ] 2. Create faq_entries and faq_categories database tables
+- [ ] 3. Seed database with existing hardcoded FAQ entries
+- [ ] 4. Build tRPC CRUD endpoints for FAQ management (admin-only)
+- [ ] 5. Update chatBotFaq to read from database instead of hardcoded array
+- [ ] 6. Build FAQ Admin Management page in dashboard with add/edit/delete
+- [ ] 7. Add category management in FAQ admin page
+- [ ] 8. Add search and filter in FAQ admin page
+- [ ] 9. Register FAQ Admin route in sidebar navigation
+- [ ] 10. Write tests for FAQ admin endpoints
