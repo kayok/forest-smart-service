@@ -4,7 +4,7 @@ import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
-  permissions, rolePermissions, orgUnits, roleChangeRequests,
+  permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -1684,4 +1684,37 @@ export async function getOfficerOnlineStatus(officerIds: number[]): Promise<Arra
     lastActiveAt: u.lastActiveAt,
     isOnline: u.lastActiveAt ? (now - u.lastActiveAt.getTime()) < ONLINE_THRESHOLD : false,
   }));
+}
+
+
+// ─── Inspection Attachments ───
+export async function addInspectionAttachment(data: {
+  inspectionId: number;
+  fileName: string;
+  fileUrl: string;
+  fileKey: string;
+  fileType: string;
+  fileSize?: number;
+  uploadedById: number;
+  uploadedByName?: string;
+}) {
+  const db = await getDb(); if (!db) return null;
+  const result = await db.insert(inspectionAttachments).values(data);
+  return { id: Number(result[0].insertId), ...data };
+}
+
+export async function getInspectionAttachments(inspectionId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(inspectionAttachments)
+    .where(eq(inspectionAttachments.inspectionId, inspectionId))
+    .orderBy(desc(inspectionAttachments.createdAt));
+}
+
+export async function deleteInspectionAttachment(id: number, userId: number) {
+  const db = await getDb(); if (!db) return false;
+  // Only allow the uploader to delete
+  const rows = await db.select().from(inspectionAttachments).where(eq(inspectionAttachments.id, id)).limit(1);
+  if (!rows[0] || rows[0].uploadedById !== userId) return false;
+  await db.delete(inspectionAttachments).where(eq(inspectionAttachments.id, id));
+  return true;
 }

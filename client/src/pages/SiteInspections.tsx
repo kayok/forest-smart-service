@@ -16,6 +16,7 @@ import {
   MapPin, Calendar, Search, Plus, Clock, CheckCircle2, XCircle,
   AlertTriangle, Eye, ChevronLeft, ChevronRight, User, FileText, Filter,
   Map as MapIcon, List, BarChart3, CalendarDays, Bell, Loader2,
+  Upload, Image as ImageIcon, File, Trash2, Paperclip, Download, X,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<string, { label: string; labelEn: string; color: string; icon: any }> = {
@@ -72,6 +73,9 @@ export default function SiteInspections() {
   const [updateForm, setUpdateForm] = useState({
     status: "", result: "", resultNotes: "", notes: "",
   });
+  const [pendingFiles, setPendingFiles] = useState<{ file: File; preview?: string }[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Map refs
   const mapRef = useRef<google.maps.Map | null>(null);
@@ -127,9 +131,21 @@ export default function SiteInspections() {
     onSuccess: () => {
       toast.success(isTh ? "อัปเดตสำเร็จ" : "Updated successfully");
       setShowUpdateDialog(false);
+      setPendingFiles([]);
       refetch();
     },
     onError: (err) => toast.error(isTh ? "เกิดข้อผิดพลาด" : "Error", { description: err.message }),
+  });
+
+  const uploadAttachmentMutation = trpc.inspection.uploadAttachment.useMutation({
+    onError: (err) => toast.error(isTh ? "อัปโหลดไฟล์ล้มเหลว" : "File upload failed", { description: err.message }),
+  });
+
+  const deleteAttachmentMutation = trpc.inspection.deleteAttachment.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "ลบไฟล์สำเร็จ" : "File deleted");
+    },
+    onError: (err) => toast.error(isTh ? "ลบไฟล์ล้มเหลว" : "Delete failed", { description: err.message }),
   });
 
   const inspections = data?.inspections || [];
@@ -158,8 +174,63 @@ export default function SiteInspections() {
     });
   };
 
-  const handleUpdate = () => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    const newFiles: { file: File; preview?: string }[] = [];
+    for (const file of Array.from(files)) {
+      if (file.size > maxSize) {
+        toast.error(isTh ? `ไฟล์ ${file.name} ใหญ่เกิน 10MB` : `File ${file.name} exceeds 10MB`);
+        continue;
+      }
+      const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+      newFiles.push({ file, preview });
+    }
+    setPendingFiles(prev => [...prev, ...newFiles]);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const removePendingFile = (index: number) => {
+    setPendingFiles(prev => {
+      const removed = prev[index];
+      if (removed?.preview) URL.revokeObjectURL(removed.preview);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
+
+  const handleUpdate = async () => {
     if (!selectedInspection) return;
+    // First upload any pending files
+    if (pendingFiles.length > 0) {
+      setUploadingFiles(true);
+      try {
+        for (const pf of pendingFiles) {
+          const reader = new FileReader();
+          const base64 = await new Promise<string>((resolve, reject) => {
+            reader.onload = () => {
+              const result = reader.result as string;
+              resolve(result.split(",")[1]); // Remove data:...;base64, prefix
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(pf.file);
+          });
+          await uploadAttachmentMutation.mutateAsync({
+            inspectionId: selectedInspection.id,
+            fileName: pf.file.name,
+            fileBase64: base64,
+            fileType: pf.file.type || "application/octet-stream",
+            fileSize: pf.file.size,
+          });
+        }
+        setPendingFiles([]);
+      } catch {
+        setUploadingFiles(false);
+        return; // Stop if upload fails
+      }
+      setUploadingFiles(false);
+    }
+    // Then update the inspection
     const data: any = {};
     if (updateForm.status) data.status = updateForm.status;
     if (updateForm.result) data.result = updateForm.result;
@@ -865,6 +936,9 @@ export default function SiteInspections() {
                   <p className="text-sm">{selectedInspection.notes}</p>
                 </div>
               )}
+
+              {/* Attachments Section */}
+              <InspectionAttachmentsView inspectionId={selectedInspection.id} isTh={isTh} />
             </div>
           )}
         </DialogContent>
@@ -909,15 +983,147 @@ export default function SiteInspections() {
               <Label>{isTh ? "หมายเหตุ" : "Notes"}</Label>
               <Textarea value={updateForm.notes} onChange={e => setUpdateForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
             </div>
+
+            {/* File Upload Section */}
+            <div>
+              <Label className="flex items-center gap-1.5 mb-2">
+                <Paperclip className="h-4 w-4" />
+                {isTh ? "แนบรูปภาพ/ไฟล์" : "Attach Images/Files"}
+              </Label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-4 text-center cursor-pointer hover:border-green-500/50 hover:bg-green-50/30 dark:hover:bg-green-950/20 transition-colors"
+              >
+                <Upload className="h-6 w-6 mx-auto text-muted-foreground/50 mb-1" />
+                <p className="text-sm text-muted-foreground">
+                  {isTh ? "คลิกเพื่อเลือกไฟล์" : "Click to select files"}
+                </p>
+                <p className="text-xs text-muted-foreground/60 mt-0.5">
+                  {isTh ? "รูปภาพ, PDF, Word, Excel (สูงสุด 10MB/ไฟล์)" : "Images, PDF, Word, Excel (max 10MB/file)"}
+                </p>
+              </div>
+
+              {/* Pending files preview */}
+              {pendingFiles.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {pendingFiles.map((pf, idx) => (
+                    <div key={idx} className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
+                      {pf.preview ? (
+                        <img src={pf.preview} alt={pf.file.name} className="h-10 w-10 object-cover rounded" />
+                      ) : (
+                        <div className="h-10 w-10 bg-muted rounded flex items-center justify-center">
+                          <File className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm truncate">{pf.file.name}</p>
+                        <p className="text-xs text-muted-foreground">{(pf.file.size / 1024).toFixed(1)} KB</p>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => removePendingFile(idx)} className="h-7 w-7 p-0 text-destructive hover:text-destructive">
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <DialogClose asChild><Button variant="outline">{isTh ? "ยกเลิก" : "Cancel"}</Button></DialogClose>
-            <Button onClick={handleUpdate} disabled={updateMutation.isPending}>
-              {updateMutation.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "บันทึก" : "Save")}
+            <Button onClick={handleUpdate} disabled={updateMutation.isPending || uploadingFiles}>
+              {uploadingFiles ? (
+                <><Loader2 className="h-4 w-4 animate-spin mr-1" />{isTh ? "กำลังอัปโหลด..." : "Uploading..."}</>
+              ) : updateMutation.isPending ? (
+                isTh ? "กำลังบันทึก..." : "Saving..."
+              ) : (
+                <><Paperclip className="h-4 w-4 mr-1" />{isTh ? "บันทึก" : "Save"}{pendingFiles.length > 0 && ` (${pendingFiles.length} ${isTh ? "ไฟล์" : "files"})`}</>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+// ─── Attachment Viewer Component ───
+function InspectionAttachmentsView({ inspectionId, isTh }: { inspectionId: number; isTh: boolean }) {
+  const { data: attachments, isLoading, refetch } = trpc.inspection.getAttachments.useQuery({ inspectionId });
+  const deleteMutation = trpc.inspection.deleteAttachment.useMutation({
+    onSuccess: () => { toast.success(isTh ? "ลบไฟล์สำเร็จ" : "File deleted"); refetch(); },
+    onError: (err) => toast.error(isTh ? "ลบไฟล์ล้มเหลว" : "Delete failed", { description: err.message }),
+  });
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  if (isLoading) return <div className="text-sm text-muted-foreground">{isTh ? "กำลังโหลดไฟล์แนบ..." : "Loading attachments..."}</div>;
+  if (!attachments || attachments.length === 0) return null;
+
+  const isImage = (type: string) => type.startsWith("image/");
+
+  return (
+    <div>
+      <Label className="text-muted-foreground text-xs flex items-center gap-1">
+        <Paperclip className="h-3 w-3" />
+        {isTh ? `ไฟล์แนบ (${attachments.length})` : `Attachments (${attachments.length})`}
+      </Label>
+      <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        {attachments.map((att: any) => (
+          <div key={att.id} className="group relative border rounded-lg overflow-hidden bg-muted/30">
+            {isImage(att.fileType) ? (
+              <img
+                src={att.fileUrl}
+                alt={att.fileName}
+                className="w-full h-24 object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => setPreviewUrl(att.fileUrl)}
+              />
+            ) : (
+              <div
+                className="w-full h-24 flex flex-col items-center justify-center cursor-pointer hover:bg-muted/50 transition-colors"
+                onClick={() => window.open(att.fileUrl, "_blank")}
+              >
+                <File className="h-8 w-8 text-muted-foreground" />
+                <p className="text-xs text-muted-foreground mt-1 px-1 truncate max-w-full">{att.fileName}</p>
+              </div>
+            )}
+            <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+              <a
+                href={att.fileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-6 w-6 bg-black/60 rounded flex items-center justify-center text-white hover:bg-black/80"
+              >
+                <Download className="h-3 w-3" />
+              </a>
+              <button
+                onClick={(e) => { e.stopPropagation(); deleteMutation.mutate({ id: att.id }); }}
+                className="h-6 w-6 bg-red-600/80 rounded flex items-center justify-center text-white hover:bg-red-600"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+            <div className="px-1.5 py-1 text-[10px] text-muted-foreground truncate">
+              {att.uploadedByName || ""} · {att.createdAt ? new Date(att.createdAt).toLocaleDateString("th-TH") : ""}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Image Preview Modal */}
+      {previewUrl && (
+        <Dialog open={!!previewUrl} onOpenChange={() => setPreviewUrl(null)}>
+          <DialogContent className="max-w-3xl p-2">
+            <img src={previewUrl} alt="Preview" className="w-full h-auto max-h-[80vh] object-contain rounded" />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

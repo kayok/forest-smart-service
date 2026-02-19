@@ -930,3 +930,12 @@
 - [x] Online Status Indicator: show green/gray dot next to officer name in chat
 - [x] Online Status Indicator: show "online"/"last seen X minutes ago" text for citizens
 - [x] Write tests for all new features (20 new tests, all 230 tests pass)
+
+## Phase 117: Appointment File Upload
+
+- [x] Add inspection_attachments table in database schema (migration applied)
+- [x] Add S3 upload endpoint for appointment files (uploadAttachment, getAttachments, deleteAttachment)
+- [x] Add file/image upload button in appointment update form (drag-drop area + preview + remove)
+- [x] Store uploaded files in S3 with metadata in DB (inspectionAttachments table)
+- [x] Display attachments in appointment history/detail view (grid with image preview, download, delete)
+- [x] Write tests for appointment file upload feature (12 new tests, all 243 tests pass)

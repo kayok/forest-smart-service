@@ -290,6 +290,21 @@ export const siteInspections = mysqlTable("site_inspections", {
 export type SiteInspection = typeof siteInspections.$inferSelect;
 export type InsertSiteInspection = typeof siteInspections.$inferInsert;
 
+// ─── Inspection Attachments ───
+export const inspectionAttachments = mysqlTable("inspection_attachments", {
+  id: int("id").autoincrement().primaryKey(),
+  inspectionId: int("inspectionId").notNull(),
+  fileName: varchar("fileName", { length: 255 }).notNull(),
+  fileUrl: text("fileUrl").notNull(),
+  fileKey: varchar("fileKey", { length: 500 }).notNull(),
+  fileType: varchar("fileType", { length: 100 }).notNull(), // e.g. image/jpeg, application/pdf
+  fileSize: int("fileSize"), // bytes
+  uploadedById: int("uploadedById").notNull(),
+  uploadedByName: varchar("uploadedByName", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type InspectionAttachment = typeof inspectionAttachments.$inferSelect;
+export type InsertInspectionAttachment = typeof inspectionAttachments.$inferInsert;
 
 // ─── Messages / Chat ───
 export const messages = mysqlTable("messages", {

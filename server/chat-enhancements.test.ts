@@ -71,7 +71,7 @@ describe("Chat Export PDF", () => {
   it("chat.exportPdf accepts conversationKey and optional applicationId", async () => {
     const { ctx } = createOfficerContext();
     const caller = appRouter.createCaller(ctx);
-    // Should not throw for valid input (may fail on S3 upload in test env, but validates route exists)
+    // Validates route exists and accepts correct input shape
     try {
       const result = await caller.chat.exportPdf({
         conversationKey: "test-export-convo",
@@ -80,10 +80,10 @@ describe("Chat Export PDF", () => {
       expect(result).toHaveProperty("url");
       expect(result).toHaveProperty("fileName");
     } catch (e: any) {
-      // Expected to fail on S3 in test environment, but route should exist
+      // Expected to fail on font download/S3 in test environment, but route should exist
       expect(e.message).not.toContain("is not a function");
     }
-  });
+  }, 15000);
 
   it("chat.exportPdf works for citizen users too", async () => {
     const { ctx } = createCitizenContext();

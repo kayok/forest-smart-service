@@ -48,6 +48,7 @@ import {
   grantPermission, revokePermission, checkUserPermission,
   getAllOrgUnits, getOrgUnitByCode, updateUserOrgUnit,
   updateLastActive, getOfficerOnlineStatus,
+  addInspectionAttachment, getInspectionAttachments, deleteInspectionAttachment,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -1308,6 +1309,62 @@ export const appRouter = router({
         details: { count: sent },
       });
       return { success: true, sent, total: upcoming.length };
+    }),
+
+    // ─── Inspection Attachments ───
+    uploadAttachment: protectedProcedure.input(z.object({
+      inspectionId: z.number(),
+      fileName: z.string(),
+      fileBase64: z.string(),
+      fileType: z.string(),
+      fileSize: z.number().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const { inspectionId, fileName, fileBase64, fileType, fileSize } = input;
+      // Verify inspection exists
+      const inspection = await getSiteInspectionById(inspectionId);
+      if (!inspection) throw new TRPCError({ code: "NOT_FOUND", message: "Inspection not found" });
+      // Upload to S3
+      const buffer = Buffer.from(fileBase64, "base64");
+      const ext = fileName.split(".").pop() || "bin";
+      const randomSuffix = Math.random().toString(36).substring(2, 10);
+      const fileKey = `inspection-attachments/${inspectionId}/${Date.now()}-${randomSuffix}.${ext}`;
+      const { url } = await storagePut(fileKey, buffer, fileType);
+      // Save metadata to DB
+      const attachment = await addInspectionAttachment({
+        inspectionId,
+        fileName,
+        fileUrl: url,
+        fileKey,
+        fileType,
+        fileSize,
+        uploadedById: ctx.user.id,
+        uploadedByName: ctx.user.name || undefined,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "upload_attachment", resource: "inspection",
+        resourceId: String(inspectionId), details: { fileName, fileType },
+      });
+      return attachment;
+    }),
+
+    getAttachments: protectedProcedure.input(z.object({
+      inspectionId: z.number(),
+    })).query(async ({ input }) => {
+      return getInspectionAttachments(input.inspectionId);
+    }),
+
+    deleteAttachment: protectedProcedure.input(z.object({
+      id: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      const deleted = await deleteInspectionAttachment(input.id, ctx.user.id);
+      if (!deleted) throw new TRPCError({ code: "FORBIDDEN", message: "Cannot delete this attachment" });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "delete_attachment", resource: "inspection",
+        details: { attachmentId: input.id },
+      });
+      return { success: true };
     }),
   }),
 
