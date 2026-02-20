@@ -1188,3 +1188,11 @@
 - [x] 3. Collapse DocumentManager by default - reduce redundancy on the page
 - [x] 4. Test all features in browser
 - [x] 5. Save checkpoint and sync to GitHub
+
+## Phase 144: Fix broken document file links on officer pending page
+- [x] 1. Investigate broken links - found 144/153 docs had fake storage.example.com URLs
+- [x] 2. Generated real sample PDFs for each document type and uploaded to S3 CDN
+- [x] 3. Updated all 144 broken URLs in database + fixed seed-data.mjs to use real CDN URLs
+- [x] 4. Improved inline PDF preview with Google Docs Viewer fallback + loading state
+- [x] 5. All document links verified working (inline preview, new tab, download)
+- [x] 6. Save checkpoint and sync to GitHub

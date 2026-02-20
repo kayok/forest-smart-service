@@ -1060,12 +1060,30 @@ export function VerificationChecklist({
                 const isPdf = previewDocName.toLowerCase().endsWith(".pdf");
                 const isImage = /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(previewDocName);
                 if (isPdf) {
+                  // Use Google Docs Viewer for cross-origin PDFs, direct iframe for same-origin
+                  const isSameOrigin = previewDocUrl.startsWith(window.location.origin);
+                  const viewerUrl = isSameOrigin
+                    ? previewDocUrl
+                    : `https://docs.google.com/gview?url=${encodeURIComponent(previewDocUrl)}&embedded=true`;
                   return (
-                    <iframe
-                      src={previewDocUrl}
-                      className="w-full h-full border-0"
-                      title={previewDocName}
-                    />
+                    <div className="w-full h-full relative">
+                      <div className="absolute inset-0 flex items-center justify-center bg-gray-100 z-0">
+                        <div className="flex flex-col items-center gap-2 text-gray-400">
+                          <Loader2 className="h-8 w-8 animate-spin" />
+                          <p className="text-sm">{isTh ? "กำลังโหลดเอกสาร..." : "Loading document..."}</p>
+                        </div>
+                      </div>
+                      <iframe
+                        src={viewerUrl}
+                        className="w-full h-full border-0 relative z-10 bg-white"
+                        title={previewDocName}
+                        onLoad={(e) => {
+                          // Show iframe once loaded
+                          (e.target as HTMLIFrameElement).style.opacity = '1';
+                        }}
+                        style={{ opacity: 0, transition: 'opacity 0.3s ease' }}
+                      />
+                    </div>
                   );
                 }
                 if (isImage) {

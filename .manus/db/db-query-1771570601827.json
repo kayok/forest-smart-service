@@ -1,0 +1,30 @@
+{
+  "query": "SELECT id, fileUrl FROM application_documents LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, fileUrl FROM application_documents LIMIT 5;",
+  "rows": [
+    {
+      "id": "146",
+      "fileUrl": "https://storage.example.com/apps/116/docs/id_card_01.pdf"
+    },
+    {
+      "id": "147",
+      "fileUrl": "https://storage.example.com/apps/116/docs/house_registration_02.pdf"
+    },
+    {
+      "id": "148",
+      "fileUrl": "https://storage.example.com/apps/117/docs/id_card_01.pdf"
+    },
+    {
+      "id": "149",
+      "fileUrl": "https://storage.example.com/apps/117/docs/house_registration_02.pdf"
+    },
+    {
+      "id": "150",
+      "fileUrl": "https://storage.example.com/apps/118/docs/id_card_01.pdf"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tfileUrl\n146\thttps://storage.example.com/apps/116/docs/id_card_01.pdf\n147\thttps://storage.example.com/apps/116/docs/house_registration_02.pdf\n148\thttps://storage.example.com/apps/117/docs/id_card_01.pdf\n149\thttps://storage.example.com/apps/117/docs/house_registration_02.pdf\n150\thttps://storage.example.com/apps/118/docs/id_card_01.pdf\n",
+  "stderr": "",
+  "execution_time_ms": 1492
+}

@@ -176,6 +176,22 @@ console.log(`\n  Total: ${appIds.length} applications\n`);
 
 // ===== 3. SEED DOCUMENTS =====
 console.log("📎 Creating documents...");
+const SAMPLE_CDN_URLS = {
+  id_card: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/TMRaypgfwTCoxafq.pdf",
+  house_registration: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/qnbgmyRKAAVuXBOK.pdf",
+  power_of_attorney: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/EFBlZiqQQXMxNJQg.pdf",
+  company_registration: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/DdCiQwUomKbfHxkA.pdf",
+  land_document: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/dDYgGSEqIXvTALlH.pdf",
+  environmental_report: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/PptJHVUDKPIBYkef.pdf",
+  location_map: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/drJUTRNcHQVinycH.pdf",
+  utilization_plan: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/GVOfzCOOHzyreOCJ.pdf",
+  supplementary: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/EyJIBoTyHbcQvsTl.pdf",
+  application_form: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/DOdQFExwgevVNiuL.pdf",
+  project_detail: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/gOkPfnUdGDtzkzRw.pdf",
+  rehab_plan: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/TVUeZfhNUJPdKMtJ.pdf",
+  photos: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/YvXNtNVPSNrlHktc.pdf",
+  financial_proof: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/WPkUSIXvCWljJUqw.pdf",
+};
 let docCount = 0;
 for (const appId of appIds) {
   const app = appMap[appId];
@@ -187,7 +203,7 @@ for (const appId of appIds) {
     const ext = isImage?pick(["jpg","png"]):"pdf";
     const fileName = `${docType}_${padNum(d+1,2)}.${ext}`;
     const fileKey = `apps/${appId}/docs/${fileName}`;
-    const fileUrl = `https://storage.example.com/${fileKey}`;
+    const fileUrl = SAMPLE_CDN_URLS[docType] || SAMPLE_CDN_URLS.supplementary;
     try {
       await conn.execute(
         `INSERT INTO application_documents (applicationId,documentType,fileName,fileUrl,fileKey,fileSize,mimeType,uploadedBy,createdAt) VALUES (?,?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
