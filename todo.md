@@ -1299,3 +1299,12 @@
 - [x] 6. Moved Document Manager to bottom of ApplicationDetail layout
 - [x] 7. Unresolved comments dashboard already completed (Phase 156)
 - [x] 8. Unit tests passing (25/25 tests)
+
+## Phase 159: Service-type-specific checklist items for Area Legal Checks and Document Verification
+- [x] 1. Research and define which legal checks apply to each of the 7 service types (12 unique check items)
+- [x] 2. Verified VerificationChecklist already uses getLegalRequirements() which is service-type-specific
+- [x] 3. Updated AreaLegalChecklist with SERVICE_LEGAL_CHECKS mapping (4-8 items per service type)
+- [x] 4. VerificationChecklist already shows service-specific document items via getLegalRequirements()
+- [x] 5. Added serviceType prop to AreaLegalChecklist in ApplicationDetail
+- [x] 6. Written 14 unit tests (phase159-legal-checks.test.ts) + updated phase158 test
+- [x] 7. All 578 tests passing (33 test files)

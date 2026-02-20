@@ -88,9 +88,10 @@ describe("Phase 158: Layout restructure - legal checks separated, doc manager at
     const areaLegalPath = path.join(__dirname, "../client/src/components/AreaLegalChecklist.tsx");
     const content = fs.readFileSync(areaLegalPath, "utf-8");
 
-    it("should define exactly 4 legal check items", () => {
+    it("should define service-type-specific legal check items (more than 4 unique items)", () => {
       const matches = content.match(/key: "/g);
-      expect(matches).toHaveLength(4);
+      // Now has 12+ unique legal check items across all service types
+      expect(matches!.length).toBeGreaterThan(4);
     });
 
     it("should include no_overlap check item", () => {

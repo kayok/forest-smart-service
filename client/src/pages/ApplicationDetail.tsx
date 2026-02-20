@@ -215,6 +215,7 @@ export default function ApplicationDetail() {
               <CardContent>
                 <AreaLegalChecklist
                   applicationId={app.id}
+                  serviceType={app.serviceType}
                   applicationStatus={app.status}
                 />
               </CardContent>

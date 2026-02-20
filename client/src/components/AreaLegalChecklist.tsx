@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CheckCircle2, XCircle, Shield, Loader2, ChevronDown, ChevronUp,
-  RotateCcw, MapPin, Lock, Unlock, AlertTriangle,
+  RotateCcw, Lock, Unlock, AlertTriangle,
 } from "lucide-react";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
@@ -19,13 +19,159 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 
-// ─── The 4 legal compliance items (area-related) ───
-const LEGAL_CHECK_ITEMS = [
-  { key: "no_overlap", th: "ตรวจสอบพื้นที่ไม่ทับซ้อนกับพื้นที่อนุรักษ์/เขตอุทยาน", en: "Verify no overlap with conservation/national park areas", required: true, legalRef: "พ.ร.บ.อุทยานแห่งชาติ / พ.ร.บ.สงวนและคุ้มครองสัตว์ป่า" },
-  { key: "no_dispute", th: "ตรวจสอบไม่มีข้อพิพาทกับราษฎรในพื้นที่", en: "Verify no community disputes in the area", required: true, legalRef: "ม.54 พ.ร.บ.ป่าไม้ พ.ศ. 2484" },
-  { key: "area_verified", th: "ตรวจสอบขนาดพื้นที่ตรงตามคำขอ", en: "Verify area size matches application", required: true, legalRef: "กฎกระทรวง พ.ศ. 2558" },
-  { key: "purpose_valid", th: "วัตถุประสงค์การใช้พื้นที่สอดคล้องกับกฎหมาย", en: "Purpose aligns with legal requirements", required: true, legalRef: "" },
-];
+// ─── Legal check item definition ───
+type LegalCheckDef = {
+  key: string;
+  th: string;
+  en: string;
+  required: boolean;
+  legalRef: string;
+};
+
+// ─── All possible legal check items ───
+const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
+  no_overlap: {
+    key: "no_overlap",
+    th: "ตรวจสอบพื้นที่ไม่ทับซ้อนกับพื้นที่อนุรักษ์/เขตอุทยาน",
+    en: "Verify no overlap with conservation/national park areas",
+    required: true,
+    legalRef: "พ.ร.บ.อุทยานแห่งชาติ / พ.ร.บ.สงวนและคุ้มครองสัตว์ป่า",
+  },
+  no_dispute: {
+    key: "no_dispute",
+    th: "ตรวจสอบไม่มีข้อพิพาทกับราษฎรในพื้นที่",
+    en: "Verify no community disputes in the area",
+    required: true,
+    legalRef: "ม.54 พ.ร.บ.ป่าไม้ พ.ศ. 2484",
+  },
+  area_verified: {
+    key: "area_verified",
+    th: "ตรวจสอบขนาดพื้นที่ตรงตามคำขอ",
+    en: "Verify area size matches application",
+    required: true,
+    legalRef: "กฎกระทรวง พ.ศ. 2558",
+  },
+  purpose_valid: {
+    key: "purpose_valid",
+    th: "วัตถุประสงค์การใช้พื้นที่สอดคล้องกับกฎหมาย",
+    en: "Purpose aligns with legal requirements",
+    required: true,
+    legalRef: "", // set dynamically per service type
+  },
+  forest_reserve_boundary: {
+    key: "forest_reserve_boundary",
+    th: "ตรวจสอบพื้นที่อยู่ในเขตป่าสงวนแห่งชาติ",
+    en: "Verify area is within National Reserved Forest boundary",
+    required: true,
+    legalRef: "พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507",
+  },
+  watershed_class: {
+    key: "watershed_class",
+    th: "ตรวจสอบชั้นคุณภาพลุ่มน้ำ",
+    en: "Verify watershed classification",
+    required: true,
+    legalRef: "มติ ครม. ชั้นคุณภาพลุ่มน้ำ",
+  },
+  local_authority_consent: {
+    key: "local_authority_consent",
+    th: "ตรวจสอบความยินยอมจากผู้ปกครองท้องที่ (กำนัน/ผู้ใหญ่บ้าน)",
+    en: "Verify local authority consent (village head/sub-district head)",
+    required: true,
+    legalRef: "กฎกระทรวง พ.ศ. 2558 ข้อ 7",
+  },
+  env_zone_check: {
+    key: "env_zone_check",
+    th: "ตรวจสอบเขตพื้นที่สิ่งแวดล้อม (Zone C / ลุ่มน้ำชั้น 1)",
+    en: "Verify environmental zone (Zone C / Watershed Class 1)",
+    required: true,
+    legalRef: "มติ ครม. / Zone C",
+  },
+  eia_required: {
+    key: "eia_required",
+    th: "ตรวจสอบความจำเป็นในการจัดทำ EIA/IEE",
+    en: "Verify EIA/IEE requirement",
+    required: true,
+    legalRef: "พ.ร.บ.สิ่งแวดล้อม พ.ศ. 2535",
+  },
+  research_impact: {
+    key: "research_impact",
+    th: "ตรวจสอบผลกระทบจากการวิจัยต่อระบบนิเวศ",
+    en: "Verify research impact on ecosystem",
+    required: true,
+    legalRef: "ม.17 พ.ร.บ.ป่าสงวนแห่งชาติ",
+  },
+  species_approved: {
+    key: "species_approved",
+    th: "ตรวจสอบชนิดไม้ที่ปลูกเป็นชนิดที่อนุญาต",
+    en: "Verify tree species are approved for planting",
+    required: true,
+    legalRef: "ม.20 พ.ร.บ.ป่าสงวนแห่งชาติ",
+  },
+  cabinet_resolution: {
+    key: "cabinet_resolution",
+    th: "ตรวจสอบมติ ครม./มติคณะกรรมการที่เกี่ยวข้อง",
+    en: "Verify cabinet/committee resolution",
+    required: false,
+    legalRef: "ม.13/1 พ.ร.บ.ป่าสงวนแห่งชาติ",
+  },
+};
+
+// ─── Service-type-specific legal check keys ───
+const SERVICE_LEGAL_CHECKS: Record<string, string[]> = {
+  section_4_1_bangkok: [
+    "no_overlap", "no_dispute", "area_verified", "purpose_valid",
+  ],
+  section_4_1_regional: [
+    "no_overlap", "no_dispute", "area_verified", "purpose_valid", "local_authority_consent",
+  ],
+  section_13_1: [
+    "no_overlap", "forest_reserve_boundary", "area_verified", "purpose_valid",
+    "watershed_class", "cabinet_resolution",
+  ],
+  section_16: [
+    "no_overlap", "no_dispute", "forest_reserve_boundary", "area_verified",
+    "purpose_valid", "watershed_class", "env_zone_check",
+  ],
+  section_17: [
+    "no_overlap", "forest_reserve_boundary", "area_verified",
+    "purpose_valid", "research_impact",
+  ],
+  section_18: [
+    "no_overlap", "no_dispute", "forest_reserve_boundary", "area_verified",
+    "purpose_valid", "watershed_class", "env_zone_check", "eia_required",
+  ],
+  section_20: [
+    "no_overlap", "forest_reserve_boundary", "area_verified",
+    "purpose_valid", "species_approved",
+  ],
+};
+
+// ─── Get legal check items for a specific service type ───
+export function getAreaLegalChecks(serviceType: string): LegalCheckDef[] {
+  const keys = SERVICE_LEGAL_CHECKS[serviceType] || SERVICE_LEGAL_CHECKS["section_4_1_bangkok"];
+  return keys.map(key => {
+    const item = { ...ALL_LEGAL_CHECKS[key] };
+    // Set dynamic legal reference for purpose_valid
+    if (key === "purpose_valid") {
+      if (serviceType.startsWith("section_4")) {
+        item.legalRef = "ม.54 พ.ร.บ.ป่าไม้ พ.ศ. 2484";
+      } else if (serviceType === "section_13_1") {
+        item.legalRef = "ม.13/1 พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507";
+      } else if (serviceType === "section_16") {
+        item.legalRef = "ม.16 พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507";
+      } else if (serviceType === "section_17") {
+        item.legalRef = "ม.17 พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507";
+      } else if (serviceType === "section_18") {
+        item.legalRef = "ม.18 พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507";
+      } else if (serviceType === "section_20") {
+        item.legalRef = "ม.20 พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507";
+      } else {
+        item.legalRef = "พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507";
+      }
+    }
+    return item;
+  });
+}
 
 // Read-only statuses
 const READ_ONLY_STATUSES = ["permit_issued", "rejected", "cancelled", "expired"];
@@ -68,14 +214,9 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
   const [showBatchVerifyConfirm, setShowBatchVerifyConfirm] = useState(false);
   const [batchVerifyRemarks, setBatchVerifyRemarks] = useState("");
 
-  // Build legal ref based on service type
+  // Get service-type-specific legal check items
   const legalItems = useMemo(() => {
-    return LEGAL_CHECK_ITEMS.map(item => ({
-      ...item,
-      legalRef: item.key === "purpose_valid"
-        ? ((serviceType || "").startsWith("section_4") ? "ม.54 พ.ร.บ.ป่าไม้" : "พ.ร.บ.ป่าสงวนแห่งชาติ")
-        : item.legalRef,
-    }));
+    return getAreaLegalChecks(serviceType || "section_4_1_bangkok");
   }, [serviceType]);
 
   // Build init items for the checklist (category = "legal_checks")
@@ -98,11 +239,19 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
     onSuccess: () => refetch(),
   });
 
-  // Auto-initialize if no legal_checks items exist yet
-  const hasInitialized = useMemo(() => {
-    if (!checklistData) return false;
-    return (checklistData as ChecklistItem[]).some(item => item.category === "legal_checks");
-  }, [checklistData]);
+  // Check if legal_checks items exist AND match the expected keys for this service type
+  const { hasInitialized, needsReinit } = useMemo(() => {
+    if (!checklistData) return { hasInitialized: false, needsReinit: false };
+    const existingLegalItems = (checklistData as ChecklistItem[]).filter(item => item.category === "legal_checks");
+    if (existingLegalItems.length === 0) return { hasInitialized: false, needsReinit: false };
+    
+    // Check if the existing items match the expected keys for this service type
+    const existingKeys = new Set(existingLegalItems.map(item => item.checkItemKey));
+    const expectedKeys = legalItems.map(item => item.key);
+    const allMatch = expectedKeys.every(key => existingKeys.has(key)) && existingKeys.size === expectedKeys.length;
+    
+    return { hasInitialized: true, needsReinit: !allMatch };
+  }, [checklistData, legalItems]);
 
   // Initialize legal check items if they don't exist
   const needsInit = checklistData && !hasInitialized && !initializeMutation.isPending;
@@ -140,11 +289,13 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
     },
   });
 
-  // Filter only legal_checks items
+  // Filter only legal_checks items that match expected keys for this service type
   const legalCheckItems = useMemo(() => {
     if (!checklistData) return [];
-    return (checklistData as ChecklistItem[]).filter(item => item.category === "legal_checks");
-  }, [checklistData]);
+    const expectedKeys = new Set(legalItems.map(item => item.key));
+    return (checklistData as ChecklistItem[])
+      .filter(item => item.category === "legal_checks" && expectedKeys.has(item.checkItemKey));
+  }, [checklistData, legalItems]);
 
   const stats = useMemo(() => {
     const total = legalCheckItems.length;
@@ -176,6 +327,12 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
       </div>
     );
   }
+
+  // Show service type badge
+  const serviceLabel = serviceType ? (
+    serviceType.startsWith("section_4") ? (isTh ? "พ.ร.บ.ป่าไม้" : "Forest Act")
+    : (isTh ? "พ.ร.บ.ป่าสงวนแห่งชาติ" : "National Reserved Forest Act")
+  ) : "";
 
   return (
     <div className="space-y-3">
@@ -209,11 +366,24 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
         </div>
       )}
 
+      {/* Reinit notice if service type changed */}
+      {needsReinit && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs bg-yellow-50 border border-yellow-200 text-yellow-700">
+          <AlertTriangle className="h-3.5 w-3.5" />
+          <span>{isTh ? "รายการตรวจสอบอาจไม่ตรงกับประเภทบริการปัจจุบัน" : "Checklist items may not match current service type"}</span>
+        </div>
+      )}
+
       {/* Header with stats */}
       <div className="flex items-center justify-between">
         <button onClick={() => setExpanded(!expanded)} className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900">
           <Shield className="h-4 w-4 text-indigo-600" />
           <span>{isTh ? "การตรวจสอบตามกฎหมาย" : "Legal Compliance Checks"}</span>
+          {serviceLabel && (
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-normal text-indigo-600 border-indigo-200">
+              {serviceLabel}
+            </Badge>
+          )}
           <div className="flex items-center gap-1 ml-1">
             {stats.passed > 0 && (
               <Badge className="text-[10px] px-1.5 py-0 h-4 bg-green-100 text-green-700 border-green-200">
@@ -242,6 +412,15 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
           </Button>
         )}
       </div>
+
+      {/* Items count label */}
+      {expanded && legalCheckItems.length > 0 && (
+        <p className="text-[11px] text-gray-400 ml-6">
+          {isTh
+            ? `รายการตรวจสอบ ${legalCheckItems.length} ข้อ สำหรับประเภทบริการนี้`
+            : `${legalCheckItems.length} check items for this service type`}
+        </p>
+      )}
 
       {/* Items list */}
       {expanded && (
@@ -291,6 +470,11 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
                       {legalInfo?.required && (
                         <Badge variant="destructive" className="text-[10px] px-1 py-0 h-4">
                           {isTh ? "จำเป็น" : "Required"}
+                        </Badge>
+                      )}
+                      {legalInfo && !legalInfo.required && (
+                        <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
+                          {isTh ? "ถ้ามี" : "If applicable"}
                         </Badge>
                       )}
                     </div>
