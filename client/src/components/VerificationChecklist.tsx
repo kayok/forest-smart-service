@@ -354,12 +354,16 @@ export function VerificationChecklist({
       </div>
 
       {/* Category sections */}
-      {Object.entries(groupedItems).map(([category, items]) => {
+      {(() => {
+        let runningNumber = 0;
+        return Object.entries(groupedItems).map(([category, items]) => {
         const isExpanded = expandedCategories.has(category);
         const catLabel = CATEGORY_LABELS[category] || { th: category, en: category };
         const catPassed = items.filter((i) => i.status === "passed").length;
         const catFailed = items.filter((i) => i.status === "failed").length;
         const catPending = items.filter((i) => i.status === "pending").length;
+        const categoryStartNumber = runningNumber;
+        runningNumber += items.length;
 
         return (
           <div key={category} className="border rounded-lg overflow-hidden">
@@ -395,7 +399,8 @@ export function VerificationChecklist({
             {/* Items */}
             {isExpanded && (
               <div className="divide-y">
-                {items.map((item) => {
+                {items.map((item, itemIndex) => {
+                  const itemNumber = categoryStartNumber + itemIndex + 1;
                   const legalInfo = findLegalInfo(item.checkItemKey);
                   const isActive = activeItemId === item.id;
                   const isVerified = item.status !== "pending";
@@ -414,6 +419,15 @@ export function VerificationChecklist({
                       }`}
                     >
                       <div className="flex items-start gap-3">
+                        {/* Number */}
+                        <div className="shrink-0 mt-0.5 w-6 h-5 flex items-center justify-center">
+                          <span className={`text-xs font-semibold ${
+                            item.status === "passed" ? "text-green-600" :
+                            item.status === "failed" ? "text-red-500" :
+                            "text-gray-400"
+                          }`}>{itemNumber}.</span>
+                        </div>
+
                         {/* Status icon */}
                         <div className="shrink-0 mt-0.5">
                           {item.status === "passed" ? (
@@ -575,7 +589,8 @@ export function VerificationChecklist({
             )}
           </div>
         );
-      })}
+      });
+      })()}
 
       {/* Summary */}
       {allPassed && (

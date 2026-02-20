@@ -1137,3 +1137,7 @@
 - [x] 3. Officers can check/verify documents directly from the detail view
 - [x] 4. Unit tests (11 checklist tests passing)
 - [x] 5. Sync to GitHub (via checkpoint save)
+
+## Phase 137: Add sequential numbering to verification checklist items
+- [x] 1. Add running number in front of each checklist item across all categories
+- [x] 2. Verify in browser and save checkpoint
