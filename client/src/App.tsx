@@ -33,6 +33,7 @@ import Announcements from "./pages/Announcements";
 import InspectionReport from "./pages/InspectionReport";
 import AutoAssign from "./pages/AutoAssign";
 import SLAMonitor from "./pages/SLAMonitor";
+import VerificationStatsDashboard from "./pages/VerificationStatsDashboard";
 import MyTemplates from "./pages/MyTemplates";
 import BatchVerify from "./pages/BatchVerify";
 import OfficerPerformance from "./pages/OfficerPerformance";
@@ -115,6 +116,7 @@ function Router() {
       <Route path={"/officer/performance"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/officer/canned-responses"}>{() => <OfficerRoute component={CannedResponses} />}</Route>
       <Route path={"/officer/scheduled-reports"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
+      <Route path={"/officer/verification-stats"}>{() => <OfficerRoute component={VerificationStatsDashboard} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

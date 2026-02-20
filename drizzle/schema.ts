@@ -503,3 +503,22 @@ export const verificationChecklistItems = mysqlTable("verification_checklist_ite
 });
 export type VerificationChecklistItem = typeof verificationChecklistItems.$inferSelect;
 export type InsertVerificationChecklistItem = typeof verificationChecklistItems.$inferInsert;
+
+// ─── Document Comments / Annotations ───
+export const documentComments = mysqlTable("document_comments", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  documentId: int("documentId").notNull(), // references applicationDocuments.id
+  userId: int("userId").notNull(),
+  userName: varchar("userName", { length: 255 }).notNull(),
+  userRole: varchar("userRole", { length: 100 }),
+  content: text("content").notNull(),
+  commentType: mysqlEnum("commentType", ["note", "revision_request", "approval_note", "rejection_reason"]).default("note").notNull(),
+  isResolved: boolean("isResolved").default(false).notNull(),
+  resolvedBy: int("resolvedBy"),
+  resolvedAt: timestamp("resolvedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type DocumentComment = typeof documentComments.$inferSelect;
+export type InsertDocumentComment = typeof documentComments.$inferInsert;

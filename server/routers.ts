@@ -58,6 +58,8 @@ import {
   getAuditLogsByResource, getAuditLogsByUser,
   getChecklistForApplication, initializeChecklist, updateChecklistItem, batchUpdateChecklistItems,
   resetChecklistItem, batchResetChecklistItems,
+  getDocumentComments, getCommentsByApplication, addDocumentComment, resolveDocumentComment, deleteDocumentComment,
+  getDocumentVerificationStats,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2281,6 +2283,107 @@ export const appRouter = router({
         resetByName: ctx.user.name || "Unknown",
         resetReason: input.reason,
       });
+    }),
+  }),
+
+  // ─── Document Comments ───
+  documentComment: router({
+    list: protectedProcedure
+      .input(z.object({ documentId: z.number() }))
+      .query(async ({ input }) => {
+        return getDocumentComments(input.documentId);
+      }),
+
+    listByApplication: protectedProcedure
+      .input(z.object({ applicationId: z.number() }))
+      .query(async ({ input }) => {
+        return getCommentsByApplication(input.applicationId);
+      }),
+
+    add: protectedProcedure
+      .input(z.object({
+        applicationId: z.number(),
+        documentId: z.number(),
+        content: z.string().min(1),
+        commentType: z.enum(["note", "revision_request", "approval_note", "rejection_reason"]).default("note"),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const id = await addDocumentComment({
+          applicationId: input.applicationId,
+          documentId: input.documentId,
+          userId: ctx.user.id,
+          userName: ctx.user.name || "Unknown",
+          userRole: ctx.user.role || "officer",
+          content: input.content,
+          commentType: input.commentType,
+        });
+        return { id };
+      }),
+
+    resolve: protectedProcedure
+      .input(z.object({ commentId: z.number() }))
+      .mutation(async ({ input, ctx }) => {
+        await resolveDocumentComment(input.commentId, ctx.user.id);
+        return { success: true };
+      }),
+
+    delete: protectedProcedure
+      .input(z.object({ commentId: z.number() }))
+      .mutation(async ({ input }) => {
+        await deleteDocumentComment(input.commentId);
+        return { success: true };
+      }),
+  }),
+
+  // ─── Verification Stats ───
+  verificationStats: router({
+    summary: protectedProcedure.query(async () => {
+      const allItems = await getDocumentVerificationStats();
+      const total = allItems.length;
+      const passed = allItems.filter(i => i.status === "passed").length;
+      const failed = allItems.filter(i => i.status === "failed").length;
+      const pending = allItems.filter(i => i.status === "pending").length;
+
+      // Group by month
+      const monthlyStats: Record<string, { passed: number; failed: number; pending: number; total: number }> = {};
+      allItems.forEach(item => {
+        const date = item.reviewedAt || item.createdAt;
+        const monthKey = new Date(date).toISOString().slice(0, 7); // YYYY-MM
+        if (!monthlyStats[monthKey]) monthlyStats[monthKey] = { passed: 0, failed: 0, pending: 0, total: 0 };
+        monthlyStats[monthKey].total++;
+        if (item.status === "passed") monthlyStats[monthKey].passed++;
+        else if (item.status === "failed") monthlyStats[monthKey].failed++;
+        else monthlyStats[monthKey].pending++;
+      });
+
+      // Group by category
+      const categoryStats: Record<string, { passed: number; failed: number; pending: number; total: number }> = {};
+      allItems.forEach(item => {
+        const cat = item.category;
+        if (!categoryStats[cat]) categoryStats[cat] = { passed: 0, failed: 0, pending: 0, total: 0 };
+        categoryStats[cat].total++;
+        if (item.status === "passed") categoryStats[cat].passed++;
+        else if (item.status === "failed") categoryStats[cat].failed++;
+        else categoryStats[cat].pending++;
+      });
+
+      // Average review time (for items that have been reviewed)
+      const reviewedItems = allItems.filter(i => i.reviewedAt && i.createdAt);
+      let avgReviewTimeMs = 0;
+      if (reviewedItems.length > 0) {
+        const totalMs = reviewedItems.reduce((sum, item) => {
+          return sum + (new Date(item.reviewedAt!).getTime() - new Date(item.createdAt).getTime());
+        }, 0);
+        avgReviewTimeMs = totalMs / reviewedItems.length;
+      }
+
+      return {
+        total, passed, failed, pending,
+        passRate: total > 0 ? Math.round((passed / total) * 100) : 0,
+        avgReviewTimeHours: Math.round(avgReviewTimeMs / (1000 * 60 * 60) * 10) / 10,
+        monthlyStats: Object.entries(monthlyStats).sort(([a], [b]) => a.localeCompare(b)).map(([month, stats]) => ({ month, ...stats })),
+        categoryStats: Object.entries(categoryStats).map(([category, stats]) => ({ category, ...stats })),
+      };
     }),
   }),
 });

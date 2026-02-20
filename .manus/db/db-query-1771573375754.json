@@ -1,0 +1,26 @@
+{
+  "query": "SELECT id, status FROM applications WHERE status = 'permit_issued' LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, status FROM applications WHERE status = 'permit_issued' LIMIT 5;",
+  "rows": [
+    {
+      "id": "145",
+      "status": "permit_issued"
+    },
+    {
+      "id": "146",
+      "status": "permit_issued"
+    },
+    {
+      "id": "147",
+      "status": "permit_issued"
+    },
+    {
+      "id": "148",
+      "status": "permit_issued"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tstatus\n145\tpermit_issued\n146\tpermit_issued\n147\tpermit_issued\n148\tpermit_issued\n",
+  "stderr": "",
+  "execution_time_ms": 1512
+}

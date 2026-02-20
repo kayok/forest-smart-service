@@ -186,6 +186,7 @@ export default function ApplicationDetail() {
                   serviceType={app.serviceType}
                   applicantType={app.applicantType || "individual"}
                   areaSize={app.areaSize ? Number(app.areaSize) : undefined}
+                  applicationStatus={app.status}
                 />
               </CardContent>
             </Card>

@@ -53,9 +53,13 @@ type VerificationChecklistProps = {
   serviceType: string;
   applicantType?: string;
   areaSize?: number;
+  applicationStatus?: string;
   onCompletionChange?: (allPassed: boolean, stats: { total: number; passed: number; failed: number; pending: number }) => void;
   onViewDetails?: () => void;
 };
+
+// Statuses where verification is locked (read-only)
+const READ_ONLY_STATUSES = ["permit_issued", "rejected", "cancelled", "expired"];
 
 // ─── Category labels ───
 const CATEGORY_LABELS: Record<string, { th: string; en: string }> = {
@@ -86,11 +90,13 @@ export function VerificationChecklist({
   serviceType,
   applicantType,
   areaSize,
+  applicationStatus,
   onCompletionChange,
   onViewDetails,
 }: VerificationChecklistProps) {
   const { t, language } = useI18n();
   const isTh = language === "th";
+  const isReadOnly = READ_ONLY_STATUSES.includes(applicationStatus || "");
 
   // State
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(["identity_docs", "service_docs", "env_docs", "legal_checks"]));
@@ -107,6 +113,9 @@ export function VerificationChecklist({
   const [showBatchVerifyConfirm, setShowBatchVerifyConfirm] = useState(false);
   const [batchVerifyRemarks, setBatchVerifyRemarks] = useState("");
   const [versionHistoryDoc, setVersionHistoryDoc] = useState<{ applicationId: number; documentType: string; fileName: string } | null>(null);
+  const [commentDoc, setCommentDoc] = useState<{ documentId: number; fileName: string } | null>(null);
+  const [newComment, setNewComment] = useState("");
+  const [commentType, setCommentType] = useState<"note" | "revision_request" | "approval_note" | "rejection_reason">("note");
 
   // Get legal requirements to build checklist items
   const legalSections = useMemo(
@@ -230,6 +239,26 @@ export function VerificationChecklist({
     }
     return false;
   }, [uploadedDocTypes]);
+
+  // Comment mutations
+  const addCommentMutation = trpc.documentComment.add.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "เพิ่มความคิดเห็นแล้ว" : "Comment added");
+      setNewComment("");
+      setCommentType("note");
+      commentsRefetch();
+    },
+  });
+  const resolveCommentMutation = trpc.documentComment.resolve.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "แก้ไขแล้ว" : "Resolved");
+      commentsRefetch();
+    },
+  });
+  const { data: allComments, refetch: commentsRefetch } = trpc.documentComment.listByApplication.useQuery(
+    { applicationId },
+    { enabled: !!applicationId }
+  );
 
   const { data: checklistItems, isLoading, refetch } = trpc.checklist.get.useQuery(
     { applicationId },
@@ -496,7 +525,7 @@ export function VerificationChecklist({
           <Badge variant="outline" className="text-[10px] bg-gray-100 text-gray-600 border-gray-300">
             {isTh ? "รอตรวจ" : "Pending"}: {stats.pending}
           </Badge>
-          {batchVerifiableItems.length > 0 && (
+          {!isReadOnly && batchVerifiableItems.length > 0 && (
             <Button
               size="sm"
               className="h-6 text-[10px] bg-green-600 hover:bg-green-700 text-white ml-auto"
@@ -507,6 +536,14 @@ export function VerificationChecklist({
             </Button>
           )}
         </div>
+        {isReadOnly && (
+          <div className="bg-amber-50 border border-amber-200 rounded-md px-3 py-2 flex items-center gap-2 mt-2">
+            <Shield className="h-4 w-4 text-amber-600 shrink-0" />
+            <p className="text-xs text-amber-700">
+              {isTh ? "คำขอนี้ออกใบอนุญาตแล้ว สามารถเรียกดูเอกสารได้เพียงอย่างเดียว" : "This application has been finalized. Documents are view-only."}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Category sections */}
@@ -624,83 +661,100 @@ export function VerificationChecklist({
                                 {matchingDocs.map((doc) => (
                                   <div
                                     key={doc.id}
-                                    className="flex items-center gap-2 bg-blue-50/70 dark:bg-blue-950/30 rounded-md px-2 py-1.5 border border-blue-100 dark:border-blue-900 group"
+                                    className="bg-blue-50/70 dark:bg-blue-950/30 rounded-lg px-3 py-2 border border-blue-100 dark:border-blue-900"
                                   >
-                                    <Paperclip className="h-3 w-3 text-blue-500 shrink-0" />
-                                    <span className="text-[11px] text-blue-800 dark:text-blue-300 truncate flex-1" title={doc.fileName}>
-                                      {doc.fileName}
-                                    </span>
-                                    {doc.fileSize && (
-                                      <span className="text-[10px] text-blue-400 dark:text-blue-500 shrink-0">
-                                        {formatFileSize(doc.fileSize)}
+                                    {/* File info row */}
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <FileIcon className="h-4 w-4 text-blue-500 shrink-0" />
+                                      <span className="text-xs text-blue-800 dark:text-blue-300 truncate flex-1 font-medium" title={doc.fileName}>
+                                        {doc.fileName}
                                       </span>
-                                    )}
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-6 px-1.5 text-[10px] text-blue-600 hover:text-blue-800 hover:bg-blue-100"
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setPreviewDocUrl(doc.fileUrl);
-                                        setPreviewDocName(doc.fileName);
-                                      }}
-                                      title={isTh ? "ดูตัวอย่าง" : "Preview"}
-                                    >
-                                      <Eye className="h-3 w-3 mr-0.5" />
-                                      {isTh ? "ดู" : "View"}
-                                    </Button>
-                                    <a
-                                      href={doc.fileUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="shrink-0"
-                                      title={isTh ? "เปิดในแท็บใหม่" : "Open in new tab"}
-                                    >
+                                      {doc.fileSize && (
+                                        <span className="text-[10px] text-blue-400 dark:text-blue-500 shrink-0 bg-blue-100 dark:bg-blue-900 px-1.5 py-0.5 rounded">
+                                          {formatFileSize(doc.fileSize)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {/* Action buttons row */}
+                                    <div className="flex items-center gap-1 mt-1.5 flex-wrap">
                                       <Button
                                         size="sm"
-                                        variant="ghost"
-                                        className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-100"
+                                        variant="outline"
+                                        className="h-6 px-2 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-100 bg-white/80"
                                         type="button"
-                                        onClick={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setPreviewDocUrl(doc.fileUrl);
+                                          setPreviewDocName(doc.fileName);
+                                        }}
+                                        title={isTh ? "ดูตัวอย่าง" : "Preview"}
                                       >
-                                        <ExternalLink className="h-3 w-3" />
+                                        <Eye className="h-3 w-3 mr-1" />
+                                        {isTh ? "ดูตัวอย่าง" : "Preview"}
                                       </Button>
-                                    </a>
-                                    <a
-                                      href={doc.fileUrl}
-                                      download={doc.fileName}
-                                      className="shrink-0"
-                                      title={isTh ? "ดาวน์โหลด" : "Download"}
-                                    >
+                                      <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 px-2 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-100 bg-white/80"
+                                          type="button"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <ExternalLink className="h-3 w-3 mr-1" />
+                                          {isTh ? "เปิด" : "Open"}
+                                        </Button>
+                                      </a>
+                                      <a href={doc.fileUrl} download={doc.fileName} className="shrink-0">
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 px-2 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-100 bg-white/80"
+                                          type="button"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <Download className="h-3 w-3 mr-1" />
+                                          {isTh ? "ดาวน์โหลด" : "Download"}
+                                        </Button>
+                                      </a>
                                       <Button
                                         size="sm"
-                                        variant="ghost"
-                                        className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-100"
+                                        variant="outline"
+                                        className="h-6 px-2 text-[10px] text-purple-700 border-purple-200 hover:bg-purple-100 bg-white/80"
                                         type="button"
-                                        onClick={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setVersionHistoryDoc({
+                                            applicationId,
+                                            documentType: doc.documentType,
+                                            fileName: doc.fileName,
+                                          });
+                                        }}
+                                        title={isTh ? "ประวัติเวอร์ชัน" : "Version History"}
                                       >
-                                        <Download className="h-3 w-3" />
+                                        <History className="h-3 w-3 mr-1" />
+                                        {isTh ? "ประวัติ" : "History"}
                                       </Button>
-                                    </a>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-6 px-1.5 text-[10px] text-purple-600 hover:text-purple-800 hover:bg-purple-100"
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setVersionHistoryDoc({
-                                          applicationId,
-                                          documentType: doc.documentType,
-                                          fileName: doc.fileName,
-                                        });
-                                      }}
-                                      title={isTh ? "ประวัติเวอร์ชัน" : "Version History"}
-                                    >
-                                      <History className="h-3 w-3 mr-0.5" />
-                                      {isTh ? "ประวัติ" : "History"}
-                                    </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-6 px-2 text-[10px] text-amber-700 border-amber-200 hover:bg-amber-100 bg-white/80"
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setCommentDoc({ documentId: doc.id, fileName: doc.fileName });
+                                        }}
+                                        title={isTh ? "ความคิดเห็น" : "Comments"}
+                                      >
+                                        <MessageSquare className="h-3 w-3 mr-1" />
+                                        {isTh ? "ความเห็น" : "Comment"}
+                                        {(() => {
+                                          const docComments = allComments?.filter(c => c.documentId === doc.id && !c.isResolved) || [];
+                                          return docComments.length > 0 ? (
+                                            <span className="ml-1 bg-amber-600 text-white rounded-full px-1 text-[9px] min-w-[14px] text-center">{docComments.length}</span>
+                                          ) : null;
+                                        })()}
+                                      </Button>
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -792,6 +846,25 @@ export function VerificationChecklist({
 
                         {/* Action button */}
                         <div className="shrink-0 flex items-center gap-1">
+                          {isReadOnly ? (
+                            /* Read-only mode: show status badge only, no action buttons */
+                            item.status === "passed" ? (
+                              <Badge className="text-[10px] bg-green-100 text-green-700 border-green-200">
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                {isTh ? "ตรวจผ่านแล้ว" : "Passed"}
+                              </Badge>
+                            ) : item.status === "failed" ? (
+                              <Badge className="text-[10px] bg-red-100 text-red-700 border-red-200">
+                                <XCircle className="h-3 w-3 mr-1" />
+                                {isTh ? "ไม่ผ่าน" : "Failed"}
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-[10px]">
+                                {isTh ? "รอตรวจ" : "Pending"}
+                              </Badge>
+                            )
+                          ) : (
+                          <>
                           {!isVerified && !isActive && (() => {
                             const docAvailable = hasUploadedDoc(item.checkItemKey, item.category);
                             return docAvailable ? (
@@ -858,6 +931,8 @@ export function VerificationChecklist({
                                 </Button>
                               )}
                             </div>
+                          )}
+                          </>
                           )}
                         </div>
                       </div>
@@ -1145,6 +1220,34 @@ export function VerificationChecklist({
           {versionHistoryDoc && <VersionHistoryContent {...versionHistoryDoc} isTh={isTh} />}
         </DialogContent>
       </Dialog>
+
+      {/* Comment/Annotation Dialog */}
+      <Dialog open={!!commentDoc} onOpenChange={(open) => { if (!open) { setCommentDoc(null); setNewComment(""); } }}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <MessageSquare className="h-5 w-5 text-amber-600" />
+              {isTh ? "ความคิดเห็น / บันทึก" : "Comments / Notes"}
+            </DialogTitle>
+            <p className="text-xs text-gray-500 truncate">{commentDoc?.fileName}</p>
+          </DialogHeader>
+          {commentDoc && (
+            <DocumentCommentsContent
+              documentId={commentDoc.documentId}
+              applicationId={applicationId}
+              isTh={isTh}
+              isReadOnly={isReadOnly}
+              newComment={newComment}
+              setNewComment={setNewComment}
+              commentType={commentType}
+              setCommentType={setCommentType}
+              addCommentMutation={addCommentMutation}
+              resolveCommentMutation={resolveCommentMutation}
+              allComments={allComments}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1238,6 +1341,181 @@ function VersionHistoryContent({ applicationId, documentType, fileName, isTh }: 
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+
+// Separate component for document comments
+function DocumentCommentsContent({
+  documentId, applicationId, isTh, isReadOnly,
+  newComment, setNewComment, commentType, setCommentType,
+  addCommentMutation, resolveCommentMutation, allComments,
+}: {
+  documentId: number;
+  applicationId: number;
+  isTh: boolean;
+  isReadOnly: boolean;
+  newComment: string;
+  setNewComment: (v: string) => void;
+  commentType: "note" | "revision_request" | "approval_note" | "rejection_reason";
+  setCommentType: (v: "note" | "revision_request" | "approval_note" | "rejection_reason") => void;
+  addCommentMutation: any;
+  resolveCommentMutation: any;
+  allComments: any[] | undefined;
+}) {
+  const docComments = allComments?.filter(c => c.documentId === documentId) || [];
+  const unresolvedComments = docComments.filter(c => !c.isResolved);
+  const resolvedComments = docComments.filter(c => c.isResolved);
+
+  const COMMENT_TYPE_LABELS: Record<string, { th: string; en: string; color: string }> = {
+    note: { th: "บันทึก", en: "Note", color: "bg-blue-100 text-blue-700" },
+    revision_request: { th: "ขอแก้ไข", en: "Revision Request", color: "bg-orange-100 text-orange-700" },
+    approval_note: { th: "บันทึกอนุมัติ", en: "Approval Note", color: "bg-green-100 text-green-700" },
+    rejection_reason: { th: "เหตุผลปฏิเสธ", en: "Rejection Reason", color: "bg-red-100 text-red-700" },
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Add new comment form */}
+      {!isReadOnly && (
+        <div className="border rounded-lg p-3 bg-gray-50/50 space-y-3">
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-medium text-gray-600">{isTh ? "ประเภท:" : "Type:"}</label>
+            <div className="flex gap-1 flex-wrap">
+              {Object.entries(COMMENT_TYPE_LABELS).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all ${
+                    commentType === key
+                      ? `${label.color} border-current ring-1 ring-current/30`
+                      : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
+                  }`}
+                  onClick={() => setCommentType(key as any)}
+                >
+                  {isTh ? label.th : label.en}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Textarea
+            value={newComment}
+            onChange={(e) => setNewComment(e.target.value)}
+            placeholder={isTh ? "พิมพ์ความคิดเห็นหรือบันทึก..." : "Type a comment or note..."}
+            className="text-sm min-h-[60px] resize-none"
+          />
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white"
+              disabled={!newComment.trim() || addCommentMutation.isPending}
+              onClick={() => {
+                addCommentMutation.mutate({
+                  applicationId,
+                  documentId,
+                  content: newComment.trim(),
+                  commentType,
+                });
+              }}
+            >
+              {addCommentMutation.isPending ? (
+                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+              ) : (
+                <MessageSquare className="h-3 w-3 mr-1" />
+              )}
+              {isTh ? "เพิ่มความเห็น" : "Add Comment"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Unresolved comments */}
+      {unresolvedComments.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-xs font-semibold text-gray-600 flex items-center gap-1">
+            <AlertTriangle className="h-3 w-3 text-amber-500" />
+            {isTh ? `รอดำเนินการ (${unresolvedComments.length})` : `Pending (${unresolvedComments.length})`}
+          </h4>
+          {unresolvedComments.map((comment: any) => {
+            const typeLabel = COMMENT_TYPE_LABELS[comment.commentType] || COMMENT_TYPE_LABELS.note;
+            return (
+              <div key={comment.id} className="border rounded-lg p-3 bg-white space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${typeLabel.color}`}>
+                      {isTh ? typeLabel.th : typeLabel.en}
+                    </span>
+                    <span className="text-xs font-medium text-gray-700">{comment.userName}</span>
+                    <span className="text-[10px] text-gray-400">
+                      {new Date(comment.createdAt).toLocaleString(isTh ? "th-TH" : "en-US", {
+                        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+                      })}
+                    </span>
+                  </div>
+                  {!isReadOnly && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-[10px] text-green-600 hover:bg-green-50 shrink-0"
+                      onClick={() => resolveCommentMutation.mutate({ commentId: comment.id })}
+                      disabled={resolveCommentMutation.isPending}
+                    >
+                      <CheckCircle2 className="h-3 w-3 mr-1" />
+                      {isTh ? "แก้ไขแล้ว" : "Resolve"}
+                    </Button>
+                  )}
+                </div>
+                <p className="text-sm text-gray-700 whitespace-pre-wrap">{comment.content}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Resolved comments */}
+      {resolvedComments.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-xs font-semibold text-gray-400 flex items-center gap-1">
+            <CheckCircle2 className="h-3 w-3 text-green-400" />
+            {isTh ? `แก้ไขแล้ว (${resolvedComments.length})` : `Resolved (${resolvedComments.length})`}
+          </h4>
+          {resolvedComments.map((comment: any) => {
+            const typeLabel = COMMENT_TYPE_LABELS[comment.commentType] || COMMENT_TYPE_LABELS.note;
+            return (
+              <div key={comment.id} className="border rounded-lg p-3 bg-gray-50/50 space-y-2 opacity-60">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${typeLabel.color} opacity-70`}>
+                    {isTh ? typeLabel.th : typeLabel.en}
+                  </span>
+                  <span className="text-xs font-medium text-gray-500">{comment.userName}</span>
+                  <span className="text-[10px] text-gray-400">
+                    {new Date(comment.createdAt).toLocaleString(isTh ? "th-TH" : "en-US", {
+                      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+                    })}
+                  </span>
+                  <span className="text-[10px] text-green-500 flex items-center gap-0.5">
+                    <CheckCircle2 className="h-2.5 w-2.5" />
+                    {isTh ? "แก้ไขแล้ว" : "Resolved"}
+                  </span>
+                </div>
+                <p className="text-sm text-gray-500 whitespace-pre-wrap line-through">{comment.content}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {docComments.length === 0 && (
+        <div className="text-center py-6 text-gray-400">
+          <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-30" />
+          <p className="text-sm">{isTh ? "ยังไม่มีความคิดเห็น" : "No comments yet"}</p>
+          {!isReadOnly && (
+            <p className="text-xs mt-1">{isTh ? "เพิ่มความคิดเห็นหรือบันทึกจุดที่ต้องแก้ไข" : "Add a comment or note for revision"}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

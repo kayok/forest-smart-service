@@ -6,8 +6,9 @@ import {
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
   faqCategories, faqEntries, chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
+  documentComments,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
-  type InsertVerificationChecklistItem,
+  type InsertVerificationChecklistItem, type InsertDocumentComment,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -2093,4 +2094,46 @@ export async function batchResetChecklistItems(
       .where(eq(verificationChecklistItems.id, id));
   }
   return ids;
+}
+
+
+// ─── Document Comments ───
+export async function getDocumentComments(documentId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(documentComments).where(eq(documentComments.documentId, documentId)).orderBy(desc(documentComments.createdAt));
+}
+
+export async function getCommentsByApplication(applicationId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(documentComments).where(eq(documentComments.applicationId, applicationId)).orderBy(desc(documentComments.createdAt));
+}
+
+export async function addDocumentComment(data: InsertDocumentComment) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [result] = await db.insert(documentComments).values(data);
+  return result.insertId;
+}
+
+export async function resolveDocumentComment(commentId: number, resolvedBy: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(documentComments)
+    .set({ isResolved: true, resolvedBy, resolvedAt: new Date() })
+    .where(eq(documentComments.id, commentId));
+}
+
+export async function deleteDocumentComment(commentId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(documentComments).where(eq(documentComments.id, commentId));
+}
+
+// ─── Document Verification Stats ───
+export async function getDocumentVerificationStats() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(verificationChecklistItems);
 }

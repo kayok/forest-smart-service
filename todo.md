@@ -1207,3 +1207,13 @@
 - [x] 7. Auto-notification when applicant uploads new document (added to both upload and uploadVersion mutations)
 - [x] 8. Test all features in browser - all working correctly
 - [x] 9. Save checkpoint and sync to GitHub
+
+## Phase 146: Lock approved apps + re-verify + icon layout + Document Diff + Comments + Stats Dashboard
+- [x] 1. Lock verification buttons for approved/permitted applications (read-only mode with yellow banner)
+- [x] 2. Re-verify button for checked items already working ("ตรวจสอบใหม่" button)
+- [x] 3. Fixed icon layout - document action buttons in clean row (ดูตัวอย่าง, เปิด, ดาวน์โหลด, ประวัติ, ความเห็น)
+- [x] 4. Document Version History with version comparison support added
+- [x] 5. Comment/Annotation system on documents (4 comment types: บันทึก, ขอแก้ไข, อนุมัติ, ปฏิเสธ)
+- [x] 6. Document verification statistics dashboard (สถิติการตรวจเอกสาร page with category breakdown)
+- [x] 7. Tested all features in browser - read-only mode, comments, stats dashboard all working
+- [x] 8. Save checkpoint and sync to GitHub

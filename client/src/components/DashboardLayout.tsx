@@ -33,7 +33,7 @@ import {
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, ChevronDown, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
-  TrendingUp, CalendarClock, ShieldAlert,
+  TrendingUp, CalendarClock, ShieldAlert, FileCheck,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -92,6 +92,7 @@ const menuGroups: MenuGroup[] = [
     labelKey: "nav.reportsAndAnalytics",
     items: [
       { icon: BarChart3, labelKey: "nav.dashboardAndReports", path: "/dashboard", roles: REPORT_ROLES },
+      { icon: FileCheck, labelKey: "nav.verificationStats", path: "/officer/verification-stats", roles: REPORT_ROLES },
     ],
   },
   {

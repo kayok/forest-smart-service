@@ -1,0 +1,58 @@
+{
+  "query": "SELECT DISTINCT status FROM applications;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT DISTINCT status FROM applications;",
+  "rows": [
+    {
+      "status": "committee_review"
+    },
+    {
+      "status": "payment_completed"
+    },
+    {
+      "status": "cancelled"
+    },
+    {
+      "status": "pending_documents"
+    },
+    {
+      "status": "submitted"
+    },
+    {
+      "status": "rejected"
+    },
+    {
+      "status": "committee_approved"
+    },
+    {
+      "status": "payment_pending"
+    },
+    {
+      "status": "draft"
+    },
+    {
+      "status": "expired"
+    },
+    {
+      "status": "additional_docs_required"
+    },
+    {
+      "status": "permit_issued"
+    },
+    {
+      "status": "under_review"
+    },
+    {
+      "status": "governor_approved"
+    },
+    {
+      "status": "governor_review"
+    },
+    {
+      "status": "officer_approved"
+    }
+  ],
+  "messages": [],
+  "stdout": "status\ncommittee_review\npayment_completed\ncancelled\npending_documents\nsubmitted\nrejected\ncommittee_approved\npayment_pending\ndraft\nexpired\nadditional_docs_required\npermit_issued\nunder_review\ngovernor_approved\ngovernor_review\nofficer_approved\n",
+  "stderr": "",
+  "execution_time_ms": 1508
+}

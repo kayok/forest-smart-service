@@ -141,6 +141,13 @@
       "when": 1771571543852,
       "tag": "0019_naive_clint_barton",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1771572747925,
+      "tag": "0020_silly_mastermind",
+      "breakpoints": true
     }
   ]
 }
