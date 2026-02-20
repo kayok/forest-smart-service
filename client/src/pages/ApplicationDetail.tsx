@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
-  Shield, Eye, ClipboardCheck,
+  Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload,
 } from "lucide-react";
 import { useState } from "react";
 import { ActivityTimeline } from "@/components/ActivityTimeline";
@@ -26,6 +26,8 @@ export default function ApplicationDetail() {
   const backPath = isOfficerView ? "/officer" : "/applications";
   const { user } = useAuth();
   const isOfficer = user?.role ? isOfficerRole(user.role) : false;
+
+  const [docManagerExpanded, setDocManagerExpanded] = useState(false);
 
   const { data: app, isLoading } = trpc.application.getById.useQuery({ id: appId }, { enabled: appId > 0 });
   const { data: workflow } = trpc.application.workflow.useQuery({ applicationId: appId }, { enabled: appId > 0 });
@@ -142,8 +144,32 @@ export default function ApplicationDetail() {
             </CardContent>
           </Card>
 
-          {/* Documents - Enhanced Document Manager */}
-          <DocumentManager applicationId={app.id} />
+          {/* Documents - Enhanced Document Manager (collapsed by default for officers) */}
+          {isOfficerView && isOfficer ? (
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setDocManagerExpanded(!docManagerExpanded)}>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Upload className="h-4 w-4 text-blue-600" />
+                    {language === "th" ? "จัดการเอกสาร (อัปโหลด/ลบ)" : "Document Manager (Upload/Delete)"}
+                  </CardTitle>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-500">
+                      {language === "th" ? (docManagerExpanded ? "ซ่อน" : "แสดง") : (docManagerExpanded ? "Hide" : "Show")}
+                    </span>
+                    {docManagerExpanded ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
+                  </div>
+                </div>
+              </CardHeader>
+              {docManagerExpanded && (
+                <CardContent>
+                  <DocumentManager applicationId={app.id} />
+                </CardContent>
+              )}
+            </Card>
+          ) : (
+            <DocumentManager applicationId={app.id} />
+          )}
 
           {/* Verification Checklist - Officer Only */}
           {isOfficerView && isOfficer && app && (

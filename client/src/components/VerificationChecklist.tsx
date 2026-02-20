@@ -9,7 +9,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Shield, Loader2,
   ChevronDown, ChevronUp, Eye, FileText, User, Calendar,
   MessageSquare, ClipboardCheck, RefreshCw, ExternalLink, RotateCcw, Upload,
-  Download, FileIcon, Paperclip
+  Download, FileIcon, Paperclip, CheckCheck, X as XIcon
 } from "lucide-react";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
@@ -102,6 +102,10 @@ export function VerificationChecklist({
   const [resetReason, setResetReason] = useState("");
   const [showBatchResetConfirm, setShowBatchResetConfirm] = useState(false);
   const [batchResetReason, setBatchResetReason] = useState("");
+  const [previewDocUrl, setPreviewDocUrl] = useState<string | null>(null);
+  const [previewDocName, setPreviewDocName] = useState<string>("");
+  const [showBatchVerifyConfirm, setShowBatchVerifyConfirm] = useState(false);
+  const [batchVerifyRemarks, setBatchVerifyRemarks] = useState("");
 
   // Get legal requirements to build checklist items
   const legalSections = useMemo(
@@ -265,6 +269,35 @@ export function VerificationChecklist({
     },
     onError: (err) => toast.error(err.message),
   });
+
+  const batchUpdateMutation = trpc.checklist.batchUpdate.useMutation({
+    onSuccess: (result) => {
+      toast.success(isTh ? `ตรวจสอบผ่านทั้งหมด ${(result as any)?.updated || ""} รายการ` : `Batch verified ${(result as any)?.updated || ""} items`);
+      setShowBatchVerifyConfirm(false);
+      setBatchVerifyRemarks("");
+      refetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  // Get pending items that have uploaded documents (eligible for batch verify)
+  const batchVerifiableItems = useMemo(() => {
+    if (!checklistItems) return [];
+    return (checklistItems as ChecklistItem[]).filter(
+      (item) => item.status === "pending" && hasUploadedDoc(item.checkItemKey, item.category)
+    );
+  }, [checklistItems, hasUploadedDoc]);
+
+  const handleBatchVerify = () => {
+    const ids = batchVerifiableItems.map((i) => i.id);
+    if (ids.length === 0) return;
+    batchUpdateMutation.mutate({
+      ids,
+      applicationId,
+      status: "passed",
+      remarks: batchVerifyRemarks || undefined,
+    });
+  };
 
   // Initialize checklist if empty
   useEffect(() => {
@@ -462,6 +495,16 @@ export function VerificationChecklist({
           <Badge variant="outline" className="text-[10px] bg-gray-100 text-gray-600 border-gray-300">
             {isTh ? "รอตรวจ" : "Pending"}: {stats.pending}
           </Badge>
+          {batchVerifiableItems.length > 0 && (
+            <Button
+              size="sm"
+              className="h-6 text-[10px] bg-green-600 hover:bg-green-700 text-white ml-auto"
+              onClick={() => { setBatchVerifyRemarks(""); setShowBatchVerifyConfirm(true); }}
+            >
+              <CheckCheck className="h-3 w-3 mr-1" />
+              {isTh ? `ตรวจผ่านทั้งหมด (${batchVerifiableItems.length})` : `Verify All (${batchVerifiableItems.length})`}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -591,12 +634,27 @@ export function VerificationChecklist({
                                         {formatFileSize(doc.fileSize)}
                                       </span>
                                     )}
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-6 px-1.5 text-[10px] text-blue-600 hover:text-blue-800 hover:bg-blue-100"
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setPreviewDocUrl(doc.fileUrl);
+                                        setPreviewDocName(doc.fileName);
+                                      }}
+                                      title={isTh ? "ดูตัวอย่าง" : "Preview"}
+                                    >
+                                      <Eye className="h-3 w-3 mr-0.5" />
+                                      {isTh ? "ดู" : "View"}
+                                    </Button>
                                     <a
                                       href={doc.fileUrl}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="shrink-0"
-                                      title={isTh ? "เปิดเอกสาร" : "Open document"}
+                                      title={isTh ? "เปิดในแท็บใหม่" : "Open in new tab"}
                                     >
                                       <Button
                                         size="sm"
@@ -917,6 +975,127 @@ export function VerificationChecklist({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Batch verify confirmation dialog */}
+      <AlertDialog open={showBatchVerifyConfirm} onOpenChange={(open) => { if (!open) { setShowBatchVerifyConfirm(false); setBatchVerifyRemarks(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <CheckCheck className="h-5 w-5 text-green-600" />
+              {isTh ? "ตรวจสอบผ่านทั้งหมด" : "Batch Verify All"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-left">
+              {isTh
+                ? `รายการที่มีเอกสารแล้วทั้งหมด ${batchVerifiableItems.length} รายการจะถูกตรวจสอบผ่านทั้งหมดพร้อมกัน`
+                : `All ${batchVerifiableItems.length} items with uploaded documents will be verified as "Passed" at once.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-2">
+            <div className="bg-green-50 border border-green-200 rounded-md p-2 mb-3 max-h-40 overflow-y-auto">
+              <p className="text-[11px] font-medium text-green-800 mb-1">
+                {isTh ? "รายการที่จะตรวจผ่าน:" : "Items to verify:"}
+              </p>
+              {batchVerifiableItems.map((item, idx) => (
+                <div key={item.id} className="text-[11px] text-green-700 flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3 text-green-500" />
+                  <span>{item.checkItemLabel}</span>
+                </div>
+              ))}
+            </div>
+            <label className="text-sm font-medium mb-1.5 block">
+              {isTh ? "หมายเหตุ (ไม่บังคับ)" : "Remarks (optional)"}
+            </label>
+            <Textarea
+              value={batchVerifyRemarks}
+              onChange={(e) => setBatchVerifyRemarks(e.target.value)}
+              placeholder={isTh ? "เช่น ตรวจสอบเอกสารครบถ้วนแล้ว" : "e.g., All documents verified and complete"}
+              rows={2}
+              className="text-sm"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{isTh ? "ยกเลิก" : "Cancel"}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBatchVerify}
+              className="bg-green-600 hover:bg-green-700 text-white"
+              disabled={batchUpdateMutation.isPending}
+            >
+              {batchUpdateMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}
+              {isTh ? `ยืนยันตรวจผ่าน (${batchVerifiableItems.length} รายการ)` : `Confirm Verify (${batchVerifiableItems.length})`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Inline PDF Preview Dialog */}
+      <Dialog open={!!previewDocUrl} onOpenChange={(open) => { if (!open) { setPreviewDocUrl(null); setPreviewDocName(""); } }}>
+        <DialogContent className="max-w-4xl w-[95vw] h-[85vh] p-0 flex flex-col">
+          <DialogHeader className="px-4 py-3 border-b flex-row items-center justify-between space-y-0">
+            <DialogTitle className="text-sm flex items-center gap-2 truncate pr-4">
+              <FileText className="h-4 w-4 text-blue-600 shrink-0" />
+              <span className="truncate">{previewDocName}</span>
+            </DialogTitle>
+            <div className="flex items-center gap-1 shrink-0">
+              {previewDocUrl && (
+                <>
+                  <a href={previewDocUrl} target="_blank" rel="noopener noreferrer">
+                    <Button size="sm" variant="outline" className="h-7 text-xs">
+                      <ExternalLink className="h-3 w-3 mr-1" />
+                      {isTh ? "เปิดในแท็บใหม่" : "New Tab"}
+                    </Button>
+                  </a>
+                  <a href={previewDocUrl} download={previewDocName}>
+                    <Button size="sm" variant="outline" className="h-7 text-xs">
+                      <Download className="h-3 w-3 mr-1" />
+                      {isTh ? "ดาวน์โหลด" : "Download"}
+                    </Button>
+                  </a>
+                </>
+              )}
+            </div>
+          </DialogHeader>
+          <div className="flex-1 overflow-hidden bg-gray-100">
+            {previewDocUrl && (
+              (() => {
+                const isPdf = previewDocName.toLowerCase().endsWith(".pdf");
+                const isImage = /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(previewDocName);
+                if (isPdf) {
+                  return (
+                    <iframe
+                      src={previewDocUrl}
+                      className="w-full h-full border-0"
+                      title={previewDocName}
+                    />
+                  );
+                }
+                if (isImage) {
+                  return (
+                    <div className="w-full h-full flex items-center justify-center p-4 overflow-auto">
+                      <img
+                        src={previewDocUrl}
+                        alt={previewDocName}
+                        className="max-w-full max-h-full object-contain"
+                      />
+                    </div>
+                  );
+                }
+                return (
+                  <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-gray-500">
+                    <FileText className="h-12 w-12 text-gray-300" />
+                    <p className="text-sm">{isTh ? "ไม่สามารถแสดงตัวอย่างไฟล์นี้ได้" : "Cannot preview this file type"}</p>
+                    <a href={previewDocUrl} target="_blank" rel="noopener noreferrer">
+                      <Button size="sm" variant="outline">
+                        <ExternalLink className="h-3.5 w-3.5 mr-1" />
+                        {isTh ? "เปิดไฟล์" : "Open File"}
+                      </Button>
+                    </a>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1181,3 +1181,10 @@
 - [ ] 4. Remove or simplify the separate DocumentManager section (since docs are now in checklist) - kept as-is for upload functionality
 - [x] 5. Test in browser and verify the integrated view works correctly
 - [x] 6. Save checkpoint and sync to GitHub
+
+## Phase 143: Three improvements for verification checklist
+- [x] 1. Inline PDF preview - show PDF preview within checklist item without opening new tab
+- [x] 2. Batch Verify - allow officers to verify multiple items with uploaded docs at once
+- [x] 3. Collapse DocumentManager by default - reduce redundancy on the page
+- [x] 4. Test all features in browser
+- [x] 5. Save checkpoint and sync to GitHub
