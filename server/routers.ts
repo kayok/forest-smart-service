@@ -68,7 +68,7 @@ import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
 import { matchFaq, matchFaqAsync, getFaqAnswer, getFaqSuggestions, getFaqSuggestionsAsync, getFaqCategories, getFaqCategoriesAsync, generateBotResponse, FAQ_ENTRIES, FAQ_CATEGORIES } from "./chatBotFaq";
-import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel } from "../shared/roles";
+import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllProvinces } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
 // In-memory typing status store (auto-expires after 5 seconds)
@@ -126,8 +126,17 @@ export const appRouter = router({
       return getApplicationsByUser(ctx.user.id);
     }),
 
-    getById: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
-      return getApplicationById(input.id);
+    getById: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
+      const app = await getApplicationById(input.id);
+      if (!app) return null;
+      const user = ctx.user as any;
+      // Province-based access: provincial officers can only view their province's applications
+      if (isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        if (user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "ไม่มีสิทธิ์เข้าถึงคำขอของจังหวัดอื่น" });
+        }
+      }
+      return app;
     }),
 
     list: protectedProcedure.input(z.object({
@@ -143,7 +152,7 @@ export const appRouter = router({
           ...input,
           province: input?.province,
           userProvince: user.province,
-          isCentralOfficer: user.isCentralOfficer || user.role === "admin",
+          isCentralOfficer: canAccessAllProvinces(user.role, user.isCentralOfficer),
         });
       }
       return getAllApplications(input);
@@ -155,9 +164,17 @@ export const appRouter = router({
       comments: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
       const role = (ctx.user as any).role || "officer";
+      const user = ctx.user as any;
+      const isCentral = canAccessAllProvinces(user.role, user.isCentralOfficer);
       const results = [];
       for (const id of input.ids) {
         try {
+          // Province-based access check for each application in bulk
+          const appCheck = await getApplicationById(id);
+          if (!isCentral && user.province && appCheck?.locationProvince && user.province !== appCheck.locationProvince) {
+            results.push({ id, success: false, error: "ไม่มีสิทธิ์ดำเนินการกับคำขอของจังหวัดอื่น" });
+            continue;
+          }
           await updateApplicationStatus(id, input.status as any, ctx.user.id, role, input.status, input.comments);
           const app = await getApplicationById(id);
           if (app) {
@@ -189,8 +206,16 @@ export const appRouter = router({
       comments: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
       const role = (ctx.user as any).role || "officer";
+      const user = ctx.user as any;
       const app = await getApplicationById(input.id);
-      const oldStatus = app?.status || "unknown";
+      if (!app) throw new TRPCError({ code: "NOT_FOUND", message: "ไม่พบคำขอ" });
+      // Province-based access: provincial officers can only update their province's applications
+      if (isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        if (user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "ไม่มีสิทธิ์ดำเนินการกับคำขอของจังหวัดอื่น" });
+        }
+      }
+      const oldStatus = app.status || "unknown";
       const result = await updateApplicationStatus(
         input.id, input.status as any, ctx.user.id, role, input.status, input.comments
       );
@@ -2044,15 +2069,32 @@ export const appRouter = router({
         checkItemLabel: z.string(),
         category: z.string(),
       })),
-    })).mutation(async ({ input }) => {
+    })).mutation(async ({ ctx, input }) => {
+      // Province-based access check
+      const user = ctx.user as any;
+      if (isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        const app = await getApplicationById(input.applicationId);
+        if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e2a\u0e2d\u0e1a\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
+        }
+      }
       return initializeChecklist(input.applicationId, input.items);
     }),
 
     updateItem: protectedProcedure.input(z.object({
       id: z.number(),
+      applicationId: z.number().optional(),
       status: z.enum(["passed", "failed"]),
       remarks: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
+      // Province-based access check if applicationId is provided
+      const user = ctx.user as any;
+      if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        const app = await getApplicationById(input.applicationId);
+        if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e2a\u0e2d\u0e1a\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
+        }
+      }
       return updateChecklistItem(input.id, {
         status: input.status,
         remarks: input.remarks,
@@ -2064,9 +2106,18 @@ export const appRouter = router({
 
     batchUpdate: protectedProcedure.input(z.object({
       ids: z.array(z.number()),
+      applicationId: z.number().optional(),
       status: z.enum(["passed", "failed"]),
       remarks: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
+      // Province-based access check if applicationId is provided
+      const user = ctx.user as any;
+      if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        const app = await getApplicationById(input.applicationId);
+        if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e2a\u0e2d\u0e1a\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
+        }
+      }
       return batchUpdateChecklistItems(input.ids, {
         status: input.status,
         remarks: input.remarks,
@@ -2078,8 +2129,17 @@ export const appRouter = router({
 
     resetItem: protectedProcedure.input(z.object({
       id: z.number(),
+      applicationId: z.number().optional(),
       reason: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
+      // Province-based access check if applicationId is provided
+      const user = ctx.user as any;
+      if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        const app = await getApplicationById(input.applicationId);
+        if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e23\u0e35\u0e40\u0e0b\u0e47\u0e15\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
+        }
+      }
       return resetChecklistItem(input.id, {
         resetBy: ctx.user.id,
         resetByName: ctx.user.name || "Unknown",
@@ -2089,8 +2149,17 @@ export const appRouter = router({
 
     batchReset: protectedProcedure.input(z.object({
       ids: z.array(z.number()),
+      applicationId: z.number().optional(),
       reason: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
+      // Province-based access check if applicationId is provided
+      const user = ctx.user as any;
+      if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        const app = await getApplicationById(input.applicationId);
+        if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e23\u0e35\u0e40\u0e0b\u0e47\u0e15\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
+        }
+      }
       return batchResetChecklistItems(input.ids, {
         resetBy: ctx.user.id,
         resetByName: ctx.user.name || "Unknown",

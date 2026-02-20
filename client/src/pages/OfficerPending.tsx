@@ -1,5 +1,7 @@
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { canAccessAllProvinces } from "@shared/roles";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +39,9 @@ export default function OfficerPending() {
   const { t, language } = useI18n();
   const isTh = language === "th";
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  const isAllProvincesAccess = user ? canAccessAllProvinces(user.role, (user as any).isCentralOfficer) : false;
+  const userProvince = (user as any)?.province || null;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [serviceFilter, setServiceFilter] = useState("all");

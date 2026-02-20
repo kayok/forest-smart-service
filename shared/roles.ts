@@ -611,3 +611,26 @@ export const APPLICANT_ROLES = [
 export function hasFeatureAccess(role: string, featureRoles: string[]): boolean {
   return featureRoles.includes(role);
 }
+
+/** Check if a role is HQ-level (can access all provinces) */
+export function isHQRole(role: string): boolean {
+  const tier = ROLE_CATALOG[role]?.tier;
+  return tier === "HQ";
+}
+
+/** Check if a role is Regional-level (can access their region's provinces) */
+export function isRegionalRole(role: string): boolean {
+  const tier = ROLE_CATALOG[role]?.tier;
+  return tier === "Regional";
+}
+
+/** Check if a role is Province-level (can only access their own province) */
+export function isProvincialRole(role: string): boolean {
+  const tier = ROLE_CATALOG[role]?.tier;
+  return tier === "Province";
+}
+
+/** Check if a role can access all provinces (HQ or admin or isCentralOfficer flag) */
+export function canAccessAllProvinces(role: string, isCentralOfficer?: boolean): boolean {
+  return isHQRole(role) || isRegionalRole(role) || !!isCentralOfficer;
+}

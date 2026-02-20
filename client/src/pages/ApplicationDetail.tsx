@@ -14,7 +14,7 @@ import { ActivityTimeline } from "@/components/ActivityTimeline";
 import { DocumentManager } from "@/components/DocumentManager";
 import { VerificationChecklist } from "@/components/VerificationChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { isOfficerRole } from "../../../shared/roles";
+import { isOfficerRole } from "@shared/roles";
 import { toast } from "sonner";
 
 export default function ApplicationDetail() {

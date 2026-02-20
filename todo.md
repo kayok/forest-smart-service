@@ -1147,3 +1147,13 @@
 - [x] 2. Change button from "ตรวจสอบ" to "ตรวจสอบใหม่" for already-verified items
 - [x] 3. Allow re-verification by clicking "ตรวจสอบใหม่" (opens verification form)
 - [x] 4. Verify in browser and save checkpoint
+
+## Phase 139: Province-based access control for officers
+- [x] 1. Investigate current role system (HQ vs provincial roles) and user province assignment
+- [x] 2. Province field already exists in users table; added helper functions isHQRole, isRegionalRole, isProvincialRole, canAccessAllProvinces
+- [x] 3. Backend: application.list uses canAccessAllProvinces for filtering
+- [x] 4. Backend: HQ and Regional roles can see all applications; Provincial roles restricted to their province
+- [x] 5. Backend: Province check enforced on getById, updateStatus, bulkUpdateStatus, and all checklist procedures
+- [x] 6. Frontend: useAuth + canAccessAllProvinces integrated in OfficerPending
+- [x] 7. Unit tests for province-based access control (14 tests passing)
+- [x] 8. Sync to GitHub (via checkpoint save)
