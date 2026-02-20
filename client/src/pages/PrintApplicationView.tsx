@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { useParams } from "wouter";
-import { CheckCircle2, XCircle, Loader2, MinusCircle, Shield } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, MinusCircle, Shield, FileText } from "lucide-react";
+import { toast } from "sonner";
 
 // ─── Print-friendly Application View ───
 // This page renders a clean, print-optimized summary of an application
@@ -21,6 +22,25 @@ export default function PrintApplicationView() {
     { applicationId: appId, documentType: "verification_report" },
     { enabled: appId > 0 }
   );
+
+  const [pdfGenerating, setPdfGenerating] = useState(false);
+  const generatePdfMutation = trpc.documentSignature.generatePdf.useMutation({
+    onSuccess: (result) => {
+      setPdfGenerating(false);
+      const a = document.createElement("a");
+      a.href = result.url;
+      a.download = result.fileName;
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      toast.success(isTh ? "สร้าง PDF สำเร็จ" : "PDF generated successfully");
+    },
+    onError: (err) => {
+      setPdfGenerating(false);
+      toast.error(err.message);
+    },
+  });
 
   // Auto-trigger print dialog after data loads
   useEffect(() => {
@@ -454,8 +474,19 @@ export default function PrintApplicationView() {
           <p className="mt-0.5">{isTh ? "เลขที่คำขอ" : "Application"}: {app.applicationNumber} | {isTh ? "พิมพ์เมื่อ" : "Printed"}: {new Date().toLocaleString(isTh ? "th-TH" : "en-US")}</p>
         </div>
 
-        {/* Print button (no-print) */}
+        {/* Print & PDF buttons (no-print) */}
         <div className="no-print fixed bottom-6 right-6 flex gap-2">
+          <button
+            onClick={() => {
+              setPdfGenerating(true);
+              generatePdfMutation.mutate({ applicationId: appId });
+            }}
+            disabled={pdfGenerating}
+            className="bg-blue-600 text-white px-5 py-3 rounded-lg shadow-lg hover:bg-blue-700 transition font-medium text-sm flex items-center gap-2 disabled:opacity-60"
+          >
+            {pdfGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+            {pdfGenerating ? (isTh ? "กำลังสร้าง..." : "Generating...") : (isTh ? "📥 ดาวน์โหลด PDF" : "📥 Download PDF")}
+          </button>
           <button
             onClick={() => window.print()}
             className="bg-green-700 text-white px-6 py-3 rounded-lg shadow-lg hover:bg-green-800 transition font-medium text-sm"

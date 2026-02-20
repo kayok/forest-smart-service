@@ -70,6 +70,32 @@ export default function ApplicationDetail() {
     },
   });
 
+  // PDF generation
+  const [pdfGenerating, setPdfGenerating] = useState(false);
+  const generatePdfMutation = trpc.documentSignature.generatePdf.useMutation({
+    onSuccess: (result) => {
+      setPdfGenerating(false);
+      // Trigger download
+      const a = document.createElement("a");
+      a.href = result.url;
+      a.download = result.fileName;
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      toast.success(language === "th" ? "สร้าง PDF สำเร็จ" : "PDF generated successfully");
+    },
+    onError: (err) => {
+      setPdfGenerating(false);
+      toast.error(err.message);
+    },
+  });
+
+  const handleGeneratePdf = () => {
+    setPdfGenerating(true);
+    generatePdfMutation.mutate({ applicationId: appId });
+  };
+
   const handleSignDocument = async (data: { permitId: number; signerName: string; signatureImage?: string }) => {
     await signDocMutation.mutateAsync({
       applicationId: appId,
@@ -152,6 +178,18 @@ export default function ApplicationDetail() {
               >
                 <Printer className="h-3.5 w-3.5" />
                 {language === "th" ? "พิมพ์รายงาน" : "Print Report"}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50"
+                onClick={handleGeneratePdf}
+                disabled={pdfGenerating}
+              >
+                {pdfGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+                {pdfGenerating
+                  ? (language === "th" ? "กำลังสร้าง..." : "Generating...")
+                  : (language === "th" ? "ดาวน์โหลด PDF" : "Download PDF")}
               </Button>
             </>
           )}

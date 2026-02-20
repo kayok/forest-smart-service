@@ -75,6 +75,7 @@ import { nanoid } from "nanoid";
 import { matchFaq, matchFaqAsync, getFaqAnswer, getFaqSuggestions, getFaqSuggestionsAsync, getFaqCategories, getFaqCategoriesAsync, generateBotResponse, FAQ_ENTRIES, FAQ_CATEGORIES } from "./chatBotFaq";
 import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllProvinces, REVERIFY_ROLES, hasFeatureAccess } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
+import { generateApplicationPdf } from "./pdfGenerator";
 
 // In-memory typing status store (auto-expires after 5 seconds)
 const typingStatus = new Map<string, { userId: number; userName: string; expiresAt: number }>();
@@ -2764,6 +2765,58 @@ export const appRouter = router({
           createdAt: app.createdAt,
         } : null,
       };
+    }),
+
+    // Generate PDF report with embedded digital signature
+    generatePdf: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      if (!isOfficerRole(user.role) && !isAdminRole(user.role)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only officers can generate PDF reports" });
+      }
+
+      const app = await getApplicationById(input.applicationId);
+      if (!app) throw new TRPCError({ code: "NOT_FOUND", message: "Application not found" });
+
+      const checklistItems = await getChecklistForApplication(input.applicationId);
+      const signature = await getDocumentSignatureByApplication(input.applicationId, "verification_report");
+      const reverifyLogs = await getAuditLogsByResource("application", String(input.applicationId), 50);
+
+      const pdfBuffer = await generateApplicationPdf({
+        application: {
+          applicationNumber: app.applicationNumber,
+          serviceType: app.serviceType,
+          status: app.status,
+          applicantName: app.applicantName,
+          applicantType: app.applicantType,
+          companyName: app.companyName,
+          province: (app.formData as any)?.province || null,
+          createdAt: app.createdAt,
+          formData: app.formData,
+          qualificationResult: app.qualificationResult,
+        },
+        checklistItems: checklistItems as any[],
+        signature: signature as any,
+        reverifyLogs: reverifyLogs as any[],
+      });
+
+      // Upload to S3
+      const timestamp = Date.now();
+      const fileKey = `pdf-reports/${app.applicationNumber}-${timestamp}.pdf`;
+      const { url } = await storagePut(fileKey, pdfBuffer, "application/pdf");
+
+      // Audit log
+      await createAuditLog({
+        userId: ctx.user.id,
+        userName: ctx.user.name || undefined,
+        action: "generate_pdf_report",
+        resource: "application",
+        resourceId: String(input.applicationId),
+        details: { applicationNumber: app.applicationNumber, hasSig: !!signature },
+      });
+
+      return { url, fileName: `${app.applicationNumber}-report.pdf` };
     }),
   }),
 });

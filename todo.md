@@ -1375,3 +1375,11 @@
 - [x] 9. Create public /verify-document/:code page for QR code scanning
 - [x] 10. Write unit tests for all new features (16 tests passing)
 - [x] 11. Verify all tests pass and save checkpoint
+## Phase 167: PDF Export for Print View with Digital Signature
+- [x] 1. Create server-side PDF generation service (pdfGenerator.ts) with NotoSansThai font
+- [x] 2. Generate PDF with application info, checklist results, digital signature, QR code, SHA-256 hash
+- [x] 3. Create tRPC endpoint documentSignature.generatePdf (upload to S3, return URL)
+- [x] 4. Add "ดาวน์โหลด PDF" button in ApplicationDetail header (officer only)
+- [x] 5. Add "ดาวน์โหลด PDF" button in PrintApplicationView floating buttons
+- [x] 6. Write unit tests for PDF generation (8 tests passing)
+- [x] 7. Verify all tests pass and save checkpoint
