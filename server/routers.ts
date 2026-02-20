@@ -2315,6 +2315,37 @@ export const appRouter = router({
           roleName: getRoleLabel(user.role, "th"),
         },
       });
+
+      // Send notification to admins/supervisors about re-verify action
+      try {
+        const app = await getApplicationById(input.applicationId);
+        const adminIds = await getAdminAndSupervisorIds();
+        const categoryLabels: Record<string, string> = {
+          found_error: "พบข้อผิดพลาด",
+          applicant_complaint: "ผู้ยื่นร้องเรียน",
+          new_evidence: "หลักฐานใหม่",
+          supervisor_order: "คำสั่งผู้บังคับบัญชา",
+          other: "อื่นๆ",
+        };
+        const catLabel = categoryLabels[input.reasonCategory] || input.reasonCategory;
+        const appRef = app ? `#${app.id}` : `#${input.applicationId}`;
+        for (const admin of adminIds) {
+          if (admin.id !== ctx.user.id) {
+            await createNotification({
+              userId: admin.id,
+              titleTh: `ปลดล็อกตรวจสอบซ้ำ คำขอ ${appRef}`,
+              titleEn: `Re-verification unlocked: Application ${appRef}`,
+              messageTh: `${ctx.user.name || "เจ้าหน้าที่"} ปลดล็อกคำขอ ${appRef} เพื่อตรวจสอบซ้ำ (${catLabel}: ${input.reason})`,
+              messageEn: `${ctx.user.name || "Officer"} unlocked application ${appRef} for re-verification (${input.reasonCategory}: ${input.reason})`,
+              type: "system",
+              relatedApplicationId: input.applicationId,
+            });
+          }
+        }
+      } catch (e) {
+        console.warn("[Reverify] Failed to send notifications:", e);
+      }
+
       return { success: true, message: "ปลดล็อกการตรวจสอบซ้ำเรียบร้อย" };
     }),
 

@@ -8,6 +8,7 @@ import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
   Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload, Zap, Scale,
+  Printer,
 } from "lucide-react";
 import { useState } from "react";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
@@ -93,7 +94,20 @@ export default function ApplicationDetail() {
           <h1 className="text-2xl font-bold text-gray-900">{app.applicationNumber}</h1>
           <p className="text-sm text-gray-500 mt-1">{t(`service.${app.serviceType}`)}</p>
         </div>
-        <StatusBadge status={app.status} />
+        <div className="flex items-center gap-2">
+          {isOfficerView && isOfficer && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs gap-1.5"
+              onClick={() => window.open(`/print/application/${app.id}`, "_blank")}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              {language === "th" ? "พิมพ์รายงาน" : "Print Report"}
+            </Button>
+          )}
+          <StatusBadge status={app.status} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

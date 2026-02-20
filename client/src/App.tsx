@@ -44,6 +44,7 @@ import FaqAdmin from "./pages/FaqAdmin";
 import ReportsHub from "./pages/ReportsHub";
 import UnresolvedComments from "./pages/UnresolvedComments";
 import LegalCheckStatsReport from "./pages/LegalCheckStatsReport";
+import PrintApplicationView from "./pages/PrintApplicationView";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -77,6 +78,9 @@ function Router() {
       {/* Public - Permit Verification */}
       <Route path="/verify/:code" component={VerifyPermit} />
       <Route path="/verify" component={VerifyPermit} />
+
+      {/* Print-friendly Application View */}
+      <Route path="/print/application/:id" component={PrintApplicationView} />
 
       {/* Citizen Portal */}
       <Route path={"/apply"}>{() => <CitizenRoute component={Apply} />}</Route>

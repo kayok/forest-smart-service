@@ -1351,3 +1351,14 @@
 - [x] 3. VerificationChecklist: already has READ_ONLY_STATUSES + reVerifyUnlocked pattern (verified)
 - [x] 4. Hidden auto-verify button in ApplicationDetail when permit_issued/rejected/cancelled/expired
 - [x] 5. All 578 tests passing (33 test files)
+
+## Phase 165: Audit Log, Print-friendly view, Re-verify Notification
+- [x] 1. Add audit_logs table to schema for tracking re-verify and other sensitive actions
+- [x] 2. Create audit log DB helpers and tRPC procedures
+- [x] 3. Log re-verify actions in QualificationChecklist, AreaLegalChecklist, VerificationChecklist
+- [x] 4. Create AuditLogViewer component to display audit trail in ApplicationDetail
+- [x] 5. Create Print-friendly view page for ApplicationDetail with all verification results
+- [x] 6. Add print button to ApplicationDetail header
+- [x] 7. Send notification to officers when re-verify happens on permit_issued applications
+- [x] 8. Write unit tests for all new features (12 tests passing)
+- [x] 9. Verify all tests pass and save checkpoint

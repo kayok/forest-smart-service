@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CheckCircle2, XCircle, Shield, Loader2, ChevronDown, ChevronUp,
-  RotateCcw, Lock, Unlock, AlertTriangle,
+  RotateCcw, Lock, Unlock, AlertTriangle, History,
 } from "lucide-react";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
@@ -17,6 +17,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 
 import { Info, RefreshCw } from "lucide-react";
@@ -230,6 +233,10 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
   const { user } = useAuth();
   const isPermitLocked = READ_ONLY_STATUSES.includes(applicationStatus || "");
   const [reVerifyUnlocked, setReVerifyUnlocked] = useState(false);
+  const [showReverifyDialog, setShowReverifyDialog] = useState(false);
+  const [reverifyReason, setReverifyReason] = useState("");
+  const [reverifyCategory, setReverifyCategory] = useState<string>("");
+  const [showReverifyLogs, setShowReverifyLogs] = useState(false);
   const isReadOnly = isPermitLocked && !reVerifyUnlocked;
   const canReverify = user ? hasFeatureAccess((user as any).role || "", REVERIFY_ROLES) : false;
 
@@ -327,6 +334,34 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
     },
   });
 
+  // Re-verify mutation (calls backend which checks role + creates audit log)
+  const reverifyMutation = trpc.checklist.requestReverify.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "ปลดล็อกการตรวจสอบตามกฎหมายซ้ำเรียบร้อย" : "Legal compliance re-verification unlocked successfully");
+      setReVerifyUnlocked(true);
+      setShowReverifyDialog(false);
+      setReverifyReason("");
+      setReverifyCategory("");
+      reverifyLogsRefetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  // Re-verify audit logs query
+  const { data: reverifyLogs, refetch: reverifyLogsRefetch } = trpc.checklist.getReverifyLogs.useQuery(
+    { applicationId },
+    { enabled: isPermitLocked }
+  );
+
+  const handleReverifySubmit = () => {
+    if (!reverifyReason.trim() || !reverifyCategory) return;
+    reverifyMutation.mutate({
+      applicationId,
+      reason: reverifyReason.trim(),
+      reasonCategory: reverifyCategory as any,
+    });
+  };
+
   // Filter only legal_checks items that match expected keys for this service type
   const legalCheckItems = useMemo(() => {
     if (!checklistData) return [];
@@ -376,30 +411,126 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
     <div className="space-y-3">
       {/* Lock banner for permitted applications */}
       {isPermitLocked && (
-        <div className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs ${
-          reVerifyUnlocked
-            ? "bg-blue-50 border border-blue-200 text-blue-700"
-            : "bg-amber-50 border border-amber-200 text-amber-700"
-        }`}>
-          <div className="flex items-center gap-2">
-            {reVerifyUnlocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            <span>
-              {reVerifyUnlocked
-                ? (isTh ? "ปลดล็อกชั่วคราว — สามารถตรวจสอบซ้ำได้" : "Temporarily unlocked — re-verification enabled")
-                : (isTh ? "ใบคำขอนี้ออกใบอนุญาตแล้ว — การตรวจสอบถูกล็อก" : "Permit issued — verification locked")}
-            </span>
+        <div className="space-y-2">
+          <div className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs ${
+            reVerifyUnlocked
+              ? "bg-blue-50 border border-blue-200 text-blue-700"
+              : "bg-amber-50 border border-amber-200 text-amber-700"
+          }`}>
+            <div className="flex items-center gap-2">
+              {reVerifyUnlocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+              <span>
+                {reVerifyUnlocked
+                  ? (isTh ? "ปลดล็อกชั่วคราว — สามารถตรวจสอบซ้ำได้" : "Temporarily unlocked — re-verification enabled")
+                  : (isTh ? "ใบคำขอนี้ออกใบอนุญาตแล้ว — การตรวจสอบถูกล็อก" : "Permit issued — verification locked")}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {reVerifyUnlocked ? (
+                <Button size="sm" variant="outline" className="h-6 text-xs px-2" onClick={() => { setReVerifyUnlocked(false); toast.info(isTh ? "ล็อกกลับเรียบร้อย" : "Locked again"); }}>
+                  <Lock className="h-3 w-3 mr-1" /> {isTh ? "ล็อกกลับ" : "Re-lock"}
+                </Button>
+              ) : (
+                <>
+                  {canReverify ? (
+                    <Button size="sm" variant="outline" className="h-6 text-xs px-2 border-amber-300 text-amber-700 hover:bg-amber-100"
+                      onClick={() => { setReverifyReason(""); setReverifyCategory(""); setShowReverifyDialog(true); }}>
+                      <Unlock className="h-3 w-3 mr-1" /> {isTh ? "ตรวจสอบซ้ำ" : "Re-verify"}
+                    </Button>
+                  ) : (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button size="sm" variant="outline" className="h-6 text-xs px-2 border-gray-300 text-gray-400 cursor-not-allowed opacity-60" disabled>
+                            <Unlock className="h-3 w-3 mr-1" /> {isTh ? "ตรวจสอบซ้ำ" : "Re-verify"}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="text-xs">{isTh ? "เฉพาะหัวหน้างานขึ้นไปเท่านั้นที่สามารถตรวจสอบซ้ำได้" : "Only supervisors and above can re-verify"}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
+                </>
+              )}
+              {/* Audit log toggle button */}
+              <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-gray-500 hover:text-gray-700"
+                onClick={() => setShowReverifyLogs(!showReverifyLogs)}>
+                <History className="h-3 w-3 mr-1" /> {isTh ? "ประวัติ" : "Logs"}
+              </Button>
+            </div>
           </div>
-          {canReverify && (
-            reVerifyUnlocked ? (
-              <Button size="sm" variant="outline" className="h-6 text-xs px-2" onClick={() => setReVerifyUnlocked(false)}>
-                <Lock className="h-3 w-3 mr-1" /> {isTh ? "ล็อกกลับ" : "Re-lock"}
-              </Button>
-            ) : (
-              <Button size="sm" variant="outline" className="h-6 text-xs px-2 border-amber-300 text-amber-700 hover:bg-amber-100"
-                onClick={() => setReVerifyUnlocked(true)}>
-                <Unlock className="h-3 w-3 mr-1" /> {isTh ? "ตรวจสอบซ้ำ" : "Re-verify"}
-              </Button>
-            )
+
+          {/* Reverify Audit Log Section */}
+          {showReverifyLogs && (
+            <div className="rounded-md border border-gray-200 bg-gray-50/50 p-3">
+              <h4 className="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
+                <History className="h-3.5 w-3.5 text-gray-500" />
+                {isTh ? "ประวัติการตรวจสอบตามกฎหมายซ้ำ" : "Legal Compliance Re-verification Audit Log"}
+              </h4>
+              {(!reverifyLogs || reverifyLogs.length === 0) ? (
+                <p className="text-xs text-gray-400 text-center py-3">
+                  {isTh ? "ยังไม่มีประวัติการตรวจสอบซ้ำ" : "No re-verification history"}
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {(reverifyLogs as any[]).filter(log => log.action === "reverify_unlock" || log.action === "unauthorized_reverify_attempt").map((log: any) => {
+                    const details = typeof log.details === "string" ? JSON.parse(log.details) : log.details;
+                    const isUnauthorized = log.action === "unauthorized_reverify_attempt";
+                    const categoryLabels: Record<string, { th: string; en: string }> = {
+                      found_error: { th: "พบข้อผิดพลาด", en: "Found error" },
+                      applicant_complaint: { th: "ผู้ยื่นร้องเรียน", en: "Applicant complaint" },
+                      new_evidence: { th: "หลักฐานใหม่", en: "New evidence" },
+                      supervisor_order: { th: "คำสั่งผู้บังคับบัญชา", en: "Supervisor order" },
+                      other: { th: "อื่นๆ", en: "Other" },
+                    };
+                    const catLabel = categoryLabels[details?.reasonCategory] || { th: details?.reasonCategory, en: details?.reasonCategory };
+                    return (
+                      <div key={log.id} className={`text-xs rounded-md p-2 border ${
+                        isUnauthorized ? "bg-red-50 border-red-200" : "bg-white border-gray-200"
+                      }`}>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`font-medium ${
+                            isUnauthorized ? "text-red-700" : "text-gray-800"
+                          }`}>
+                            {log.userName || (isTh ? "ไม่ทราบ" : "Unknown")}
+                          </span>
+                          {details?.roleName && (
+                            <Badge variant="outline" className="text-[10px] h-4 px-1">
+                              {details.roleName}
+                            </Badge>
+                          )}
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                            isUnauthorized ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"
+                          }`}>
+                            {isUnauthorized
+                              ? (isTh ? "ไม่มีสิทธิ์" : "Unauthorized")
+                              : (isTh ? "ปลดล็อก" : "Unlocked")
+                            }
+                          </span>
+                          <span className="text-[10px] text-gray-400 ml-auto">
+                            {new Date(log.createdAt).toLocaleString(isTh ? "th-TH" : "en-US", {
+                              month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+                            })}
+                          </span>
+                        </div>
+                        {details?.reasonCategory && (
+                          <div className="mt-1 flex items-center gap-1">
+                            <span className="text-[10px] text-gray-500">{isTh ? "เหตุผล:" : "Reason:"}</span>
+                            <Badge variant="secondary" className="text-[10px] h-4 px-1">
+                              {isTh ? catLabel.th : catLabel.en}
+                            </Badge>
+                          </div>
+                        )}
+                        {details?.reason && (
+                          <p className="mt-1 text-gray-600 text-[11px]">{details.reason}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -712,6 +843,65 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
             >
               {batchUpdateMutation.isPending && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
               {isTh ? "ยืนยัน" : "Confirm"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Re-verify confirmation dialog */}
+      <AlertDialog open={showReverifyDialog} onOpenChange={(open) => { if (!open) setShowReverifyDialog(false); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <RefreshCw className="h-5 w-5 text-amber-600" />
+              {isTh ? "ยืนยันการตรวจสอบตามกฎหมายซ้ำ" : "Confirm Legal Compliance Re-verification"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-left">
+              {isTh
+                ? "การตรวจสอบตามกฎหมายซ้ำจะปลดล็อกคำขอนี้ชั่วคราว กรุณาระบุเหตุผลและหมวดหมู่ ข้อมูลนี้จะถูกบันทึกใน Audit Log"
+                : "Re-verification will temporarily unlock this application. Please specify the reason and category. This action will be recorded in the Audit Log."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-2 space-y-3">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                {isTh ? "หมวดหมู่เหตุผล *" : "Reason Category *"}
+              </label>
+              <Select value={reverifyCategory} onValueChange={setReverifyCategory}>
+                <SelectTrigger className="text-sm">
+                  <SelectValue placeholder={isTh ? "เลือกหมวดหมู่เหตุผล" : "Select reason category"} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="found_error">{isTh ? "พบข้อผิดพลาดในการตรวจสอบ" : "Found error in verification"}</SelectItem>
+                  <SelectItem value="applicant_complaint">{isTh ? "ผู้ยื่นคำขอร้องเรียน" : "Applicant complaint"}</SelectItem>
+                  <SelectItem value="new_evidence">{isTh ? "มีหลักฐานใหม่" : "New evidence submitted"}</SelectItem>
+                  <SelectItem value="supervisor_order">{isTh ? "คำสั่งผู้บังคับบัญชา" : "Supervisor order"}</SelectItem>
+                  <SelectItem value="other">{isTh ? "อื่นๆ" : "Other"}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                {isTh ? "รายละเอียดเหตุผล *" : "Detailed reason *"}
+              </label>
+              <Textarea
+                value={reverifyReason}
+                onChange={(e) => setReverifyReason(e.target.value)}
+                placeholder={isTh ? "เช่น พบว่าข้อมูลพื้นที่ไม่ตรง ต้องตรวจซ้ำ" : "e.g., Area data mismatch, needs re-verification"}
+                rows={3}
+                className="text-sm"
+              />
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{isTh ? "ยกเลิก" : "Cancel"}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleReverifySubmit}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+              disabled={!reverifyReason.trim() || !reverifyCategory || reverifyMutation.isPending}
+            >
+              {reverifyMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}
+              {isTh ? "ยืนยันปลดล็อก" : "Confirm Unlock"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
