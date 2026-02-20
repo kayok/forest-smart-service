@@ -1289,3 +1289,13 @@
 
 ## Phase 157: CRUD comment templates management
 - [x] SKIPPED - User requested to not implement this feature
+
+## Phase 158: Layout restructure - legal checks, doc manager, and fixes
+- [x] 1. Fixed duplicate exports (resolved with server restart, stale esbuild cache)
+- [x] 2. Fixed TypeScript errors in AreaLegalChecklist.tsx (serviceType optional, null safety)
+- [x] 3. Created AreaLegalChecklist component for the 4 legal items (same pass/fail pattern)
+- [x] 4. Moved AreaLegalChecklist to display right after Location Info box in ApplicationDetail
+- [x] 5. Added excludeCategories prop to VerificationChecklist, filtering out legal_checks
+- [x] 6. Moved Document Manager to bottom of ApplicationDetail layout
+- [x] 7. Unresolved comments dashboard already completed (Phase 156)
+- [x] 8. Unit tests passing (25/25 tests)

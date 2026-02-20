@@ -7,13 +7,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
-  Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload, Zap,
+  Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload, Zap, Scale,
 } from "lucide-react";
 import { useState } from "react";
 import { ActivityTimeline } from "@/components/ActivityTimeline";
 import { DocumentManager } from "@/components/DocumentManager";
 import { VerificationChecklist } from "@/components/VerificationChecklist";
 import { QualificationChecklist } from "@/components/QualificationChecklist";
+import { AreaLegalChecklist } from "@/components/AreaLegalChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { isOfficerRole } from "@shared/roles";
 import { toast } from "sonner";
@@ -202,7 +203,47 @@ export default function ApplicationDetail() {
             </CardContent>
           </Card>
 
-          {/* Documents - Enhanced Document Manager (collapsed by default for officers) */}
+          {/* ═══ Area Legal Compliance Checklist (after Location Info) ═══ */}
+          {isOfficerView && isOfficer && app && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Scale className="h-4 w-4 text-amber-600" />
+                  {language === "th" ? "ตรวจสอบตามกฎหมาย (ข้อมูลพื้นที่)" : "Legal Compliance Checks (Area)"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <AreaLegalChecklist
+                  applicationId={app.id}
+                  applicationStatus={app.status}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Verification Checklist - Officer Only (Document Verification) */}
+          {isOfficerView && isOfficer && app && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ClipboardCheck className="h-4 w-4 text-green-600" />
+                  {language === "th" ? "รายการตรวจสอบเอกสาร" : "Document Verification Checklist"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <VerificationChecklist
+                  applicationId={app.id}
+                  serviceType={app.serviceType}
+                  applicantType={app.applicantType || "individual"}
+                  areaSize={app.areaSize ? Number(app.areaSize) : undefined}
+                  applicationStatus={app.status}
+                  excludeCategories={["legal_checks"]}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Documents - Enhanced Document Manager (moved to bottom) */}
           {isOfficerView && isOfficer ? (
             <Card>
               <CardHeader className="cursor-pointer" onClick={() => setDocManagerExpanded(!docManagerExpanded)}>
@@ -227,27 +268,6 @@ export default function ApplicationDetail() {
             </Card>
           ) : (
             <DocumentManager applicationId={app.id} />
-          )}
-
-          {/* Verification Checklist - Officer Only (Document Verification) */}
-          {isOfficerView && isOfficer && app && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <ClipboardCheck className="h-4 w-4 text-green-600" />
-                  {language === "th" ? "รายการตรวจสอบเอกสาร" : "Document Verification Checklist"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <VerificationChecklist
-                  applicationId={app.id}
-                  serviceType={app.serviceType}
-                  applicantType={app.applicantType || "individual"}
-                  areaSize={app.areaSize ? Number(app.areaSize) : undefined}
-                  applicationStatus={app.status}
-                />
-              </CardContent>
-            </Card>
           )}
         </div>
 

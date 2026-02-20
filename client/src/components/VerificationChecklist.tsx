@@ -53,12 +53,13 @@ type ChecklistItem = {
   updatedAt: string | Date;
 };
 
-type VerificationChecklistProps = {
+export type VerificationChecklistProps = {
   applicationId: number;
   serviceType: string;
   applicantType?: string;
   areaSize?: number;
   applicationStatus?: string;
+  excludeCategories?: string[];
   onCompletionChange?: (allPassed: boolean, stats: { total: number; passed: number; failed: number; pending: number }) => void;
   onViewDetails?: () => void;
 };
@@ -96,6 +97,7 @@ export function VerificationChecklist({
   applicantType,
   areaSize,
   applicationStatus,
+  excludeCategories,
   onCompletionChange,
   onViewDetails,
 }: VerificationChecklistProps) {
@@ -395,16 +397,17 @@ export function VerificationChecklist({
     onCompletionChange?.(allPassed, stats);
   }, [allPassed, stats.total, stats.passed, stats.failed, stats.pending]);
 
-  // Group items by category
+  // Group items by category (filter out excluded categories)
   const groupedItems = useMemo(() => {
     if (!checklistItems) return {};
     const groups: Record<string, ChecklistItem[]> = {};
     for (const item of checklistItems as ChecklistItem[]) {
+      if (excludeCategories?.includes(item.category)) continue;
       if (!groups[item.category]) groups[item.category] = [];
       groups[item.category].push(item);
     }
     return groups;
-  }, [checklistItems]);
+  }, [checklistItems, excludeCategories]);
 
   const toggleCategory = (cat: string) => {
     setExpandedCategories((prev) => {
