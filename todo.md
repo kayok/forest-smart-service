@@ -1271,3 +1271,21 @@
 - [x] 6. Frontend: audit log entry created via backend when re-verify is confirmed
 - [x] 7. Frontend: collapsible audit log history section with toggle button in banner
 - [x] 8. Unit tests passing (15 tests: role checks, categories, audit log structure)
+
+## Phase 155: Auto-fill qualification checklist from auto-verify
+- [x] 1. When auto-verify completes, auto-fill pass/fail results into QualificationChecklist items via useEffect
+- [x] 2. Map ThaID → ThaID item, Court → Court item, LED → LED item, DBD → DBD item (batchUpdate mutation)
+- [x] 3. Show Zap icon badge for auto-verified items
+- [x] 4. Manual override supported - officers can change status after auto-fill
+
+## Phase 156: Unresolved comments dashboard
+- [x] 1. Created getUnresolvedComments + getUnresolvedCommentStats in db.ts with JOIN queries
+- [x] 2. Created UnresolvedComments page with stats cards, filter, pagination
+- [x] 3. Shows comment content, document name, application info, officer, date + age indicator
+- [x] 4. Each comment has 'View Application' button linking to ApplicationDetail
+- [x] 5. Filter by comment type (revision_request, rejection, note, approval_note)
+- [x] 6. Added to officer sidebar under Reports & Analytics section
+- [x] 7. Unit tests passing (12 tests)
+
+## Phase 157: CRUD comment templates management
+- [x] SKIPPED - User requested to not implement this feature

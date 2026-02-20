@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   CheckCircle2, XCircle, Shield, Loader2, ChevronDown, ChevronUp,
   RefreshCw, User, Calendar, MessageSquare,
-  ShieldCheck, Building2, Scale, Gavel, RotateCcw, CheckCheck,
+  ShieldCheck, Building2, Scale, Gavel, RotateCcw, CheckCheck, Zap,
 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -196,12 +196,62 @@ export function QualificationChecklist({
     return (checklistItems as ChecklistItem[]).filter(i => i.category === "qualification_check");
   }, [checklistItems]);
 
+  // ─── Auto-fill from auto-verify results ───
+  const [autoFillDone, setAutoFillDone] = useState(false);
+  useEffect(() => {
+    if (!qualificationResult || autoFillDone || qualItems.length === 0) return;
+    // Find pending items that have a matching API result
+    const itemsToUpdate: { id: number; status: "passed" | "failed"; remarks: string }[] = [];
+    for (const item of qualItems) {
+      if (item.status !== "pending") continue;
+      const apiResult = mapResultToStatus(qualificationResult, item.checkItemKey);
+      if (apiResult) {
+        itemsToUpdate.push({
+          id: item.id,
+          status: apiResult.passed ? "passed" : "failed",
+          remarks: `[ตรวจอัตโนมัติ] ${apiResult.message}`,
+        });
+      }
+    }
+    if (itemsToUpdate.length > 0) {
+      // Use batchUpdate for passed items, individual updates for failed
+      const passedIds = itemsToUpdate.filter(i => i.status === "passed").map(i => i.id);
+      const failedItems = itemsToUpdate.filter(i => i.status === "failed");
+      if (passedIds.length > 0) {
+        batchUpdateMutation.mutate({
+          ids: passedIds,
+          applicationId,
+          status: "passed",
+          remarks: "[ตรวจอัตโนมัติ] ผ่านการตรวจสอบจากระบบอัตโนมัติ",
+        });
+      }
+      for (const fi of failedItems) {
+        updateItemMutation.mutate({
+          id: fi.id,
+          applicationId,
+          status: "failed",
+          remarks: fi.remarks,
+        });
+      }
+      setAutoFillDone(true);
+      toast.success(isTh
+        ? `เติมผลตรวจอัตโนมัติ ${itemsToUpdate.length} รายการแล้ว`
+        : `Auto-filled ${itemsToUpdate.length} items from auto-verify results`
+      );
+    }
+  }, [qualificationResult, qualItems, autoFillDone, applicationId]);
+
   // Initialize qualification checklist items if they don't exist yet
   useEffect(() => {
     if (checklistItems && qualItems.length === 0 && initItems.length > 0 && !initializeMutation.isPending) {
       initializeMutation.mutate({ applicationId, items: initItems });
     }
   }, [checklistItems, qualItems.length, initItems.length, applicationId]);
+
+  // Reset autoFillDone when qualificationResult changes (e.g. re-verify)
+  useEffect(() => {
+    setAutoFillDone(false);
+  }, [qualificationResult?.verifiedAt]);
 
   // Compute stats
   const stats = useMemo(() => {
@@ -526,6 +576,14 @@ export function QualificationChecklist({
                         <p className="text-[11px] text-gray-400 mt-0.5">
                           {criteriaInfo.description}
                         </p>
+                      )}
+
+                      {/* Auto-verified badge */}
+                      {isVerified && item.remarks?.startsWith("[ตรวจอัตโนมัติ]") && (
+                        <Badge className="text-[9px] bg-indigo-100 text-indigo-700 border-indigo-200 mt-0.5">
+                          <Zap className="h-2.5 w-2.5 mr-0.5" />
+                          {isTh ? "ตรวจอัตโนมัติ" : "Auto-verified"}
+                        </Badge>
                       )}
 
                       {/* API result info */}

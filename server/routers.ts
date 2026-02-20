@@ -60,6 +60,7 @@ import {
   resetChecklistItem, batchResetChecklistItems,
   getDocumentComments, getCommentsByApplication, addDocumentComment, resolveDocumentComment, deleteDocumentComment,
   getDocumentVerificationStats,
+  getUnresolvedComments, getUnresolvedCommentStats,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2450,6 +2451,30 @@ export const appRouter = router({
         categoryStats: Object.entries(categoryStats).map(([category, stats]) => ({ category, ...stats })),
       };
     }),
+  }),
+
+  // ─── Unresolved Comments Dashboard ───
+  unresolvedComments: router({
+    list: protectedProcedure
+      .input(z.object({
+        commentType: z.string().optional(),
+        limit: z.number().min(1).max(100).default(50),
+        offset: z.number().min(0).default(0),
+      }).optional())
+      .query(async ({ input }) => {
+        return getUnresolvedComments(input);
+      }),
+
+    stats: protectedProcedure.query(async () => {
+      return getUnresolvedCommentStats();
+    }),
+
+    resolve: protectedProcedure
+      .input(z.object({ commentId: z.number() }))
+      .mutation(async ({ input, ctx }) => {
+        await resolveDocumentComment(input.commentId, ctx.user.id);
+        return { success: true };
+      }),
   }),
 });
 export type AppRouter = typeof appRouter;

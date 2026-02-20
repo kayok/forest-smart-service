@@ -2131,6 +2131,71 @@ export async function deleteDocumentComment(commentId: number) {
   await db.delete(documentComments).where(eq(documentComments.id, commentId));
 }
 
+// ─── Unresolved Comments Dashboard ───
+export async function getUnresolvedComments(filters?: { commentType?: string; limit?: number; offset?: number }) {
+  const db = await getDb();
+  if (!db) return { comments: [], total: 0 };
+  const conditions = [eq(documentComments.isResolved, false)];
+  if (filters?.commentType) {
+    conditions.push(eq(documentComments.commentType, filters.commentType as any));
+  }
+  const whereClause = conditions.length === 1 ? conditions[0] : and(...conditions)!;
+  const [comments, countResult] = await Promise.all([
+    db.select({
+      id: documentComments.id,
+      applicationId: documentComments.applicationId,
+      documentId: documentComments.documentId,
+      userId: documentComments.userId,
+      userName: documentComments.userName,
+      userRole: documentComments.userRole,
+      content: documentComments.content,
+      commentType: documentComments.commentType,
+      isResolved: documentComments.isResolved,
+      createdAt: documentComments.createdAt,
+      // Join application info
+      applicationNumber: applications.applicationNumber,
+      applicationStatus: applications.status,
+      applicantName: applications.applicantName,
+      serviceType: applications.serviceType,
+      // Join document info
+      documentFileName: applicationDocuments.fileName,
+      documentType: applicationDocuments.documentType,
+    })
+      .from(documentComments)
+      .leftJoin(applications, eq(documentComments.applicationId, applications.id))
+      .leftJoin(applicationDocuments, eq(documentComments.documentId, applicationDocuments.id))
+      .where(whereClause)
+      .orderBy(desc(documentComments.createdAt))
+      .limit(filters?.limit || 50)
+      .offset(filters?.offset || 0),
+    db.select({ count: sql<number>`count(*)` })
+      .from(documentComments)
+      .where(whereClause),
+  ]);
+  return { comments, total: Number(countResult[0]?.count || 0) };
+}
+
+export async function getUnresolvedCommentStats() {
+  const db = await getDb();
+  if (!db) return { total: 0, byType: [], byAge: [] };
+  const [totalResult, byTypeResult] = await Promise.all([
+    db.select({ count: sql<number>`count(*)` })
+      .from(documentComments)
+      .where(eq(documentComments.isResolved, false)),
+    db.select({
+      commentType: documentComments.commentType,
+      count: sql<number>`count(*)`,
+    })
+      .from(documentComments)
+      .where(eq(documentComments.isResolved, false))
+      .groupBy(documentComments.commentType),
+  ]);
+  return {
+    total: Number(totalResult[0]?.count || 0),
+    byType: byTypeResult.map(r => ({ type: r.commentType, count: Number(r.count) })),
+  };
+}
+
 // ─── Document Verification Stats ───
 export async function getDocumentVerificationStats() {
   const db = await getDb();

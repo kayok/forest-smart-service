@@ -304,6 +304,8 @@ const translations: TranslationMap = {
   "nav.batchVerify": { th: "ตรวจสอบเอกสารแบบกลุ่ม", en: "Batch Verification" },
   "nav.officerPerformance": { th: "ผลงานเจ้าหน้าที่", en: "Officer Performance" },
   "nav.cannedResponses": { th: "ข้อความสำเร็จรูป", en: "Canned Responses" },
+  "nav.unresolvedComments": { th: "ความคิดเห็นค้าง", en: "Unresolved Comments" },
+  "nav.commentTemplates": { th: "จัดการ Template ความคิดเห็น", en: "Comment Templates" },
   "nav.communication": { th: "การสื่อสาร", en: "Communication" },
   "nav.scheduledReports": { th: "รายงานอัตโนมัติ", en: "Scheduled Reports" },
   "nav.chat": { th: "แชท", en: "Chat" },
