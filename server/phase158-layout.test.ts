@@ -41,8 +41,8 @@ describe("Phase 158: Layout restructure - legal checks separated, doc manager at
       expect(docManagerIdx).toBeGreaterThan(docVerificationIdx);
     });
 
-    it("should pass excludeCategories=[legal_checks] to VerificationChecklist", () => {
-      expect(content).toContain('excludeCategories={["legal_checks"]}');
+    it("should pass excludeCategories=[legal_checks, qualification_check] to VerificationChecklist", () => {
+      expect(content).toContain('excludeCategories={["legal_checks", "qualification_check"]}');
     });
 
     it("should have correct layout order: Applicant → Qualification → Location → Legal → DocVerification → DocManager", () => {

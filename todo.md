@@ -1323,3 +1323,21 @@
 - [x] 1. Added 'qualification_check' to excludeCategories in VerificationChecklist in ApplicationDetail
 - [x] 2. Tests verified (14 passed)
 - [x] 3. Saving checkpoint
+
+## Phase 162: Redesign ActivityTimeline → Progress Flow
+- [x] 1. Read current ActivityTimeline component and workflow data structure
+- [x] 2. Analyzed workflow flow differences per service type (7 types have different steps)
+- [x] 3. Defined service-type-specific workflow steps mapping (SERVICE_WORKFLOW)
+- [x] 4. Created WorkflowProgress component with full flow, step numbers, and highlights
+- [x] 5. Show details (who, when, comments) for completed steps with expand/collapse
+- [x] 6. Future/pending steps shown as dimmed with step numbers
+- [x] 7. Updated ApplicationDetail to use WorkflowProgress
+- [x] 8. All 578 tests passing (33 test files)
+
+## Phase 162b: WorkflowProgress multi-round review support
+- [x] 1. Support expand/collapse for steps with multiple review rounds
+- [x] 2. Show round numbers (รอบที่ 1, รอบที่ 2) when step is revisited
+- [x] 3. Handle additional_docs_required / revision cycles in the flow
+- [x] 4. Flow dynamically expands with revision sub-steps (↳ markers)
+- [x] 5. Fixed phase158 test for updated excludeCategories
+- [x] 6. All 578 tests passing (33 test files)

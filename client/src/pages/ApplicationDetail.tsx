@@ -10,7 +10,7 @@ import {
   Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload, Zap, Scale,
 } from "lucide-react";
 import { useState } from "react";
-import { ActivityTimeline } from "@/components/ActivityTimeline";
+import { WorkflowProgress } from "@/components/WorkflowProgress";
 import { DocumentManager } from "@/components/DocumentManager";
 import { VerificationChecklist } from "@/components/VerificationChecklist";
 import { QualificationChecklist } from "@/components/QualificationChecklist";
@@ -289,8 +289,8 @@ export default function ApplicationDetail() {
             </Card>
           )}
 
-          {/* Activity Timeline */}
-          <ActivityTimeline applicationId={app.id} />
+          {/* Workflow Progress */}
+          <WorkflowProgress applicationId={app.id} serviceType={app.serviceType} currentStatus={app.status} />
 
           {app.status === "payment_pending" && (
             <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-700 text-white"
