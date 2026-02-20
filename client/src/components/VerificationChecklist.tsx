@@ -663,10 +663,11 @@ export function VerificationChecklist({
                                     key={doc.id}
                                     className="bg-blue-50/70 dark:bg-blue-950/30 rounded-lg px-3 py-2 border border-blue-100 dark:border-blue-900"
                                   >
-                                    {/* File info row */}
-                                    <div className="flex items-center gap-2 min-w-0">
+                                    <TooltipProvider delayDuration={200}>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      {/* File info */}
                                       <FileIcon className="h-4 w-4 text-blue-500 shrink-0" />
-                                      <span className="text-xs text-blue-800 dark:text-blue-300 truncate flex-1 font-medium" title={doc.fileName}>
+                                      <span className="text-xs text-blue-800 dark:text-blue-300 truncate font-medium max-w-[180px]" title={doc.fileName}>
                                         {doc.fileName}
                                       </span>
                                       {doc.fileSize && (
@@ -674,10 +675,10 @@ export function VerificationChecklist({
                                           {formatFileSize(doc.fileSize)}
                                         </span>
                                       )}
-                                    </div>
-                                    {/* Action buttons row - icon only with tooltips */}
-                                    <TooltipProvider delayDuration={200}>
-                                    <div className="flex items-center gap-1.5 mt-1.5">
+                                      {/* Spacer */}
+                                      <div className="flex-1" />
+                                      {/* Action icons */}
+                                      <div className="flex items-center gap-1">
                                       <Tooltip>
                                         <TooltipTrigger asChild>
                                           <Button
@@ -783,6 +784,7 @@ export function VerificationChecklist({
                                           <p>{isTh ? "ความคิดเห็น" : "Comments"}</p>
                                         </TooltipContent>
                                       </Tooltip>
+                                      </div>
                                     </div>
                                     </TooltipProvider>
                                   </div>
