@@ -1126,3 +1126,14 @@
 - [x] 6. Show reset history (who reset, when) in remarks field
 - [x] 7. Unit tests for reset functionality (4 new tests, 11 total checklist tests passing)
 - [x] 8. Sync to GitHub (via checkpoint save)
+
+## Bug: Officer verification page not showing VerificationChecklist changes
+- [x] 1. Investigate why changes are not visible on the officer verification page
+- [x] 2. RESOLVED: VerificationChecklist IS showing correctly - confirmed via browser test
+
+## Phase 136: Add VerificationChecklist to ApplicationDetail page (eye icon view)
+- [x] 1. Add VerificationChecklist component to ApplicationDetail page for officers
+- [x] 2. Add document list/review section in ApplicationDetail for officers (DocumentManager already present)
+- [x] 3. Officers can check/verify documents directly from the detail view
+- [x] 4. Unit tests (11 checklist tests passing)
+- [x] 5. Sync to GitHub (via checkpoint save)

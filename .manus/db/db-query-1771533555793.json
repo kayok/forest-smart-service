@@ -1,0 +1,190 @@
+{
+  "query": "SELECT id, name, email, role FROM users WHERE role != 'citizen' ORDER BY role, id LIMIT 30;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, name, email, role FROM users WHERE role != 'citizen' ORDER BY role, id LIMIT 30;",
+  "rows": [
+    {
+      "id": "90607",
+      "name": "จันทร์เพ็ญ บุญมา",
+      "email": "officer1@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90608",
+      "name": "ชัยวัฒน์ สุขสวัสดิ์",
+      "email": "officer2@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90609",
+      "name": "วิชัย จันทร์แก้ว",
+      "email": "officer3@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90610",
+      "name": "อนุชา สิทธิชัย",
+      "email": "officer4@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90611",
+      "name": "อรุณี จันทร์แก้ว",
+      "email": "officer5@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90612",
+      "name": "ธนากร ประดิษฐ์",
+      "email": "officer6@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90613",
+      "name": "สุภาพร ศรีวิลัย",
+      "email": "officer7@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90614",
+      "name": "ศิริพร สิทธิชัย",
+      "email": "officer8@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90615",
+      "name": "กัลยา ศรีสุข",
+      "email": "central1@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "90616",
+      "name": "นิภา ชัยวงศ์",
+      "email": "central2@forest-demo.th",
+      "role": "officer"
+    },
+    {
+      "id": "211878",
+      "name": "วีระ รักป่า",
+      "email": "test.officer.1@rfd.go.th",
+      "role": "officer"
+    },
+    {
+      "id": "211879",
+      "name": "สุกัญญา ป่าเขียว",
+      "email": "test.officer.2@rfd.go.th",
+      "role": "officer"
+    },
+    {
+      "id": "90617",
+      "name": "วิทยา พิทักษ์",
+      "email": "governor1@forest-demo.th",
+      "role": "governor"
+    },
+    {
+      "id": "90618",
+      "name": "สุรชัย ดวงแก้ว",
+      "email": "governor2@forest-demo.th",
+      "role": "governor"
+    },
+    {
+      "id": "211880",
+      "name": "ประเสริฐ ธรรมชาติ",
+      "email": "test.governor.1@rfd.go.th",
+      "role": "governor"
+    },
+    {
+      "id": "211881",
+      "name": "อัมพร สมบูรณ์",
+      "email": "test.governor.2@rfd.go.th",
+      "role": "governor"
+    },
+    {
+      "id": "90619",
+      "name": "รัตนา สุขสวัสดิ์",
+      "email": "committee1@forest-demo.th",
+      "role": "committee"
+    },
+    {
+      "id": "90620",
+      "name": "วรรณา สิทธิชัย",
+      "email": "committee2@forest-demo.th",
+      "role": "committee"
+    },
+    {
+      "id": "211882",
+      "name": "ธนกฤต พิทักษ์",
+      "email": "test.committee.1@rfd.go.th",
+      "role": "committee"
+    },
+    {
+      "id": "211883",
+      "name": "อรุณี อนุรักษ์",
+      "email": "test.committee.2@rfd.go.th",
+      "role": "committee"
+    },
+    {
+      "id": "1",
+      "name": "Grit Suwa",
+      "email": "gritsuwa@gmail.com",
+      "role": "admin"
+    },
+    {
+      "id": "90621",
+      "name": "ผู้ดูแลระบบ (Demo)",
+      "email": "admin@forest-demo.th",
+      "role": "admin"
+    },
+    {
+      "id": "211884",
+      "name": "กิตติ เจริญ",
+      "email": "test.admin.1@rfd.go.th",
+      "role": "admin"
+    },
+    {
+      "id": "211885",
+      "name": "นภาพร มั่นคง",
+      "email": "test.admin.2@rfd.go.th",
+      "role": "admin"
+    },
+    {
+      "id": "213578",
+      "name": "CAN",
+      "email": "raksit.niti@gmail.com",
+      "role": "admin"
+    },
+    {
+      "id": "211886",
+      "name": "สมชาย ใจดี",
+      "email": "test.rfd.sys.admin.1@rfd.go.th",
+      "role": "RFD-SYS-ADMIN"
+    },
+    {
+      "id": "211887",
+      "name": "สมศรี สุขสม",
+      "email": "test.rfd.sys.admin.2@rfd.go.th",
+      "role": "RFD-SYS-ADMIN"
+    },
+    {
+      "id": "212723",
+      "name": "AEC_Service",
+      "email": "aecservice525@gmail.com",
+      "role": "RFD-SYS-ADMIN"
+    },
+    {
+      "id": "213566",
+      "name": "Chanikarn Nest",
+      "email": "chanikarnnest44@gmail.com",
+      "role": "RFD-SYS-ADMIN"
+    },
+    {
+      "id": "211888",
+      "name": "วิชัย รักป่า",
+      "email": "test.rfd.iam.admin.1@rfd.go.th",
+      "role": "RFD-IAM-ADMIN"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tname\temail\trole\n90607\tจันทร์เพ็ญ บุญมา\tofficer1@forest-demo.th\tofficer\n90608\tชัยวัฒน์ สุขสวัสดิ์\tofficer2@forest-demo.th\tofficer\n90609\tวิชัย จันทร์แก้ว\tofficer3@forest-demo.th\tofficer\n90610\tอนุชา สิทธิชัย\tofficer4@forest-demo.th\tofficer\n90611\tอรุณี จันทร์แก้ว\tofficer5@forest-demo.th\tofficer\n90612\tธนากร ประดิษฐ์\tofficer6@forest-demo.th\tofficer\n90613\tสุภาพร ศรีวิลัย\tofficer7@forest-demo.th\tofficer\n90614\tศิริพร สิทธิชัย\tofficer8@forest-demo.th\tofficer\n90615\tกัลยา ศรีสุข\tcentral1@forest-demo.th\tofficer\n90616\tนิภา ชัยวงศ์\tcentral2@forest-demo.th\tofficer\n211878\tวีระ รักป่า\ttest.officer.1@rfd.go.th\tofficer\n211879\tสุกัญญา ป่าเขียว\ttest.officer.2@rfd.go.th\tofficer\n90617\tวิทยา พิทักษ์\tgovernor1@forest-demo.th\tgovernor\n90618\tสุรชัย ดวงแก้ว\tgovernor2@forest-demo.th\tgovernor\n211880\tประเสริฐ ธรรมชาติ\ttest.governor.1@rfd.go.th\tgovernor\n211881\tอัมพร สมบูรณ์\ttest.governor.2@rfd.go.th\tgovernor\n90619\tรัตนา สุขสวัสดิ์\tcommittee1@forest-demo.th\tcommittee\n90620\tวรรณา สิทธิชัย\tcommittee2@forest-demo.th\tcommittee\n211882\tธนกฤต พิทักษ์\ttest.committee.1@rfd.go.th\tcommittee\n211883\tอรุณี อนุรักษ์\ttest.committee.2@rfd.go.th\tcommittee\n1\tGrit Suwa\tgritsuwa@gmail.com\tadmin\n90621\tผู้ดูแลระบบ (Demo)\tadmin@forest-demo.th\tadmin\n211884\tกิตติ เจริญ\ttest.admin.1@rfd.go.th\tadmin\n211885\tนภาพร มั่นคง\ttest.admin.2@rfd.go.th\tadmin\n213578\tCAN\traksit.niti@gmail.com\tadmin\n211886\tสมชาย ใจดี\ttest.rfd.sys.admin.1@rfd.go.th\tRFD-SYS-ADMIN\n211887\tสมศรี สุขสม\ttest.rfd.sys.admin.2@rfd.go.th\tRFD-SYS-ADMIN\n212723\tAEC_Service\taecservice525@gmail.com\tRFD-SYS-ADMIN\n213566\tChanikarn Nest\tchanikarnnest44@gmail.com\tRFD-SYS-ADMIN\n211888\tวิชัย รักป่า\ttest.rfd.iam.admin.1@rfd.go.th\tRFD-IAM-ADMIN\n",
+  "stderr": "",
+  "execution_time_ms": 1519
+}

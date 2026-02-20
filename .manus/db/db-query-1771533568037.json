@@ -1,0 +1,35 @@
+{
+  "query": "SELECT id, name, role FROM users ORDER BY id LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, name, role FROM users ORDER BY id LIMIT 5;",
+  "rows": [
+    {
+      "id": "1",
+      "name": "Grit Suwa",
+      "role": "admin"
+    },
+    {
+      "id": "90597",
+      "name": "จันทร์เพ็ญ บุญมา",
+      "role": "citizen"
+    },
+    {
+      "id": "90598",
+      "name": "ภาณุ ภูมิพัฒน์",
+      "role": "citizen"
+    },
+    {
+      "id": "90599",
+      "name": "มาลี ภูมิพัฒน์",
+      "role": "citizen"
+    },
+    {
+      "id": "90600",
+      "name": "สุภาพร จันทร์แก้ว",
+      "role": "citizen"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tname\trole\n1\tGrit Suwa\tadmin\n90597\tจันทร์เพ็ญ บุญมา\tcitizen\n90598\tภาณุ ภูมิพัฒน์\tcitizen\n90599\tมาลี ภูมิพัฒน์\tcitizen\n90600\tสุภาพร จันทร์แก้ว\tcitizen\n",
+  "stderr": "",
+  "execution_time_ms": 1549
+}

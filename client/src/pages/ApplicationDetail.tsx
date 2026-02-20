@@ -7,11 +7,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
-  Shield, Eye,
+  Shield, Eye, ClipboardCheck,
 } from "lucide-react";
 import { useState } from "react";
 import { ActivityTimeline } from "@/components/ActivityTimeline";
 import { DocumentManager } from "@/components/DocumentManager";
+import { VerificationChecklist } from "@/components/VerificationChecklist";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { isOfficerRole } from "../../../shared/roles";
 import { toast } from "sonner";
 
 export default function ApplicationDetail() {
@@ -21,6 +24,8 @@ export default function ApplicationDetail() {
   const appId = parseInt(params.id || "0");
   const isOfficerView = location.startsWith("/officer/");
   const backPath = isOfficerView ? "/officer" : "/applications";
+  const { user } = useAuth();
+  const isOfficer = user?.role ? isOfficerRole(user.role) : false;
 
   const { data: app, isLoading } = trpc.application.getById.useQuery({ id: appId }, { enabled: appId > 0 });
   const { data: workflow } = trpc.application.workflow.useQuery({ applicationId: appId }, { enabled: appId > 0 });
@@ -139,6 +144,26 @@ export default function ApplicationDetail() {
 
           {/* Documents - Enhanced Document Manager */}
           <DocumentManager applicationId={app.id} />
+
+          {/* Verification Checklist - Officer Only */}
+          {isOfficerView && isOfficer && app && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ClipboardCheck className="h-4 w-4 text-green-600" />
+                  {language === "th" ? "รายการตรวจสอบเอกสาร" : "Document Verification Checklist"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <VerificationChecklist
+                  applicationId={app.id}
+                  serviceType={app.serviceType}
+                  applicantType={app.applicantType || "individual"}
+                  areaSize={app.areaSize ? Number(app.areaSize) : undefined}
+                />
+              </CardContent>
+            </Card>
+          )}
 
           {/* Qualification Verification */}
           <Card>

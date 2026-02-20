@@ -1,0 +1,150 @@
+{
+  "query": "SELECT id, name, email, role, province FROM users ORDER BY id LIMIT 20;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, name, email, role, province FROM users ORDER BY id LIMIT 20;",
+  "rows": [
+    {
+      "id": "1",
+      "name": "Grit Suwa",
+      "email": "gritsuwa@gmail.com",
+      "role": "admin",
+      "province": "NULL"
+    },
+    {
+      "id": "90597",
+      "name": "จันทร์เพ็ญ บุญมา",
+      "email": "citizen1@forest-demo.th",
+      "role": "citizen",
+      "province": "เชียงใหม่"
+    },
+    {
+      "id": "90598",
+      "name": "ภาณุ ภูมิพัฒน์",
+      "email": "citizen2@forest-demo.th",
+      "role": "citizen",
+      "province": "เชียงราย"
+    },
+    {
+      "id": "90599",
+      "name": "มาลี ภูมิพัฒน์",
+      "email": "citizen3@forest-demo.th",
+      "role": "citizen",
+      "province": "ลำปาง"
+    },
+    {
+      "id": "90600",
+      "name": "สุภาพร จันทร์แก้ว",
+      "email": "citizen4@forest-demo.th",
+      "role": "citizen",
+      "province": "แม่ฮ่องสอน"
+    },
+    {
+      "id": "90601",
+      "name": "วิชัย สุขสวัสดิ์",
+      "email": "citizen5@forest-demo.th",
+      "role": "citizen",
+      "province": "น่าน"
+    },
+    {
+      "id": "90602",
+      "name": "นิภา จันทร์แก้ว",
+      "email": "citizen6@forest-demo.th",
+      "role": "citizen",
+      "province": "กาญจนบุรี"
+    },
+    {
+      "id": "90603",
+      "name": "สมศักดิ์ บุญมา",
+      "email": "citizen7@forest-demo.th",
+      "role": "citizen",
+      "province": "นครราชสีมา"
+    },
+    {
+      "id": "90604",
+      "name": "ธนากร ลิ้มสกุล",
+      "email": "citizen8@forest-demo.th",
+      "role": "citizen",
+      "province": "ขอนแก่น"
+    },
+    {
+      "id": "90605",
+      "name": "วิชัย ธนะวัฒน์",
+      "email": "citizen9@forest-demo.th",
+      "role": "citizen",
+      "province": "อุดรธานี"
+    },
+    {
+      "id": "90606",
+      "name": "วิชัย ธนะวัฒน์",
+      "email": "citizen10@forest-demo.th",
+      "role": "citizen",
+      "province": "สุราษฎร์ธานี"
+    },
+    {
+      "id": "90607",
+      "name": "จันทร์เพ็ญ บุญมา",
+      "email": "officer1@forest-demo.th",
+      "role": "officer",
+      "province": "เชียงใหม่"
+    },
+    {
+      "id": "90608",
+      "name": "ชัยวัฒน์ สุขสวัสดิ์",
+      "email": "officer2@forest-demo.th",
+      "role": "officer",
+      "province": "ลำปาง"
+    },
+    {
+      "id": "90609",
+      "name": "วิชัย จันทร์แก้ว",
+      "email": "officer3@forest-demo.th",
+      "role": "officer",
+      "province": "ขอนแก่น"
+    },
+    {
+      "id": "90610",
+      "name": "อนุชา สิทธิชัย",
+      "email": "officer4@forest-demo.th",
+      "role": "officer",
+      "province": "นครราชสีมา"
+    },
+    {
+      "id": "90611",
+      "name": "อรุณี จันทร์แก้ว",
+      "email": "officer5@forest-demo.th",
+      "role": "officer",
+      "province": "สุราษฎร์ธานี"
+    },
+    {
+      "id": "90612",
+      "name": "ธนากร ประดิษฐ์",
+      "email": "officer6@forest-demo.th",
+      "role": "officer",
+      "province": "สงขลา"
+    },
+    {
+      "id": "90613",
+      "name": "สุภาพร ศรีวิลัย",
+      "email": "officer7@forest-demo.th",
+      "role": "officer",
+      "province": "กาญจนบุรี"
+    },
+    {
+      "id": "90614",
+      "name": "ศิริพร สิทธิชัย",
+      "email": "officer8@forest-demo.th",
+      "role": "officer",
+      "province": "เพชรบูรณ์"
+    },
+    {
+      "id": "90615",
+      "name": "กัลยา ศรีสุข",
+      "email": "central1@forest-demo.th",
+      "role": "officer",
+      "province": "กรุงเทพมหานคร"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tname\temail\trole\tprovince\n1\tGrit Suwa\tgritsuwa@gmail.com\tadmin\tNULL\n90597\tจันทร์เพ็ญ บุญมา\tcitizen1@forest-demo.th\tcitizen\tเชียงใหม่\n90598\tภาณุ ภูมิพัฒน์\tcitizen2@forest-demo.th\tcitizen\tเชียงราย\n90599\tมาลี ภูมิพัฒน์\tcitizen3@forest-demo.th\tcitizen\tลำปาง\n90600\tสุภาพร จันทร์แก้ว\tcitizen4@forest-demo.th\tcitizen\tแม่ฮ่องสอน\n90601\tวิชัย สุขสวัสดิ์\tcitizen5@forest-demo.th\tcitizen\tน่าน\n90602\tนิภา จันทร์แก้ว\tcitizen6@forest-demo.th\tcitizen\tกาญจนบุรี\n90603\tสมศักดิ์ บุญมา\tcitizen7@forest-demo.th\tcitizen\tนครราชสีมา\n90604\tธนากร ลิ้มสกุล\tcitizen8@forest-demo.th\tcitizen\tขอนแก่น\n90605\tวิชัย ธนะวัฒน์\tcitizen9@forest-demo.th\tcitizen\tอุดรธานี\n90606\tวิชัย ธนะวัฒน์\tcitizen10@forest-demo.th\tcitizen\tสุราษฎร์ธานี\n90607\tจันทร์เพ็ญ บุญมา\tofficer1@forest-demo.th\tofficer\tเชียงใหม่\n90608\tชัยวัฒน์ สุขสวัสดิ์\tofficer2@forest-demo.th\tofficer\tลำปาง\n90609\tวิชัย จันทร์แก้ว\tofficer3@forest-demo.th\tofficer\tขอนแก่น\n90610\tอนุชา สิทธิชัย\tofficer4@forest-demo.th\tofficer\tนครราชสีมา\n90611\tอรุณี จันทร์แก้ว\tofficer5@forest-demo.th\tofficer\tสุราษฎร์ธานี\n90612\tธนากร ประดิษฐ์\tofficer6@forest-demo.th\tofficer\tสงขลา\n90613\tสุภาพร ศรีวิลัย\tofficer7@forest-demo.th\tofficer\tกาญจนบุรี\n90614\tศิริพร สิทธิชัย\tofficer8@forest-demo.th\tofficer\tเพชรบูรณ์\n90615\tกัลยา ศรีสุข\tcentral1@forest-demo.th\tofficer\tกรุงเทพมหานคร\n",
+  "stderr": "",
+  "execution_time_ms": 1613
+}
