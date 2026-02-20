@@ -209,7 +209,7 @@ export default function ApplicationDetail() {
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Scale className="h-4 w-4 text-amber-600" />
-                  {language === "th" ? "ตรวจสอบตามกฎหมาย (ข้อมูลพื้นที่)" : "Legal Compliance Checks (Area)"}
+                  {language === "th" ? "ตรวจสอบตามกฎหมาย" : "Legal Compliance Checks"}
                 </CardTitle>
               </CardHeader>
               <CardContent>

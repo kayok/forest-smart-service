@@ -1341,3 +1341,6 @@
 - [x] 4. Flow dynamically expands with revision sub-steps (↳ markers)
 - [x] 5. Fixed phase158 test for updated excludeCategories
 - [x] 6. All 578 tests passing (33 test files)
+
+## Phase 163: Remove "(ข้อมูลพื้นที่)" from AreaLegalChecklist caption
+- - [x] 1. Removed "(ข้อมูลพื้นที่)" from AreaLegalChecklist title in ApplicationDetail.tsx
