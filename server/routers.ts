@@ -70,7 +70,7 @@ import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
 import { matchFaq, matchFaqAsync, getFaqAnswer, getFaqSuggestions, getFaqSuggestionsAsync, getFaqCategories, getFaqCategoriesAsync, generateBotResponse, FAQ_ENTRIES, FAQ_CATEGORIES } from "./chatBotFaq";
-import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllProvinces } from "../shared/roles";
+import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllProvinces, REVERIFY_ROLES, hasFeatureAccess } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 
 // In-memory typing status store (auto-expires after 5 seconds)
@@ -2283,6 +2283,45 @@ export const appRouter = router({
         resetByName: ctx.user.name || "Unknown",
         resetReason: input.reason,
       });
+    }),
+
+    // ─── Re-verify: check supervisor role + create audit log ───
+    requestReverify: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      reason: z.string().min(1),
+      reasonCategory: z.enum(["found_error", "applicant_complaint", "new_evidence", "supervisor_order", "other"]),
+    })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      // Check if user has reverify permission
+      if (!hasFeatureAccess(user.role, REVERIFY_ROLES)) {
+        await createAuditLog({
+          userId: ctx.user.id, userName: ctx.user.name || "",
+          action: "unauthorized_reverify_attempt", resource: "application",
+          resourceId: String(input.applicationId),
+          details: { role: user.role, reason: input.reason, reasonCategory: input.reasonCategory },
+        });
+        throw new TRPCError({ code: "FORBIDDEN", message: "เฉพาะหัวหน้างานขึ้นไปเท่านั้นที่สามารถตรวจสอบเอกสารซ้ำได้" });
+      }
+      // Log the re-verify action
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || "",
+        action: "reverify_unlock", resource: "application",
+        resourceId: String(input.applicationId),
+        details: {
+          reason: input.reason,
+          reasonCategory: input.reasonCategory,
+          role: user.role,
+          roleName: getRoleLabel(user.role, "th"),
+        },
+      });
+      return { success: true, message: "ปลดล็อกการตรวจสอบซ้ำเรียบร้อย" };
+    }),
+
+    // ─── Get re-verify audit logs for an application ───
+    getReverifyLogs: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+    })).query(async ({ input }) => {
+      return getAuditLogsByResource("application", String(input.applicationId), 50);
     }),
   }),
 

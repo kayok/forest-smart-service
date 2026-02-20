@@ -601,6 +601,15 @@ export const SCHEDULED_REPORT_ROLES = [
   "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
 ];
 
+/** Roles that can re-verify documents on locked (permit_issued/rejected/cancelled/expired) applications */
+export const REVERIFY_ROLES = [
+  "admin", "governor", "committee",
+  "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
+  "RFD-HQ-PERMIT-APPROVER", "RFD-HQ-AUDITOR",
+  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
+  "RFD-PROV-PERMIT-APPROVER",
+];
+
 /** External roles that can submit applications */
 export const APPLICANT_ROLES = [
   "citizen",

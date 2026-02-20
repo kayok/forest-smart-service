@@ -1261,3 +1261,13 @@
 - [x] 4. Add pass/fail checklist for each qualification criterion (same pattern as document verification)
 - [x] 5. Support batch verify all qualifications
 - [x] 6. Unit tests passing (16 tests)
+
+## Phase 154: Audit Log, Supervisor restriction, Confirmation Dialog for re-verify
+- [x] 1. Used existing audit_logs table + createAuditLog helper (already existed)
+- [x] 2. Backend: checklist.requestReverify mutation + checklist.getReverifyLogs query
+- [x] 3. Backend: re-verify endpoint checks user role via REVERIFY_ROLES (supervisor/admin/approver/director)
+- [x] 4. Frontend: restrict re-verify button to supervisor+ only (disabled with tooltip for others)
+- [x] 5. Frontend: Confirmation Dialog with 5 reason categories + detailed reason textarea
+- [x] 6. Frontend: audit log entry created via backend when re-verify is confirmed
+- [x] 7. Frontend: collapsible audit log history section with toggle button in banner
+- [x] 8. Unit tests passing (15 tests: role checks, categories, audit log structure)
