@@ -1,11 +1,15 @@
+import { useCallback } from "react";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   CheckCircle2, XCircle, Clock, BarChart3, TrendingUp,
-  FileCheck, AlertTriangle, Loader2, PieChart, Activity
+  FileCheck, AlertTriangle, Loader2, PieChart, Activity,
+  Download, FileSpreadsheet, FileText
 } from "lucide-react";
+import { toast } from "sonner";
 
 const CATEGORY_LABELS: Record<string, { th: string; en: string; icon: string }> = {
   identity_docs: { th: "เอกสารแสดงตน", en: "Identity Documents", icon: "👤" },
@@ -18,6 +22,166 @@ export default function VerificationStatsDashboard() {
   const { language } = useI18n();
   const isTh = language === "th";
   const { data: stats, isLoading } = trpc.verificationStats.summary.useQuery();
+
+  // ─── Export CSV ───
+  const exportCSV = useCallback(() => {
+    if (!stats) return;
+    const BOM = "\uFEFF";
+    const lines: string[] = [];
+
+    // Summary section
+    lines.push(isTh ? "สรุปสถิติการตรวจสอบเอกสาร" : "Document Verification Statistics Summary");
+    lines.push("");
+    lines.push(`${isTh ? "ทั้งหมด" : "Total"},${stats.total}`);
+    lines.push(`${isTh ? "ตรวจผ่าน" : "Passed"},${stats.passed}`);
+    lines.push(`${isTh ? "ไม่ผ่าน" : "Failed"},${stats.failed}`);
+    lines.push(`${isTh ? "รอตรวจ" : "Pending"},${stats.pending}`);
+    lines.push(`${isTh ? "อัตราผ่าน (%)" : "Pass Rate (%)"},${stats.passRate}`);
+    lines.push(`${isTh ? "เวลาเฉลี่ยในการตรวจสอบ (ชม.)" : "Avg Review Time (hrs)"},${stats.avgReviewTimeHours}`);
+    lines.push("");
+
+    // Category breakdown
+    lines.push(isTh ? "สถิติตามหมวดหมู่" : "Statistics by Category");
+    lines.push(`${isTh ? "หมวดหมู่" : "Category"},${isTh ? "ทั้งหมด" : "Total"},${isTh ? "ผ่าน" : "Passed"},${isTh ? "ไม่ผ่าน" : "Failed"},${isTh ? "รอตรวจ" : "Pending"},${isTh ? "อัตราผ่าน (%)" : "Pass Rate (%)"}`);
+    stats.categoryStats.forEach((cat) => {
+      const label = CATEGORY_LABELS[cat.category] || { th: cat.category, en: cat.category };
+      const passRate = cat.total > 0 ? Math.round((cat.passed / cat.total) * 100) : 0;
+      lines.push(`"${isTh ? label.th : label.en}",${cat.total},${cat.passed},${cat.failed},${cat.pending},${passRate}`);
+    });
+    lines.push("");
+
+    // Monthly trend
+    lines.push(isTh ? "แนวโน้มรายเดือน" : "Monthly Trend");
+    lines.push(`${isTh ? "เดือน" : "Month"},${isTh ? "ทั้งหมด" : "Total"},${isTh ? "ผ่าน" : "Passed"},${isTh ? "ไม่ผ่าน" : "Failed"},${isTh ? "รอตรวจ" : "Pending"},${isTh ? "อัตราผ่าน (%)" : "Pass Rate (%)"}`);
+    stats.monthlyStats.forEach((month) => {
+      const passRate = month.total > 0 ? Math.round((month.passed / month.total) * 100) : 0;
+      const monthLabel = new Date(month.month + "-01").toLocaleString(isTh ? "th-TH" : "en-US", {
+        year: "numeric", month: "long"
+      });
+      lines.push(`"${monthLabel}",${month.total},${month.passed},${month.failed},${month.pending},${passRate}`);
+    });
+
+    const csv = BOM + lines.join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `verification-stats-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(isTh ? "ดาวน์โหลด CSV สำเร็จ" : "CSV downloaded successfully");
+  }, [stats, isTh]);
+
+  // ─── Export Excel (SpreadsheetML XML) ───
+  const exportExcel = useCallback(() => {
+    if (!stats) return;
+
+    const escXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    let xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Styles>
+  <Style ss:ID="header"><Font ss:Bold="1" ss:Size="11"/><Interior ss:Color="#E8F5E9" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="title"><Font ss:Bold="1" ss:Size="14" ss:Color="#1B5E20"/></Style>
+  <Style ss:ID="subtitle"><Font ss:Bold="1" ss:Size="11"/><Interior ss:Color="#F5F5F5" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="num"><NumberFormat ss:Format="#,##0"/></Style>
+  <Style ss:ID="pct"><NumberFormat ss:Format="#,##0.0&quot;%&quot;"/></Style>
+  <Style ss:ID="green"><Font ss:Color="#2E7D32"/></Style>
+  <Style ss:ID="red"><Font ss:Color="#C62828"/></Style>
+</Styles>
+<Worksheet ss:Name="${isTh ? "สถิติการตรวจเอกสาร" : "Verification Stats"}">
+<Table>
+  <Column ss:Width="200"/>
+  <Column ss:Width="80"/>
+  <Column ss:Width="80"/>
+  <Column ss:Width="80"/>
+  <Column ss:Width="80"/>
+  <Column ss:Width="100"/>
+  <Row><Cell ss:StyleID="title"><Data ss:Type="String">${escXml(isTh ? "สถิติการตรวจสอบเอกสาร - กรมป่าไม้" : "Document Verification Statistics - Royal Forest Department")}</Data></Cell></Row>
+  <Row><Cell><Data ss:Type="String">${escXml(isTh ? "วันที่ออกรายงาน: " : "Report Date: ")}${new Date().toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" })}</Data></Cell></Row>
+  <Row/>
+  <Row>
+    <Cell ss:StyleID="subtitle"><Data ss:Type="String">${escXml(isTh ? "สรุปภาพรวม" : "Summary Overview")}</Data></Cell>
+  </Row>
+  <Row><Cell><Data ss:Type="String">${escXml(isTh ? "ทั้งหมด" : "Total")}</Data></Cell><Cell ss:StyleID="num"><Data ss:Type="Number">${stats.total}</Data></Cell></Row>
+  <Row><Cell><Data ss:Type="String">${escXml(isTh ? "ตรวจผ่าน" : "Passed")}</Data></Cell><Cell ss:StyleID="num"><Data ss:Type="Number">${stats.passed}</Data></Cell></Row>
+  <Row><Cell><Data ss:Type="String">${escXml(isTh ? "ไม่ผ่าน" : "Failed")}</Data></Cell><Cell ss:StyleID="num"><Data ss:Type="Number">${stats.failed}</Data></Cell></Row>
+  <Row><Cell><Data ss:Type="String">${escXml(isTh ? "รอตรวจ" : "Pending")}</Data></Cell><Cell ss:StyleID="num"><Data ss:Type="Number">${stats.pending}</Data></Cell></Row>
+  <Row><Cell><Data ss:Type="String">${escXml(isTh ? "อัตราผ่าน" : "Pass Rate")}</Data></Cell><Cell ss:StyleID="pct"><Data ss:Type="Number">${stats.passRate}</Data></Cell></Row>
+  <Row><Cell><Data ss:Type="String">${escXml(isTh ? "เวลาเฉลี่ยในการตรวจสอบ (ชม.)" : "Avg Review Time (hrs)")}</Data></Cell><Cell><Data ss:Type="Number">${stats.avgReviewTimeHours}</Data></Cell></Row>
+  <Row/>
+  <Row>
+    <Cell ss:StyleID="subtitle"><Data ss:Type="String">${escXml(isTh ? "สถิติตามหมวดหมู่" : "Statistics by Category")}</Data></Cell>
+  </Row>
+  <Row>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "หมวดหมู่" : "Category")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "ทั้งหมด" : "Total")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "ผ่าน" : "Passed")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "ไม่ผ่าน" : "Failed")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "รอตรวจ" : "Pending")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "อัตราผ่าน (%)" : "Pass Rate (%)")}</Data></Cell>
+  </Row>`;
+
+    stats.categoryStats.forEach((cat) => {
+      const label = CATEGORY_LABELS[cat.category] || { th: cat.category, en: cat.category };
+      const passRate = cat.total > 0 ? Math.round((cat.passed / cat.total) * 100) : 0;
+      xml += `
+  <Row>
+    <Cell><Data ss:Type="String">${escXml(isTh ? label.th : label.en)}</Data></Cell>
+    <Cell ss:StyleID="num"><Data ss:Type="Number">${cat.total}</Data></Cell>
+    <Cell ss:StyleID="green"><Data ss:Type="Number">${cat.passed}</Data></Cell>
+    <Cell ss:StyleID="red"><Data ss:Type="Number">${cat.failed}</Data></Cell>
+    <Cell><Data ss:Type="Number">${cat.pending}</Data></Cell>
+    <Cell ss:StyleID="pct"><Data ss:Type="Number">${passRate}</Data></Cell>
+  </Row>`;
+    });
+
+    xml += `
+  <Row/>
+  <Row>
+    <Cell ss:StyleID="subtitle"><Data ss:Type="String">${escXml(isTh ? "แนวโน้มรายเดือน" : "Monthly Trend")}</Data></Cell>
+  </Row>
+  <Row>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "เดือน" : "Month")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "ทั้งหมด" : "Total")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "ผ่าน" : "Passed")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "ไม่ผ่าน" : "Failed")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "รอตรวจ" : "Pending")}</Data></Cell>
+    <Cell ss:StyleID="header"><Data ss:Type="String">${escXml(isTh ? "อัตราผ่าน (%)" : "Pass Rate (%)")}</Data></Cell>
+  </Row>`;
+
+    stats.monthlyStats.forEach((month) => {
+      const passRate = month.total > 0 ? Math.round((month.passed / month.total) * 100) : 0;
+      const monthLabel = new Date(month.month + "-01").toLocaleString(isTh ? "th-TH" : "en-US", {
+        year: "numeric", month: "long"
+      });
+      xml += `
+  <Row>
+    <Cell><Data ss:Type="String">${escXml(monthLabel)}</Data></Cell>
+    <Cell ss:StyleID="num"><Data ss:Type="Number">${month.total}</Data></Cell>
+    <Cell ss:StyleID="green"><Data ss:Type="Number">${month.passed}</Data></Cell>
+    <Cell ss:StyleID="red"><Data ss:Type="Number">${month.failed}</Data></Cell>
+    <Cell><Data ss:Type="Number">${month.pending}</Data></Cell>
+    <Cell ss:StyleID="pct"><Data ss:Type="Number">${passRate}</Data></Cell>
+  </Row>`;
+    });
+
+    xml += `
+</Table>
+</Worksheet>
+</Workbook>`;
+
+    const blob = new Blob([xml], { type: "application/vnd.ms-excel" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `verification-stats-${new Date().toISOString().slice(0, 10)}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(isTh ? "ดาวน์โหลด Excel สำเร็จ" : "Excel downloaded successfully");
+  }, [stats, isTh]);
 
   if (isLoading) {
     return (
@@ -39,18 +203,40 @@ export default function VerificationStatsDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-green-100 rounded-lg">
-          <BarChart3 className="h-6 w-6 text-green-700" />
+      {/* Header with export buttons */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-green-100 rounded-lg">
+            <BarChart3 className="h-6 w-6 text-green-700" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-gray-800">
+              {isTh ? "สถิติการตรวจสอบเอกสาร" : "Document Verification Statistics"}
+            </h2>
+            <p className="text-sm text-gray-500">
+              {isTh ? "สรุปผลการตรวจสอบเอกสารทั้งหมดในระบบ" : "Summary of all document verification results"}
+            </p>
+          </div>
         </div>
-        <div>
-          <h2 className="text-xl font-bold text-gray-800">
-            {isTh ? "สถิติการตรวจสอบเอกสาร" : "Document Verification Statistics"}
-          </h2>
-          <p className="text-sm text-gray-500">
-            {isTh ? "สรุปผลการตรวจสอบเอกสารทั้งหมดในระบบ" : "Summary of all document verification results"}
-          </p>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs border-green-300 text-green-700 hover:bg-green-50"
+            onClick={exportCSV}
+          >
+            <FileText className="h-3.5 w-3.5 mr-1.5" />
+            CSV
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs border-blue-300 text-blue-700 hover:bg-blue-50"
+            onClick={exportExcel}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-1.5" />
+            Excel
+          </Button>
         </div>
       </div>
 

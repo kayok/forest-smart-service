@@ -2317,6 +2317,32 @@ export const appRouter = router({
           content: input.content,
           commentType: input.commentType,
         });
+
+        // Auto-notify applicant when officer adds a revision_request or rejection_reason comment
+        if (input.commentType === "revision_request" || input.commentType === "rejection_reason") {
+          try {
+            const app = await getApplicationById(input.applicationId);
+            if (app) {
+              // Get document name for the notification
+              const docs = await getDocumentsByApplication(input.applicationId);
+              const doc = docs.find((d: any) => d.id === input.documentId);
+              const docName = doc?.fileName || "เอกสาร";
+              const isRevision = input.commentType === "revision_request";
+              await createNotification({
+                userId: app.applicantId,
+                type: "status_change",
+                titleTh: isRevision ? "เจ้าหน้าที่ขอแก้ไขเอกสาร" : "เจ้าหน้าที่ปฏิเสธเอกสาร",
+                titleEn: isRevision ? "Document Revision Requested" : "Document Rejected",
+                messageTh: `เจ้าหน้าที่ ${ctx.user.name || ""} ${isRevision ? "ขอให้แก้ไข" : "ปฏิเสธ"}เอกสาร "${docName}" ในคำขอ ${app.applicationNumber}: ${input.content}`,
+                messageEn: `Officer ${ctx.user.name || ""} ${isRevision ? "requested revision for" : "rejected"} document "${docName}" in application ${app.applicationNumber}: ${input.content}`,
+                relatedApplicationId: input.applicationId,
+              });
+            }
+          } catch (e) {
+            console.error("Failed to send revision notification:", e);
+          }
+        }
+
         return { id };
       }),
 

@@ -1407,6 +1407,34 @@ function DocumentCommentsContent({
     rejection_reason: { th: "เหตุผลปฏิเสธ", en: "Rejection Reason", color: "bg-red-100 text-red-700" },
   };
 
+  // Quick-reply templates per comment type
+  const QUICK_TEMPLATES: Record<string, { th: string; en: string }[]> = {
+    note: [
+      { th: "ตรวจสอบเอกสารแล้ว ถูกต้องครบถ้วน", en: "Document reviewed, complete and correct" },
+      { th: "เอกสารอยู่ระหว่างรอการยืนยัน", en: "Document pending confirmation" },
+      { th: "ส่งต่อให้หัวหน้าพิจารณา", en: "Forwarded to supervisor for review" },
+    ],
+    revision_request: [
+      { th: "เอกสารไม่ชัดเจน กรุณาส่งใหม่", en: "Document unclear, please resubmit" },
+      { th: "ข้อมูลไม่ตรงกับใบคำขอ กรุณาแก้ไข", en: "Data mismatch with application, please correct" },
+      { th: "เอกสารหมดอายุ กรุณาส่งฉบับที่เป็นปัจจุบัน", en: "Document expired, please submit current version" },
+      { th: "ลายเซ็นไม่ครบ กรุณาเซ็นให้ครบทุกจุด", en: "Incomplete signatures, please sign all required fields" },
+      { th: "ขาดเอกสารแนบ กรุณาแนบเพิ่มเติม", en: "Missing attachments, please provide additional documents" },
+    ],
+    approval_note: [
+      { th: "เอกสารถูกต้องครบถ้วน อนุมัติผ่าน", en: "Document complete and correct, approved" },
+      { th: "ตรวจสอบแล้วเป็นไปตามระเบียบ", en: "Verified, compliant with regulations" },
+      { th: "อนุมัติตามมติคณะกรรมการ", en: "Approved per committee resolution" },
+    ],
+    rejection_reason: [
+      { th: "เอกสารปลอมหรือไม่ถูกต้อง", en: "Document is forged or invalid" },
+      { th: "ไม่เป็นไปตามเงื่อนไขที่กฎหมายกำหนด", en: "Does not meet legal requirements" },
+      { th: "พื้นที่ไม่อยู่ในเขตที่อนุญาต", en: "Area not within permitted zone" },
+    ],
+  };
+
+  const currentTemplates = QUICK_TEMPLATES[commentType] || [];
+
   return (
     <div className="space-y-4">
       {/* Add new comment form */}
@@ -1431,6 +1459,29 @@ function DocumentCommentsContent({
               ))}
             </div>
           </div>
+
+          {/* Quick-reply templates */}
+          {currentTemplates.length > 0 && (
+            <div className="space-y-1">
+              <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">
+                {isTh ? "ข้อความสำเร็จรูป:" : "Quick Templates:"}
+              </label>
+              <div className="flex gap-1.5 flex-wrap">
+                {currentTemplates.map((tpl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    className="px-2 py-1 rounded-md text-[10px] bg-white border border-gray-200 text-gray-600 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-all truncate max-w-[220px]"
+                    title={isTh ? tpl.th : tpl.en}
+                    onClick={() => setNewComment(isTh ? tpl.th : tpl.en)}
+                  >
+                    {isTh ? tpl.th : tpl.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <Textarea
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}

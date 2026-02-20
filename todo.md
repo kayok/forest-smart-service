@@ -1227,3 +1227,22 @@
 ## Phase 148: Expand blue file info box to wrap all action icons
 - [x] 1. Expand the blue filename/size box to include all action icons (preview, open, download, history, comment) inside the same container
 - [x] 2. Test in browser and save checkpoint
+
+## Phase 149: Auto-notification on revision request comments
+- [x] 1. When officer adds a "revision_request" comment, auto-notify the applicant
+- [x] 2. Include document name and comment content in the notification
+- [x] 3. Test notification flow in browser
+
+## Phase 150: Export verification statistics as CSV/Excel
+- [x] 1. Add export buttons (CSV/Excel) to VerificationStats page header
+- [x] 2. Backend verificationStats.summary endpoint already provides all needed data
+- [x] 3. CSV export with BOM for Thai characters, summary + category + monthly sections
+- [x] 4. Excel export (SpreadsheetML XML) with styled headers, green/red formatting, number formats
+- [x] 5. Test export functionality - both CSV and Excel download correctly
+
+## Phase 151: Quick-reply comment templates for officers
+- [x] 1. Created predefined comment templates (Thai+English) for common scenarios
+- [x] 2. Added template buttons in comment form (changes dynamically with selected comment type)
+- [x] 3. Clicking a template auto-fills the comment textarea
+- [x] 4. All 4 comment types supported: note (3), revision_request (5), approval_note (3), rejection_reason (3)
+- [x] 5. Unit tests passing (12 tests: 4 notification + 5 stats + 3 templates)
