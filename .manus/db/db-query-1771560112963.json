@@ -1,0 +1,25 @@
+{
+  "query": "SELECT CONCAT(documentType, ' -> ', fileName) as info FROM application_documents WHERE applicationId = 128;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT CONCAT(documentType, ' -> ', fileName) as info FROM application_documents WHERE applicationId = 128;",
+  "rows": [
+    {
+      "info": "id_card -> id_card_01.pdf"
+    },
+    {
+      "info": "house_registration -> house_registration_02.pdf"
+    },
+    {
+      "info": "location_map -> location_map_03.pdf"
+    },
+    {
+      "info": "utilization_plan -> utilization_plan_04.pdf"
+    },
+    {
+      "info": "environmental_report -> environmental_report_05.pdf"
+    }
+  ],
+  "messages": [],
+  "stdout": "info\nid_card -> id_card_01.pdf\nhouse_registration -> house_registration_02.pdf\nlocation_map -> location_map_03.pdf\nutilization_plan -> utilization_plan_04.pdf\nenvironmental_report -> environmental_report_05.pdf\n",
+  "stderr": "",
+  "execution_time_ms": 1580
+}

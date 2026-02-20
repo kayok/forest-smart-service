@@ -1166,3 +1166,10 @@
 - [x] 5. AuditLog page enhanced with special rendering for unauthorized_province_access (shows officer province, app province, attempted action, app number)
 - [x] 6. Unit tests passing (14 province-access + 11 checklist tests)
 - [x] 7. Verified and checkpoint saved
+
+## Phase 141: Active/Inactive verify button based on uploaded documents
+- [x] 1. Investigate how documents are linked to checklist items
+- [x] 2. Match checklist items to uploaded documents (fixed CHECKLIST_TO_DOC_TYPE_MAP with correct keys: ec_report, ear_report, eia_full, location_map→location_map, area_plan→utilization_plan)
+- [x] 3. Active verify button only for items with uploaded documents
+- [x] 4. Inactive/disabled verify button for items without uploaded documents
+- [x] 5. Verify in browser and save checkpoint

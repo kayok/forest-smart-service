@@ -1,0 +1,49 @@
+{
+  "query": "SELECT DISTINCT documentType FROM application_documents ORDER BY documentType;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT DISTINCT documentType FROM application_documents ORDER BY documentType;",
+  "rows": [
+    {
+      "documentType": "agency_approval"
+    },
+    {
+      "documentType": "agency_request"
+    },
+    {
+      "documentType": "area_plan"
+    },
+    {
+      "documentType": "budget_plan"
+    },
+    {
+      "documentType": "contact_id"
+    },
+    {
+      "documentType": "eia_report"
+    },
+    {
+      "documentType": "environmental_report"
+    },
+    {
+      "documentType": "house_registration"
+    },
+    {
+      "documentType": "id_card"
+    },
+    {
+      "documentType": "location_map"
+    },
+    {
+      "documentType": "project_detail"
+    },
+    {
+      "documentType": "rehab_plan"
+    },
+    {
+      "documentType": "utilization_plan"
+    }
+  ],
+  "messages": [],
+  "stdout": "documentType\nagency_approval\nagency_request\narea_plan\nbudget_plan\ncontact_id\neia_report\nenvironmental_report\nhouse_registration\nid_card\nlocation_map\nproject_detail\nrehab_plan\nutilization_plan\n",
+  "stderr": "",
+  "execution_time_ms": 1529
+}

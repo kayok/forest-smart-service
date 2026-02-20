@@ -1,0 +1,30 @@
+{
+  "query": "SELECT documentType, fileName FROM application_documents WHERE applicationId = 128;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT documentType, fileName FROM application_documents WHERE applicationId = 128;",
+  "rows": [
+    {
+      "documentType": "id_card",
+      "fileName": "id_card_01.pdf"
+    },
+    {
+      "documentType": "house_registration",
+      "fileName": "house_registration_02.pdf"
+    },
+    {
+      "documentType": "location_map",
+      "fileName": "location_map_03.pdf"
+    },
+    {
+      "documentType": "utilization_plan",
+      "fileName": "utilization_plan_04.pdf"
+    },
+    {
+      "documentType": "environmental_report",
+      "fileName": "environmental_report_05.pdf"
+    }
+  ],
+  "messages": [],
+  "stdout": "documentType\tfileName\nid_card\tid_card_01.pdf\nhouse_registration\thouse_registration_02.pdf\nlocation_map\tlocation_map_03.pdf\nutilization_plan\tutilization_plan_04.pdf\nenvironmental_report\tenvironmental_report_05.pdf\n",
+  "stderr": "",
+  "execution_time_ms": 1525
+}

@@ -1,0 +1,118 @@
+{
+  "query": "SELECT id, checkItemKey, category, status FROM verification_checklist_items WHERE applicationId = 128 ORDER BY id;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, checkItemKey, category, status FROM verification_checklist_items WHERE applicationId = 128 ORDER BY id;",
+  "rows": [
+    {
+      "id": "30019",
+      "checkItemKey": "id_card",
+      "category": "identity_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30020",
+      "checkItemKey": "house_reg",
+      "category": "identity_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30021",
+      "checkItemKey": "power_of_attorney",
+      "category": "identity_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30022",
+      "checkItemKey": "application_form",
+      "category": "service_docs",
+      "status": "passed"
+    },
+    {
+      "id": "30023",
+      "checkItemKey": "project_detail",
+      "category": "service_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30024",
+      "checkItemKey": "location_map",
+      "category": "service_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30025",
+      "checkItemKey": "area_plan",
+      "category": "service_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30026",
+      "checkItemKey": "eia_report",
+      "category": "service_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30027",
+      "checkItemKey": "rehab_plan",
+      "category": "service_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30028",
+      "checkItemKey": "photos",
+      "category": "service_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30029",
+      "checkItemKey": "financial_proof",
+      "category": "service_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30030",
+      "checkItemKey": "ec_report",
+      "category": "env_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30031",
+      "checkItemKey": "ear_report",
+      "category": "env_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30032",
+      "checkItemKey": "eia_full",
+      "category": "env_docs",
+      "status": "pending"
+    },
+    {
+      "id": "30033",
+      "checkItemKey": "no_overlap",
+      "category": "legal_checks",
+      "status": "pending"
+    },
+    {
+      "id": "30034",
+      "checkItemKey": "no_dispute",
+      "category": "legal_checks",
+      "status": "pending"
+    },
+    {
+      "id": "30035",
+      "checkItemKey": "area_verified",
+      "category": "legal_checks",
+      "status": "pending"
+    },
+    {
+      "id": "30036",
+      "checkItemKey": "purpose_valid",
+      "category": "legal_checks",
+      "status": "pending"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tcheckItemKey\tcategory\tstatus\n30019\tid_card\tidentity_docs\tpending\n30020\thouse_reg\tidentity_docs\tpending\n30021\tpower_of_attorney\tidentity_docs\tpending\n30022\tapplication_form\tservice_docs\tpassed\n30023\tproject_detail\tservice_docs\tpending\n30024\tlocation_map\tservice_docs\tpending\n30025\tarea_plan\tservice_docs\tpending\n30026\teia_report\tservice_docs\tpending\n30027\trehab_plan\tservice_docs\tpending\n30028\tphotos\tservice_docs\tpending\n30029\tfinancial_proof\tservice_docs\tpending\n30030\tec_report\tenv_docs\tpending\n30031\tear_report\tenv_docs\tpending\n30032\teia_full\tenv_docs\tpending\n30033\tno_overlap\tlegal_checks\tpending\n30034\tno_dispute\tlegal_checks\tpending\n30035\tarea_verified\tlegal_checks\tpending\n30036\tpurpose_valid\tlegal_checks\tpending\n",
+  "stderr": "",
+  "execution_time_ms": 1579
+}

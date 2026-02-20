@@ -8,8 +8,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   CheckCircle2, XCircle, AlertTriangle, Shield, Loader2,
   ChevronDown, ChevronUp, Eye, FileText, User, Calendar,
-  MessageSquare, ClipboardCheck, RefreshCw, ExternalLink, RotateCcw
+  MessageSquare, ClipboardCheck, RefreshCw, ExternalLink, RotateCcw, Upload
 } from "lucide-react";
+import {
+  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -112,7 +115,84 @@ export function VerificationChecklist({
     return items;
   }, [legalSections, applicationId, isTh]);
 
-  // tRPC queries
+  // tRPC queries - fetch uploaded documents to determine which items can be verified
+  const { data: uploadedDocs } = trpc.document.list.useQuery(
+    { applicationId },
+    { enabled: !!applicationId }
+  );
+
+  // Build a set of uploaded document types for quick lookup
+  const uploadedDocTypes = useMemo(() => {
+    if (!uploadedDocs) return new Set<string>();
+    return new Set((uploadedDocs as { documentType: string }[]).map(d => d.documentType));
+  }, [uploadedDocs]);
+
+  // Mapping from checklist item keys to document types stored in the database
+  // Checklist keys come from getLegalRequirements(), document types come from DocumentManager
+  const CHECKLIST_TO_DOC_TYPE_MAP: Record<string, string[]> = {
+    // Identity documents
+    id_card: ["id_card"],
+    house_reg: ["house_registration"],
+    contact_id: ["id_card"],
+    auth_id: ["id_card"],
+    power_of_attorney: ["power_of_attorney"],
+    // Company documents
+    company_cert: ["company_registration"],
+    memorandum: ["company_registration"],
+    shareholder_list: ["company_registration"],
+    // Land & maps
+    land_doc: ["land_document"],
+    location_map: ["location_map", "map"],
+    area_plan: ["utilization_plan", "map"],
+    utm_coords: ["map", "supplementary"],
+    // Environmental (keys from getLegalRequirements)
+    ec_report: ["environmental_report"],
+    ear_report: ["environmental_report"],
+    eia_full: ["environmental_report"],
+    eia_report: ["environmental_report"],
+    env_measure: ["environmental_report"],
+    // Service-specific application documents
+    application_form: ["supplementary"],
+    project_detail: ["supplementary"],
+    photos: ["supplementary"],
+    consent_record: ["supplementary"],
+    local_consent: ["supplementary"],
+    financial_proof: ["supplementary"],
+    rehab_plan: ["supplementary"],
+    agency_request: ["supplementary"],
+    agency_approval: ["supplementary"],
+    utilization_plan: ["utilization_plan", "supplementary"],
+    budget_plan: ["supplementary"],
+    cabinet_resolution: ["supplementary"],
+    research_proposal: ["supplementary"],
+    institution_cert: ["supplementary"],
+    researcher_cv: ["supplementary"],
+    methodology: ["supplementary"],
+    ethics_approval: ["supplementary"],
+    plantation_plan: ["supplementary"],
+    species_list: ["supplementary"],
+    maintenance_plan: ["supplementary"],
+  };
+
+  // Check if a checklist item has a corresponding uploaded document
+  const hasUploadedDoc = useCallback((checkItemKey: string, category: string) => {
+    // Legal checks are not document-based, always allow verification
+    if (category === "legal_checks") return true;
+    // Check direct match first
+    if (uploadedDocTypes.has(checkItemKey)) return true;
+    // Check mapped document types
+    const mappedTypes = CHECKLIST_TO_DOC_TYPE_MAP[checkItemKey];
+    if (mappedTypes) {
+      return mappedTypes.some(t => uploadedDocTypes.has(t));
+    }
+    // Fallback: check if any uploaded doc type contains the key or vice versa
+    const docTypesArr = Array.from(uploadedDocTypes);
+    for (let i = 0; i < docTypesArr.length; i++) {
+      if (docTypesArr[i].includes(checkItemKey) || checkItemKey.includes(docTypesArr[i])) return true;
+    }
+    return false;
+  }, [uploadedDocTypes]);
+
   const { data: checklistItems, isLoading, refetch } = trpc.checklist.get.useQuery(
     { applicationId },
     { enabled: !!applicationId }
@@ -543,16 +623,41 @@ export function VerificationChecklist({
 
                         {/* Action button */}
                         <div className="shrink-0 flex items-center gap-1">
-                          {!isVerified && !isActive && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-xs"
-                              onClick={() => handleVerify(item)}
-                            >
-                              {isTh ? "ตรวจสอบ" : "Verify"}
-                            </Button>
-                          )}
+                          {!isVerified && !isActive && (() => {
+                            const docAvailable = hasUploadedDoc(item.checkItemKey, item.category);
+                            return docAvailable ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs border-green-300 text-green-700 hover:bg-green-50"
+                                onClick={() => handleVerify(item)}
+                              >
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                {isTh ? "ตรวจสอบ" : "Verify"}
+                              </Button>
+                            ) : (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-7 text-xs opacity-40 cursor-not-allowed border-gray-200 text-gray-400"
+                                        disabled
+                                      >
+                                        <Upload className="h-3 w-3 mr-1" />
+                                        {isTh ? "รอเอกสาร" : "No Doc"}
+                                      </Button>
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="text-xs">{isTh ? "ยังไม่มีเอกสารอัปโหลด ไม่สามารถตรวจสอบได้" : "No document uploaded yet. Cannot verify."}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            );
+                          })()}
                           {isVerified && !isActive && (
                             <div className="flex items-center gap-1">
                               <Button

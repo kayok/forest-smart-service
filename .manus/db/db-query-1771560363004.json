@@ -1,0 +1,70 @@
+{
+  "query": "SELECT * FROM application_documents WHERE applicationId = 128;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT * FROM application_documents WHERE applicationId = 128;",
+  "rows": [
+    {
+      "id": "189",
+      "applicationId": "128",
+      "documentType": "id_card",
+      "fileName": "id_card_01.pdf",
+      "fileUrl": "https://storage.example.com/apps/128/docs/id_card_01.pdf",
+      "fileKey": "apps/128/docs/id_card_01.pdf",
+      "fileSize": "1820422",
+      "mimeType": "application/pdf",
+      "uploadedBy": "90598",
+      "createdAt": "2025-10-02 16:04:07"
+    },
+    {
+      "id": "190",
+      "applicationId": "128",
+      "documentType": "house_registration",
+      "fileName": "house_registration_02.pdf",
+      "fileUrl": "https://storage.example.com/apps/128/docs/house_registration_02.pdf",
+      "fileKey": "apps/128/docs/house_registration_02.pdf",
+      "fileSize": "4184928",
+      "mimeType": "application/pdf",
+      "uploadedBy": "90598",
+      "createdAt": "2025-09-15 16:04:08"
+    },
+    {
+      "id": "191",
+      "applicationId": "128",
+      "documentType": "location_map",
+      "fileName": "location_map_03.pdf",
+      "fileUrl": "https://storage.example.com/apps/128/docs/location_map_03.pdf",
+      "fileKey": "apps/128/docs/location_map_03.pdf",
+      "fileSize": "555430",
+      "mimeType": "application/pdf",
+      "uploadedBy": "90598",
+      "createdAt": "2025-11-01 16:04:08"
+    },
+    {
+      "id": "192",
+      "applicationId": "128",
+      "documentType": "utilization_plan",
+      "fileName": "utilization_plan_04.pdf",
+      "fileUrl": "https://storage.example.com/apps/128/docs/utilization_plan_04.pdf",
+      "fileKey": "apps/128/docs/utilization_plan_04.pdf",
+      "fileSize": "1129133",
+      "mimeType": "application/pdf",
+      "uploadedBy": "90598",
+      "createdAt": "2025-11-14 16:04:08"
+    },
+    {
+      "id": "193",
+      "applicationId": "128",
+      "documentType": "environmental_report",
+      "fileName": "environmental_report_05.pdf",
+      "fileUrl": "https://storage.example.com/apps/128/docs/environmental_report_05.pdf",
+      "fileKey": "apps/128/docs/environmental_report_05.pdf",
+      "fileSize": "4751273",
+      "mimeType": "application/pdf",
+      "uploadedBy": "90598",
+      "createdAt": "2025-10-22 16:04:08"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tapplicationId\tdocumentType\tfileName\tfileUrl\tfileKey\tfileSize\tmimeType\tuploadedBy\tcreatedAt\n189\t128\tid_card\tid_card_01.pdf\thttps://storage.example.com/apps/128/docs/id_card_01.pdf\tapps/128/docs/id_card_01.pdf\t1820422\tapplication/pdf\t90598\t2025-10-02 16:04:07\n190\t128\thouse_registration\thouse_registration_02.pdf\thttps://storage.example.com/apps/128/docs/house_registration_02.pdf\tapps/128/docs/house_registration_02.pdf\t4184928\tapplication/pdf\t90598\t2025-09-15 16:04:08\n191\t128\tlocation_map\tlocation_map_03.pdf\thttps://storage.example.com/apps/128/docs/location_map_03.pdf\tapps/128/docs/location_map_03.pdf\t555430\tapplication/pdf\t90598\t2025-11-01 16:04:08\n192\t128\tutilization_plan\tutilization_plan_04.pdf\thttps://storage.example.com/apps/128/docs/utilization_plan_04.pdf\tapps/128/docs/utilization_plan_04.pdf\t1129133\tapplication/pdf\t90598\t2025-11-14 16:04:08\n193\t128\tenvironmental_report\tenvironmental_report_05.pdf\thttps://storage.example.com/apps/128/docs/environmental_report_05.pdf\tapps/128/docs/environmental_report_05.pdf\t4751273\tapplication/pdf\t90598\t2025-10-22 16:04:08\n",
+  "stderr": "",
+  "execution_time_ms": 1477
+}
