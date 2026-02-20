@@ -1318,3 +1318,8 @@
 - [x] 6. All existing unit tests verified (phase159 legal checks tests pass)
 - [x] 7. All 578 tests passing (33 test files)
 - [x] 8. Saving checkpoint and syncing to GitHub
+
+## Phase 161: Remove duplicate qualification_check from VerificationChecklist
+- [x] 1. Added 'qualification_check' to excludeCategories in VerificationChecklist in ApplicationDetail
+- [x] 2. Tests verified (14 passed)
+- [x] 3. Saving checkpoint

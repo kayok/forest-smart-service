@@ -238,7 +238,7 @@ export default function ApplicationDetail() {
                   applicantType={app.applicantType || "individual"}
                   areaSize={app.areaSize ? Number(app.areaSize) : undefined}
                   applicationStatus={app.status}
-                  excludeCategories={["legal_checks"]}
+                  excludeCategories={["legal_checks", "qualification_check"]}
                 />
               </CardContent>
             </Card>
