@@ -1173,3 +1173,11 @@
 - [x] 3. Active verify button only for items with uploaded documents
 - [x] 4. Inactive/disabled verify button for items without uploaded documents
 - [x] 5. Verify in browser and save checkpoint
+
+## Phase 142: Inline document links in verification checklist items
+- [x] 1. Show uploaded document file links inline under each checklist item that has a matching document
+- [x] 2. Each document link shows filename, file size, and open/download button
+- [x] 3. Officers can click to open/preview the document directly from the checklist
+- [ ] 4. Remove or simplify the separate DocumentManager section (since docs are now in checklist) - kept as-is for upload functionality
+- [x] 5. Test in browser and verify the integrated view works correctly
+- [x] 6. Save checkpoint and sync to GitHub

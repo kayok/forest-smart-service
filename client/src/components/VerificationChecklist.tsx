@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   CheckCircle2, XCircle, AlertTriangle, Shield, Loader2,
   ChevronDown, ChevronUp, Eye, FileText, User, Calendar,
-  MessageSquare, ClipboardCheck, RefreshCw, ExternalLink, RotateCcw, Upload
+  MessageSquare, ClipboardCheck, RefreshCw, ExternalLink, RotateCcw, Upload,
+  Download, FileIcon, Paperclip
 } from "lucide-react";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
@@ -21,6 +22,16 @@ import { getLegalRequirements, type LegalCheckSection } from "@/components/Legal
 import { toast } from "sonner";
 
 // ─── Types ───
+type UploadedDoc = {
+  id: number;
+  documentType: string;
+  fileName: string;
+  fileUrl: string;
+  fileSize: number | null;
+  mimeType: string | null;
+  createdAt: string | Date;
+};
+
 type ChecklistItem = {
   id: number;
   applicationId: number;
@@ -124,8 +135,30 @@ export function VerificationChecklist({
   // Build a set of uploaded document types for quick lookup
   const uploadedDocTypes = useMemo(() => {
     if (!uploadedDocs) return new Set<string>();
-    return new Set((uploadedDocs as { documentType: string }[]).map(d => d.documentType));
+    return new Set((uploadedDocs as UploadedDoc[]).map(d => d.documentType));
   }, [uploadedDocs]);
+
+  // Get matching documents for a checklist item
+  const getMatchingDocs = useCallback((checkItemKey: string, category: string): UploadedDoc[] => {
+    if (!uploadedDocs || category === "legal_checks") return [];
+    const docs = uploadedDocs as UploadedDoc[];
+    // Collect all matching document types for this checklist key
+    const matchTypes = new Set<string>();
+    // Direct match
+    matchTypes.add(checkItemKey);
+    // Mapped types
+    const mapped = CHECKLIST_TO_DOC_TYPE_MAP[checkItemKey];
+    if (mapped) mapped.forEach(t => matchTypes.add(t));
+    return docs.filter(d => matchTypes.has(d.documentType));
+  }, [uploadedDocs]);
+
+  // Format file size for display
+  const formatFileSize = (bytes: number | null) => {
+    if (!bytes) return "";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
 
   // Mapping from checklist item keys to document types stored in the database
   // Checklist keys come from getLegalRequirements(), document types come from DocumentManager
@@ -537,6 +570,65 @@ export function VerificationChecklist({
                               {legalInfo.legalRef}
                             </p>
                           )}
+
+                          {/* Inline document links */}
+                          {(() => {
+                            const matchingDocs = getMatchingDocs(item.checkItemKey, item.category);
+                            if (matchingDocs.length === 0) return null;
+                            return (
+                              <div className="mt-1.5 space-y-1">
+                                {matchingDocs.map((doc) => (
+                                  <div
+                                    key={doc.id}
+                                    className="flex items-center gap-2 bg-blue-50/70 dark:bg-blue-950/30 rounded-md px-2 py-1.5 border border-blue-100 dark:border-blue-900 group"
+                                  >
+                                    <Paperclip className="h-3 w-3 text-blue-500 shrink-0" />
+                                    <span className="text-[11px] text-blue-800 dark:text-blue-300 truncate flex-1" title={doc.fileName}>
+                                      {doc.fileName}
+                                    </span>
+                                    {doc.fileSize && (
+                                      <span className="text-[10px] text-blue-400 dark:text-blue-500 shrink-0">
+                                        {formatFileSize(doc.fileSize)}
+                                      </span>
+                                    )}
+                                    <a
+                                      href={doc.fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="shrink-0"
+                                      title={isTh ? "เปิดเอกสาร" : "Open document"}
+                                    >
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-100"
+                                        type="button"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <ExternalLink className="h-3 w-3" />
+                                      </Button>
+                                    </a>
+                                    <a
+                                      href={doc.fileUrl}
+                                      download={doc.fileName}
+                                      className="shrink-0"
+                                      title={isTh ? "ดาวน์โหลด" : "Download"}
+                                    >
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-100"
+                                        type="button"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <Download className="h-3 w-3" />
+                                      </Button>
+                                    </a>
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
 
                           {/* Verified info - read-only */}
                           {isVerified && (
