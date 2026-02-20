@@ -199,7 +199,6 @@ export function VerificationChecklist({
   };
 
   const handleVerify = (item: ChecklistItem) => {
-    if (item.status !== "pending") return; // Already verified
     setActiveItemId(item.id);
     setItemStatus(null);
     setItemRemarks("");
@@ -554,19 +553,25 @@ export function VerificationChecklist({
                               {isTh ? "ตรวจสอบ" : "Verify"}
                             </Button>
                           )}
-                          {isVerified && (
-                            <>
-                              <Badge
-                                className={`text-[10px] ${
-                                  item.status === "passed"
-                                    ? "bg-green-100 text-green-700 border-green-200"
-                                    : "bg-red-100 text-red-700 border-red-200"
+                          {isVerified && !isActive && (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className={`h-7 text-xs ${
+                                  item.status === "failed"
+                                    ? "border-amber-300 text-amber-700 hover:bg-amber-50"
+                                    : "border-blue-300 text-blue-700 hover:bg-blue-50"
                                 }`}
+                                onClick={() => {
+                                  setActiveItemId(item.id);
+                                  setItemStatus(null);
+                                  setItemRemarks("");
+                                }}
                               >
-                                {item.status === "passed"
-                                  ? isTh ? "ผ่านแล้ว" : "Passed"
-                                  : isTh ? "ไม่ผ่าน" : "Failed"}
-                              </Badge>
+                                <RefreshCw className="h-3 w-3 mr-1" />
+                                {isTh ? "ตรวจสอบใหม่" : "Re-verify"}
+                              </Button>
                               {item.status === "failed" && (
                                 <Button
                                   size="sm"
@@ -578,7 +583,7 @@ export function VerificationChecklist({
                                   <RotateCcw className="h-3.5 w-3.5" />
                                 </Button>
                               )}
-                            </>
+                            </div>
                           )}
                         </div>
                       </div>

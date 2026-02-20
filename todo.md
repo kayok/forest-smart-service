@@ -1141,3 +1141,9 @@
 ## Phase 137: Add sequential numbering to verification checklist items
 - [x] 1. Add running number in front of each checklist item across all categories
 - [x] 2. Verify in browser and save checkpoint
+
+## Phase 138: Show verification results and change button label for verified items
+- [x] 1. Verified items show result details (pass/fail status, reviewer name, position, date, remarks) inline
+- [x] 2. Change button from "ตรวจสอบ" to "ตรวจสอบใหม่" for already-verified items
+- [x] 3. Allow re-verification by clicking "ตรวจสอบใหม่" (opens verification form)
+- [x] 4. Verify in browser and save checkpoint
