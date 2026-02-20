@@ -7,12 +7,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
-  Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload,
+  Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload, Zap,
 } from "lucide-react";
 import { useState } from "react";
 import { ActivityTimeline } from "@/components/ActivityTimeline";
 import { DocumentManager } from "@/components/DocumentManager";
 import { VerificationChecklist } from "@/components/VerificationChecklist";
+import { QualificationChecklist } from "@/components/QualificationChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { isOfficerRole } from "@shared/roles";
 import { toast } from "sonner";
@@ -41,9 +42,9 @@ export default function ApplicationDetail() {
       setVerifying(false);
       setShowPreviewDialog(false);
       if (result.overallPassed) {
-        toast.success(language === "th" ? "ผ่านการตรวจสอบคุณสมบัติ" : "Qualification verified");
+        toast.success(language === "th" ? "ผ่านการตรวจสอบคุณสมบัติอัตโนมัติ" : "Auto qualification verified");
       } else {
-        toast.error(language === "th" ? "ไม่ผ่านการตรวจสอบคุณสมบัติ" : "Qualification check failed");
+        toast.error(language === "th" ? "ไม่ผ่านการตรวจสอบคุณสมบัติอัตโนมัติ" : "Auto qualification check failed");
       }
     },
     onError: () => setVerifying(false),
@@ -119,6 +120,63 @@ export default function ApplicationDetail() {
             </CardContent>
           </Card>
 
+          {/* ═══ Qualification Checklist - MOVED TO TOP (Officer Only) ═══ */}
+          {isOfficerView && isOfficer && app && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-blue-600" />
+                    {language === "th" ? "ตรวจสอบคุณสมบัติผู้ยื่นคำขอ" : "Applicant Qualification Verification"}
+                  </CardTitle>
+                  {/* Auto-verify button (calls external API) */}
+                  {!existingVerification && !verificationResult && (
+                    <Button
+                      size="sm"
+                      onClick={() => setShowPreviewDialog(true)}
+                      className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white"
+                    >
+                      <Zap className="h-3.5 w-3.5 mr-1" />
+                      {language === "th" ? "ตรวจอัตโนมัติ" : "Auto Verify"}
+                    </Button>
+                  )}
+                  {verifying && (
+                    <div className="flex items-center gap-2 text-xs text-blue-600">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      {language === "th" ? "กำลังตรวจสอบ..." : "Verifying..."}
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <QualificationChecklist
+                  applicationId={app.id}
+                  applicantType={app.applicantType || "individual"}
+                  applicantName={app.applicantName || undefined}
+                  companyName={app.companyName || undefined}
+                  citizenId={formData?.citizenId}
+                  applicationStatus={app.status}
+                  qualificationResult={existingVerification || verificationResult}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Qualification Verification - Non-officer view (read-only result) */}
+          {!(isOfficerView && isOfficer) && (existingVerification || verificationResult) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Shield className="h-4 w-4 text-green-600" />
+                  {language === "th" ? "ผลตรวจสอบคุณสมบัติ" : "Qualification Verification Result"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <VerificationResultView result={existingVerification || verificationResult} language={language} />
+              </CardContent>
+            </Card>
+          )}
+
           {/* Location Info */}
           <Card>
             <CardHeader>
@@ -171,7 +229,7 @@ export default function ApplicationDetail() {
             <DocumentManager applicationId={app.id} />
           )}
 
-          {/* Verification Checklist - Officer Only */}
+          {/* Verification Checklist - Officer Only (Document Verification) */}
           {isOfficerView && isOfficer && app && (
             <Card>
               <CardHeader>
@@ -191,44 +249,6 @@ export default function ApplicationDetail() {
               </CardContent>
             </Card>
           )}
-
-          {/* Qualification Verification */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-green-600" />
-                  {language === "th" ? "ตรวจสอบคุณสมบัติผู้ยื่นคำขอ" : "Applicant Qualification Verification"}
-                </CardTitle>
-                {!existingVerification && !verificationResult && (
-                  <Button size="sm" onClick={() => setShowPreviewDialog(true)}
-                    className="bg-gradient-to-r from-green-600 to-emerald-700 text-white">
-                    <Eye className="h-3.5 w-3.5 mr-1" />
-                    {language === "th" ? "ดูข้อมูลและตรวจสอบ" : "Review & Verify"}
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {verifying ? (
-                <div className="text-center py-8">
-                  <Loader2 className="h-8 w-8 animate-spin text-green-600 mx-auto mb-3" />
-                  <p className="text-sm text-gray-500">{language === "th" ? "กำลังตรวจสอบข้อมูลจากหน่วยงานภายนอก..." : "Verifying with external agencies..."}</p>
-                  <div className="flex justify-center gap-6 mt-4 text-xs text-gray-400">
-                    <span>ThaID</span><span>DBD</span><span>{language === "th" ? "ศาลยุติธรรม" : "Court"}</span><span>{language === "th" ? "กรมบังคับคดี" : "Legal Exec."}</span>
-                  </div>
-                </div>
-              ) : (existingVerification || verificationResult) ? (
-                <VerificationResultView result={existingVerification || verificationResult} language={language} />
-              ) : (
-                <div className="text-center py-8 text-gray-400">
-                  <Shield className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">{language === "th" ? "ยังไม่ได้ตรวจสอบคุณสมบัติ" : "Not yet verified"}</p>
-                  <p className="text-xs mt-1">{language === "th" ? "คลิก 'ดูข้อมูลและตรวจสอบ' เพื่อดูรายละเอียดก่อนตรวจสอบ" : "Click 'Review & Verify' to preview details before verification"}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
 
         {/* Sidebar - stacked vertically, no overlap on mobile */}
@@ -260,13 +280,13 @@ export default function ApplicationDetail() {
         </div>
       </div>
 
-      {/* Verification Preview Dialog */}
+      {/* Auto Verification Preview Dialog */}
       <Dialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Eye className="h-5 w-5 text-green-600" />
-              {language === "th" ? "ตรวจสอบข้อมูลก่อนยืนยัน" : "Review Details Before Verification"}
+              <Zap className="h-5 w-5 text-blue-600" />
+              {language === "th" ? "ตรวจสอบคุณสมบัติอัตโนมัติ" : "Auto Qualification Verification"}
             </DialogTitle>
           </DialogHeader>
 
@@ -313,30 +333,17 @@ export default function ApplicationDetail() {
               </div>
             </div>
 
-            {/* Location Info */}
-            <div className="rounded-lg border bg-green-50/50 p-4">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-green-600" />
-                {language === "th" ? "ข้อมูลพื้นที่" : "Location Info"}
-              </h3>
-              <div className="grid grid-cols-2 gap-y-2 text-sm">
-                <span className="text-gray-500">{language === "th" ? "จังหวัด" : "Province"}</span>
-                <span className="font-medium">{app.locationProvince || "-"}</span>
-                <span className="text-gray-500">{language === "th" ? "อำเภอ" : "District"}</span>
-                <span className="font-medium">{app.locationDistrict || "-"}</span>
-                <span className="text-gray-500">{language === "th" ? "พื้นที่ป่า" : "Forest Area"}</span>
-                <span className="font-medium">{app.forestAreaName || "-"}</span>
-                <span className="text-gray-500">{language === "th" ? "ขนาดพื้นที่" : "Area Size"}</span>
-                <span className="font-medium">{app.areaSize ? `${app.areaSize} ${language === "th" ? "ไร่" : "Rai"}` : "-"}</span>
-              </div>
-            </div>
-
             {/* Verification Targets */}
             <div className="rounded-lg border bg-amber-50/50 p-4">
               <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
                 <Shield className="h-4 w-4 text-amber-600" />
-                {language === "th" ? "รายการที่จะตรวจสอบ" : "Verification Checks"}
+                {language === "th" ? "รายการที่จะตรวจสอบอัตโนมัติ" : "Auto Verification Checks"}
               </h3>
+              <p className="text-xs text-gray-500 mb-3">
+                {language === "th"
+                  ? "ระบบจะเชื่อมต่อกับหน่วยงานภายนอกเพื่อตรวจสอบคุณสมบัติโดยอัตโนมัติ ผลที่ได้จะแสดงในรายการตรวจสอบด้านบน"
+                  : "The system will connect to external agencies to auto-verify qualifications. Results will be shown in the checklist above."}
+              </p>
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm">
                   <div className="w-2 h-2 rounded-full bg-blue-500" />
@@ -371,12 +378,12 @@ export default function ApplicationDetail() {
             <Button
               onClick={handleVerify}
               disabled={verifying}
-              className="bg-gradient-to-r from-green-600 to-emerald-700 text-white"
+              className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white"
             >
-              {verifying ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
+              {verifying ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Zap className="h-4 w-4 mr-2" />}
               {verifying
                 ? (language === "th" ? "กำลังตรวจสอบ..." : "Verifying...")
-                : (language === "th" ? "ยืนยันตรวจสอบคุณสมบัติ" : "Confirm Verification")}
+                : (language === "th" ? "ยืนยันตรวจสอบอัตโนมัติ" : "Confirm Auto Verification")}
             </Button>
           </DialogFooter>
         </DialogContent>

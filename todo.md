@@ -1253,3 +1253,11 @@
 - [x] 3. Clicking re-verify unlock button temporarily enables verification for that session
 - [x] 4. Show clear visual indicator that verification is locked (amber when locked, blue when unlocked)
 - [x] 5. Unit tests passing (16 tests)
+
+## Phase 153: Move qualification check box to top + inline criteria + verification checklist
+- [x] 1. Create QualificationChecklist component with inline criteria display and pass/fail verification
+- [x] 2. Move qualification section above document verification in ApplicationDetail.tsx
+- [x] 3. Display qualification criteria inline (no extra button click needed)
+- [x] 4. Add pass/fail checklist for each qualification criterion (same pattern as document verification)
+- [x] 5. Support batch verify all qualifications
+- [x] 6. Unit tests passing (16 tests)
