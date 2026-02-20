@@ -9,7 +9,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Shield, Loader2,
   ChevronDown, ChevronUp, Eye, FileText, User, Calendar,
   MessageSquare, ClipboardCheck, RefreshCw, ExternalLink, RotateCcw, Upload,
-  Download, FileIcon, Paperclip, CheckCheck, X as XIcon
+  Download, FileIcon, Paperclip, CheckCheck, X as XIcon, History, Clock
 } from "lucide-react";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
@@ -106,6 +106,7 @@ export function VerificationChecklist({
   const [previewDocName, setPreviewDocName] = useState<string>("");
   const [showBatchVerifyConfirm, setShowBatchVerifyConfirm] = useState(false);
   const [batchVerifyRemarks, setBatchVerifyRemarks] = useState("");
+  const [versionHistoryDoc, setVersionHistoryDoc] = useState<{ applicationId: number; documentType: string; fileName: string } | null>(null);
 
   // Get legal requirements to build checklist items
   const legalSections = useMemo(
@@ -682,6 +683,24 @@ export function VerificationChecklist({
                                         <Download className="h-3 w-3" />
                                       </Button>
                                     </a>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-6 px-1.5 text-[10px] text-purple-600 hover:text-purple-800 hover:bg-purple-100"
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setVersionHistoryDoc({
+                                          applicationId,
+                                          documentType: doc.documentType,
+                                          fileName: doc.fileName,
+                                        });
+                                      }}
+                                      title={isTh ? "ประวัติเวอร์ชัน" : "Version History"}
+                                    >
+                                      <History className="h-3 w-3 mr-0.5" />
+                                      {isTh ? "ประวัติ" : "History"}
+                                    </Button>
                                   </div>
                                 ))}
                               </div>
@@ -1114,6 +1133,111 @@ export function VerificationChecklist({
           </div>
         </DialogContent>
       </Dialog>
+      {/* Version History Dialog */}
+      <Dialog open={!!versionHistoryDoc} onOpenChange={() => setVersionHistoryDoc(null)}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5 text-purple-600" />
+              {isTh ? "ประวัติเวอร์ชันเอกสาร" : "Document Version History"}
+            </DialogTitle>
+          </DialogHeader>
+          {versionHistoryDoc && <VersionHistoryContent {...versionHistoryDoc} isTh={isTh} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// Separate component for version history content to handle the query
+function VersionHistoryContent({ applicationId, documentType, fileName, isTh }: { applicationId: number; documentType: string; fileName: string; isTh: boolean }) {
+  const { data: versions, isLoading } = trpc.document.versionHistory.useQuery(
+    { applicationId, documentType },
+    { enabled: true }
+  );
+
+  const formatFileSize = (bytes?: number | null) => {
+    if (!bytes) return "";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
+        <span className="ml-2 text-sm text-gray-500">{isTh ? "กำลังโหลด..." : "Loading..."}</span>
+      </div>
+    );
+  }
+
+  if (!versions || versions.length === 0) {
+    return (
+      <div className="text-center py-8 text-gray-400">
+        <History className="h-10 w-10 mx-auto mb-3 opacity-40" />
+        <p className="text-sm">{isTh ? "ไม่พบประวัติเวอร์ชัน" : "No version history found"}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-gray-500">
+        {isTh ? `ประวัติเวอร์ชันทั้งหมด ${versions.length} เวอร์ชัน` : `${versions.length} version(s) total`}
+      </p>
+      {versions.map((ver: any, idx: number) => (
+        <div
+          key={ver.id}
+          className={`flex items-start gap-3 p-3 rounded-lg border transition-all ${
+            ver.isLatest
+              ? "bg-purple-50/60 border-purple-200"
+              : "bg-gray-50/60 border-gray-200"
+          }`}
+        >
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+            ver.isLatest ? "bg-purple-100 text-purple-700" : "bg-gray-200 text-gray-500"
+          }`}>
+            v{ver.versionNumber || 1}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-gray-800 truncate">{ver.fileName}</span>
+              {ver.isLatest && (
+                <Badge className="bg-purple-100 text-purple-700 text-[10px] h-5">
+                  {isTh ? "เวอร์ชันล่าสุด" : "Latest"}
+                </Badge>
+              )}
+            </div>
+            <div className="flex items-center gap-3 mt-1 text-[11px] text-gray-500 flex-wrap">
+              <span className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {new Date(ver.createdAt).toLocaleString(isTh ? "th-TH" : "en-US", {
+                  year: "numeric", month: "short", day: "numeric",
+                  hour: "2-digit", minute: "2-digit"
+                })}
+              </span>
+              {ver.fileSize && (
+                <span>{formatFileSize(ver.fileSize)}</span>
+              )}
+            </div>
+          </div>
+          <div className="flex gap-1 shrink-0">
+            <a href={ver.fileUrl} target="_blank" rel="noopener noreferrer">
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                <ExternalLink className="h-3 w-3 mr-1" />
+                {isTh ? "เปิด" : "Open"}
+              </Button>
+            </a>
+            <a href={ver.fileUrl} download={ver.fileName}>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                <Download className="h-3 w-3 mr-1" />
+                {isTh ? "ดาวน์โหลด" : "Download"}
+              </Button>
+            </a>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

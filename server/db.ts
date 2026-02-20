@@ -380,13 +380,60 @@ export async function addDocument(data: {
 
 export async function getDocumentsByApplication(applicationId: number) {
   const db = await getDb(); if (!db) return [];
-  return db.select().from(applicationDocuments).where(eq(applicationDocuments.applicationId, applicationId)).orderBy(desc(applicationDocuments.createdAt));
+  return db.select().from(applicationDocuments)
+    .where(and(eq(applicationDocuments.applicationId, applicationId), eq(applicationDocuments.isLatest, true)))
+    .orderBy(desc(applicationDocuments.createdAt));
 }
 
 export async function deleteDocument(id: number) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
   await db.delete(applicationDocuments).where(eq(applicationDocuments.id, id));
   return { success: true };
+}
+
+export async function uploadNewDocumentVersion(data: {
+  applicationId: number; documentType: string; fileName: string;
+  fileUrl: string; fileKey: string; fileSize?: number; mimeType?: string; uploadedBy: number;
+  parentDocumentId: number;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  // Get the parent document to determine version number
+  const [parent] = await db.select().from(applicationDocuments).where(eq(applicationDocuments.id, data.parentDocumentId));
+  if (!parent) throw new Error("Parent document not found");
+  const newVersion = (parent.versionNumber || 1) + 1;
+  // Mark old latest as not latest (all versions of this doc type for this app)
+  await db.update(applicationDocuments)
+    .set({ isLatest: false })
+    .where(and(
+      eq(applicationDocuments.applicationId, data.applicationId),
+      eq(applicationDocuments.documentType, data.documentType),
+      eq(applicationDocuments.isLatest, true)
+    ));
+  // Insert new version
+  await db.insert(applicationDocuments).values({
+    applicationId: data.applicationId,
+    documentType: data.documentType,
+    fileName: data.fileName,
+    fileUrl: data.fileUrl,
+    fileKey: data.fileKey,
+    fileSize: data.fileSize,
+    mimeType: data.mimeType,
+    uploadedBy: data.uploadedBy,
+    versionNumber: newVersion,
+    parentDocumentId: data.parentDocumentId,
+    isLatest: true,
+  });
+  return { success: true, versionNumber: newVersion };
+}
+
+export async function getDocumentVersionHistory(applicationId: number, documentType: string) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applicationDocuments)
+    .where(and(
+      eq(applicationDocuments.applicationId, applicationId),
+      eq(applicationDocuments.documentType, documentType)
+    ))
+    .orderBy(desc(applicationDocuments.versionNumber));
 }
 
 // ─── Export Helpers ───

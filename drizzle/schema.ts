@@ -105,6 +105,9 @@ export const applicationDocuments = mysqlTable("application_documents", {
   fileSize: int("fileSize"),
   mimeType: varchar("mimeType", { length: 100 }),
   uploadedBy: int("uploadedBy").notNull(),
+  versionNumber: int("versionNumber").default(1).notNull(),
+  parentDocumentId: int("parentDocumentId"),
+  isLatest: boolean("isLatest").default(true).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

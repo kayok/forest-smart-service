@@ -14,7 +14,7 @@ import {
   getDashboardStats, getApplicationsByServiceType, getMonthlyApplicationTrend,
   getAllUsers, updateUserRole, updateUserStatus, getAuditLogs, getAuditLogsFiltered, createAuditLog,
   getSystemConfigs, upsertSystemConfig,
-  addDocument, getDocumentsByApplication, deleteDocument,
+  addDocument, getDocumentsByApplication, deleteDocument, uploadNewDocumentVersion, getDocumentVersionHistory,
   getAllApplicationsForExport, getAllPaymentsForExport, getAllPermitsForExport,
   updateQualificationResult,
   getApplicationTimeline,
@@ -324,6 +324,21 @@ export const appRouter = router({
         action: "upload", resource: "document",
         details: { applicationId: input.applicationId, fileName: input.fileName },
       });
+      // Auto-notify assigned officer about new document upload
+      try {
+        const app = await getApplicationById(input.applicationId);
+        if (app && app.currentOfficerId && app.currentOfficerId !== ctx.user.id) {
+          await createNotification({
+            userId: app.currentOfficerId,
+            type: "document_uploaded",
+            titleTh: "อัปโหลดเอกสารใหม่",
+            titleEn: "New document uploaded",
+            messageTh: `เอกสาร ${input.fileName} ถูกอัปโหลดสำหรับคำขอ ${app.applicationNumber || input.applicationId}`,
+            messageEn: `Document ${input.fileName} uploaded for application ${app.applicationNumber || input.applicationId}`,
+            relatedApplicationId: input.applicationId,
+          });
+        }
+      } catch (e) { console.warn("Failed to notify officer about new doc:", e); }
       return { success: true, url, fileKey };
     }),
 
@@ -338,6 +353,59 @@ export const appRouter = router({
         action: "delete", resource: "document", resourceId: input.id.toString(),
       });
       return { success: true };
+    }),
+
+    uploadVersion: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      documentType: z.string(),
+      parentDocumentId: z.number(),
+      fileName: z.string(),
+      fileBase64: z.string(),
+      mimeType: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const buffer = Buffer.from(input.fileBase64, "base64");
+      const ext = input.fileName.split(".").pop() || "bin";
+      const fileKey = `documents/${input.applicationId}/${nanoid()}.${ext}`;
+      const { url } = await storagePut(fileKey, buffer, input.mimeType || "application/octet-stream");
+      const result = await uploadNewDocumentVersion({
+        applicationId: input.applicationId,
+        documentType: input.documentType,
+        fileName: input.fileName,
+        fileUrl: url,
+        fileKey,
+        fileSize: buffer.length,
+        mimeType: input.mimeType,
+        uploadedBy: ctx.user.id,
+        parentDocumentId: input.parentDocumentId,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "upload_version", resource: "document",
+        details: { applicationId: input.applicationId, fileName: input.fileName, version: result.versionNumber },
+      });
+      // Notify assigned officer about new document version
+      try {
+        const app = await getApplicationById(input.applicationId);
+        if (app && app.currentOfficerId && app.currentOfficerId !== ctx.user.id) {
+          await createNotification({
+            userId: app.currentOfficerId,
+            type: "document_uploaded",
+            titleTh: "อัปโหลดเอกสารเวอร์ชันใหม่",
+            titleEn: "New document version uploaded",
+            messageTh: `เอกสาร ${input.fileName} (v${result.versionNumber}) ถูกอัปโหลดสำหรับคำขอ ${app.applicationNumber || input.applicationId}`,
+            messageEn: `Document ${input.fileName} (v${result.versionNumber}) uploaded for application ${app.applicationNumber || input.applicationId}`,
+            relatedApplicationId: input.applicationId,
+          });
+        }
+      } catch (e) { console.warn("Failed to notify officer about new doc version:", e); }
+      return { success: true, url, fileKey, versionNumber: result.versionNumber };
+    }),
+
+    versionHistory: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      documentType: z.string(),
+    })).query(async ({ input }) => {
+      return getDocumentVersionHistory(input.applicationId, input.documentType);
     }),
   }),
 

@@ -1,0 +1,9 @@
+{
+  "query": "ALTER TABLE `application_documents` ADD `versionNumber` int DEFAULT 1 NOT NULL;\nALTER TABLE `application_documents` ADD `parentDocumentId` int;\nALTER TABLE `application_documents` ADD `isLatest` boolean DEFAULT true NOT NULL;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute ALTER TABLE `application_documents` ADD `versionNumber` int DEFAULT 1 NOT NULL;\nALTER TABLE `application_documents` ADD `parentDocumentId` int;\nALTER TABLE `application_documents` ADD `isLatest` boolean DEFAULT true NOT NULL;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 3399
+}

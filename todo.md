@@ -1196,3 +1196,14 @@
 - [x] 4. Improved inline PDF preview with Google Docs Viewer fallback + loading state
 - [x] 5. All document links verified working (inline preview, new tab, download)
 - [x] 6. Save checkpoint and sync to GitHub
+
+## Phase 145: Passed items display + re-verify + Document Version History + Drag & Drop upload + Auto-notification
+- [x] 1. Show passed checklist items with green checkmark and "ตรวจผ่านแล้ว" status (already implemented)
+- [x] 2. Change verify button to "ตรวจสอบใหม่" for passed items (already implemented)
+- [x] 3. Document Version History - schema migration (versionNumber, parentDocumentId columns added)
+- [x] 4. Document Version History - backend endpoints (uploadVersion + versionHistory in document router)
+- [x] 5. Document Version History - frontend UI (purple "ประวัติ" button + version history dialog with version list)
+- [x] 6. Drag & Drop multi-file upload in DocumentManager (already existed)
+- [x] 7. Auto-notification when applicant uploads new document (added to both upload and uploadVersion mutations)
+- [x] 8. Test all features in browser - all working correctly
+- [x] 9. Save checkpoint and sync to GitHub
