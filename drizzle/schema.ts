@@ -522,3 +522,25 @@ export const documentComments = mysqlTable("document_comments", {
 });
 export type DocumentComment = typeof documentComments.$inferSelect;
 export type InsertDocumentComment = typeof documentComments.$inferInsert;
+
+// ─── Document Signatures (for application verification reports) ───
+export const documentSignatures = mysqlTable("document_signatures", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  documentType: mysqlEnum("documentType", ["verification_report", "inspection_report", "permit_certificate"]).default("verification_report").notNull(),
+  signatureHash: varchar("signatureHash", { length: 128 }).notNull(),
+  verificationCode: varchar("verificationCode", { length: 32 }).notNull().unique(),
+  signedById: int("signedById").notNull(),
+  signedByName: varchar("signedByName", { length: 255 }).notNull(),
+  signedByPosition: varchar("signedByPosition", { length: 255 }),
+  signedByRole: varchar("signedByRole", { length: 50 }),
+  signatureImageUrl: text("signatureImageUrl"),
+  qrCodeDataUrl: text("qrCodeDataUrl"),
+  documentSummary: text("documentSummary"),
+  isRevoked: boolean("isRevoked").default(false).notNull(),
+  revokedAt: timestamp("revokedAt"),
+  revokedReason: text("revokedReason"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type DocumentSignature = typeof documentSignatures.$inferSelect;
+export type InsertDocumentSignature = typeof documentSignatures.$inferInsert;

@@ -8,7 +8,7 @@ import { useLocation, useParams } from "wouter";
 import {
   ArrowLeft, FileText, Clock, MapPin, User, Loader2, CheckCircle2, XCircle,
   Shield, Eye, ClipboardCheck, ChevronDown, ChevronUp, Upload, Zap, Scale,
-  Printer,
+  Printer, PenLine,
 } from "lucide-react";
 import { useState } from "react";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
@@ -17,7 +17,8 @@ import { VerificationChecklist } from "@/components/VerificationChecklist";
 import { QualificationChecklist } from "@/components/QualificationChecklist";
 import { AreaLegalChecklist } from "@/components/AreaLegalChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { isOfficerRole } from "@shared/roles";
+import { isOfficerRole, isAdminRole } from "@shared/roles";
+import { DigitalSignaturePad, SignatureVerificationBadge } from "@/components/DigitalSignaturePad";
 import { toast } from "sonner";
 
 export default function ApplicationDetail() {
@@ -31,6 +32,8 @@ export default function ApplicationDetail() {
   const isOfficer = user?.role ? isOfficerRole(user.role) : false;
 
   const [docManagerExpanded, setDocManagerExpanded] = useState(false);
+  const [showSignDialog, setShowSignDialog] = useState(false);
+  const canSign = user?.role ? (isOfficerRole(user.role) || isAdminRole(user.role)) : false;
 
   const { data: app, isLoading } = trpc.application.getById.useQuery({ id: appId }, { enabled: appId > 0 });
   const { data: workflow } = trpc.application.workflow.useQuery({ applicationId: appId }, { enabled: appId > 0 });
@@ -51,6 +54,31 @@ export default function ApplicationDetail() {
     },
     onError: () => setVerifying(false),
   });
+
+  // Document signature
+  const { data: docSignature, refetch: refetchSignature } = trpc.documentSignature.get.useQuery(
+    { applicationId: appId, documentType: "verification_report" },
+    { enabled: appId > 0 }
+  );
+  const signDocMutation = trpc.documentSignature.sign.useMutation({
+    onSuccess: (result) => {
+      toast.success(language === "th" ? "ลงนามดิจิทัลในรายงานสำเร็จ" : "Document signed successfully");
+      refetchSignature();
+    },
+    onError: (err) => {
+      toast.error(err.message);
+    },
+  });
+
+  const handleSignDocument = async (data: { permitId: number; signerName: string; signatureImage?: string }) => {
+    await signDocMutation.mutateAsync({
+      applicationId: appId,
+      documentType: "verification_report",
+      signerName: data.signerName,
+      signatureImageDataUrl: data.signatureImage,
+      baseUrl: window.location.origin,
+    });
+  };
 
   const handleVerify = () => {
     if (!app) return;
@@ -96,15 +124,36 @@ export default function ApplicationDetail() {
         </div>
         <div className="flex items-center gap-2">
           {isOfficerView && isOfficer && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs gap-1.5"
-              onClick={() => window.open(`/print/application/${app.id}`, "_blank")}
-            >
-              <Printer className="h-3.5 w-3.5" />
-              {language === "th" ? "พิมพ์รายงาน" : "Print Report"}
-            </Button>
+            <>
+              {!docSignature && canSign && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs gap-1.5 border-green-300 text-green-700 hover:bg-green-50"
+                  onClick={() => setShowSignDialog(true)}
+                >
+                  <PenLine className="h-3.5 w-3.5" />
+                  {language === "th" ? "ลงนามรายงาน" : "Sign Report"}
+                </Button>
+              )}
+              {docSignature && (
+                <div className="flex items-center gap-1.5 px-2 py-1 bg-green-50 rounded-md border border-green-200">
+                  <Shield className="h-3.5 w-3.5 text-green-600" />
+                  <span className="text-xs font-medium text-green-700">
+                    {language === "th" ? "ลงนามแล้ว" : "Signed"}
+                  </span>
+                </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs gap-1.5"
+                onClick={() => window.open(`/print/application/${app.id}`, "_blank")}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {language === "th" ? "พิมพ์รายงาน" : "Print Report"}
+              </Button>
+            </>
           )}
           <StatusBadge status={app.status} />
         </div>
@@ -314,6 +363,19 @@ export default function ApplicationDetail() {
           )}
         </div>
       </div>
+
+      {/* Digital Signature Dialog */}
+      {app && (
+        <DigitalSignaturePad
+          open={showSignDialog}
+          onOpenChange={setShowSignDialog}
+          permitId={app.id}
+          permitNumber={app.applicationNumber}
+          language={language}
+          onSign={handleSignDocument}
+          isLoading={signDocMutation.isPending}
+        />
+      )}
 
       {/* Auto Verification Preview Dialog */}
       <Dialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>

@@ -6,9 +6,10 @@ import {
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
   faqCategories, faqEntries, chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
-  documentComments,
+  documentComments, documentSignatures,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
+  type InsertDocumentSignature,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -2243,4 +2244,53 @@ export async function getDocumentVerificationStats() {
   const db = await getDb();
   if (!db) return [];
   return db.select().from(verificationChecklistItems);
+}
+
+// ─── Document Signatures ───
+export async function createDocumentSignature(data: InsertDocumentSignature) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [result] = await db.insert(documentSignatures).values(data).$returningId();
+  return result;
+}
+
+export async function getDocumentSignatureByApplication(applicationId: number, documentType = "verification_report") {
+  const db = await getDb();
+  if (!db) return null;
+  const [sig] = await db.select().from(documentSignatures)
+    .where(and(
+      eq(documentSignatures.applicationId, applicationId),
+      eq(documentSignatures.documentType, documentType as any),
+      eq(documentSignatures.isRevoked, false),
+    ))
+    .orderBy(desc(documentSignatures.createdAt))
+    .limit(1);
+  return sig || null;
+}
+
+export async function getDocumentSignatureByVerificationCode(code: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const [sig] = await db.select().from(documentSignatures)
+    .where(eq(documentSignatures.verificationCode, code))
+    .limit(1);
+  return sig || null;
+}
+
+export async function revokeDocumentSignature(id: number, reason: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(documentSignatures).set({
+    isRevoked: true,
+    revokedAt: new Date(),
+    revokedReason: reason,
+  }).where(eq(documentSignatures.id, id));
+}
+
+export async function getDocumentSignatureHistory(applicationId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(documentSignatures)
+    .where(eq(documentSignatures.applicationId, applicationId))
+    .orderBy(desc(documentSignatures.createdAt));
 }

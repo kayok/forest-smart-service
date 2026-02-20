@@ -1,0 +1,20 @@
+CREATE TABLE `document_signatures` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`applicationId` int NOT NULL,
+	`documentType` enum('verification_report','inspection_report','permit_certificate') NOT NULL DEFAULT 'verification_report',
+	`signatureHash` varchar(128) NOT NULL,
+	`verificationCode` varchar(32) NOT NULL,
+	`signedById` int NOT NULL,
+	`signedByName` varchar(255) NOT NULL,
+	`signedByPosition` varchar(255),
+	`signedByRole` varchar(50),
+	`signatureImageUrl` text,
+	`qrCodeDataUrl` text,
+	`documentSummary` text,
+	`isRevoked` boolean NOT NULL DEFAULT false,
+	`revokedAt` timestamp,
+	`revokedReason` text,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	CONSTRAINT `document_signatures_id` PRIMARY KEY(`id`),
+	CONSTRAINT `document_signatures_verificationCode_unique` UNIQUE(`verificationCode`)
+);

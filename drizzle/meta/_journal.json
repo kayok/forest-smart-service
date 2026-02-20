@@ -148,6 +148,13 @@
       "when": 1771572747925,
       "tag": "0020_silly_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1771597644635,
+      "tag": "0021_fast_blink",
+      "breakpoints": true
     }
   ]
 }

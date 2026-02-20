@@ -1362,3 +1362,16 @@
 - [x] 7. Send notification to officers when re-verify happens on permit_issued applications
 - [x] 8. Write unit tests for all new features (12 tests passing)
 - [x] 9. Verify all tests pass and save checkpoint
+
+## Phase 166: Digital Signature in Print View
+- [x] 1. Create document_signatures table in drizzle schema
+- [x] 2. Generate migration SQL and apply to database
+- [x] 3. Create DB helpers (createDocumentSignature, getDocumentSignatureByApplication, getDocumentSignatureByVerificationCode, revokeDocumentSignature, getDocumentSignatureHistory)
+- [x] 4. Create tRPC procedures (documentSignature.sign, .get, .history, .revoke, .verify)
+- [x] 5. Generate SHA-256 hash + unique verification code for each signature
+- [x] 6. Integrate DigitalSignaturePad component for signing reports
+- [x] 7. Add "Sign Report" button in ApplicationDetail for officers
+- [x] 8. Update PrintApplicationView to display signature, hash, QR code, and verification info
+- [x] 9. Create public /verify-document/:code page for QR code scanning
+- [x] 10. Write unit tests for all new features (16 tests passing)
+- [x] 11. Verify all tests pass and save checkpoint

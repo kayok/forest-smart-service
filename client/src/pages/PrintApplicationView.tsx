@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { useParams } from "wouter";
-import { CheckCircle2, XCircle, Loader2, MinusCircle } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, MinusCircle, Shield } from "lucide-react";
 
 // ─── Print-friendly Application View ───
 // This page renders a clean, print-optimized summary of an application
@@ -17,6 +17,10 @@ export default function PrintApplicationView() {
   const { data: app, isLoading } = trpc.application.getById.useQuery({ id: appId }, { enabled: appId > 0 });
   const { data: checklistItems } = trpc.checklist.get.useQuery({ applicationId: appId }, { enabled: appId > 0 });
   const { data: reverifyLogs } = trpc.checklist.getReverifyLogs.useQuery({ applicationId: appId }, { enabled: appId > 0 });
+  const { data: docSignature } = trpc.documentSignature.get.useQuery(
+    { applicationId: appId, documentType: "verification_report" },
+    { enabled: appId > 0 }
+  );
 
   // Auto-trigger print dialog after data loads
   useEffect(() => {
@@ -328,6 +332,119 @@ export default function PrintApplicationView() {
                   })}
               </tbody>
             </table>
+          </section>
+        )}
+
+        {/* Digital Signature Section */}
+        {(docSignature as any) && (
+          <section className="mb-6 mt-8">
+            <h3 className="text-base font-bold text-green-800 border-b border-green-200 pb-1 mb-4">
+              {isTh ? "ลายมือชื่อดิจิทัล (Digital Signature)" : "Digital Signature"}
+            </h3>
+            <div className="border-2 border-green-200 rounded-lg p-5 bg-green-50/30">
+              <div className="flex items-start justify-between gap-6">
+                {/* Signature Info */}
+                <div className="flex-1 space-y-3">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Shield className="h-5 w-5 text-green-700" />
+                    <span className="text-sm font-bold text-green-800">
+                      {isTh ? "เอกสารนี้ได้รับการลงนามดิจิทัลแล้ว" : "This document has been digitally signed"}
+                    </span>
+                  </div>
+
+                  <table className="text-xs">
+                    <tbody>
+                      <tr>
+                        <td className="py-1 pr-4 text-gray-500 font-medium">{isTh ? "ผู้ลงนาม" : "Signed by"}</td>
+                        <td className="py-1 font-semibold text-gray-800">{(docSignature as any).signedByName}</td>
+                      </tr>
+                      {(docSignature as any).signedByPosition && (
+                        <tr>
+                          <td className="py-1 pr-4 text-gray-500 font-medium">{isTh ? "ตำแหน่ง" : "Position"}</td>
+                          <td className="py-1 text-gray-800">{(docSignature as any).signedByPosition}</td>
+                        </tr>
+                      )}
+                      <tr>
+                        <td className="py-1 pr-4 text-gray-500 font-medium">{isTh ? "วันที่ลงนาม" : "Signed on"}</td>
+                        <td className="py-1 text-gray-800">
+                          {new Date((docSignature as any).createdAt).toLocaleString(isTh ? "th-TH" : "en-US", {
+                            year: "numeric", month: "long", day: "numeric",
+                            hour: "2-digit", minute: "2-digit",
+                          })}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-1 pr-4 text-gray-500 font-medium">{isTh ? "รหัสยืนยัน" : "Verification Code"}</td>
+                        <td className="py-1 font-mono font-bold text-green-800 tracking-wider text-sm">
+                          {(docSignature as any).verificationCode}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-1 pr-4 text-gray-500 font-medium">{isTh ? "ลายเซ็นดิจิทัล (SHA-256)" : "Digital Hash (SHA-256)"}</td>
+                        <td className="py-1 font-mono text-[9px] text-gray-600 break-all">
+                          {(docSignature as any).signatureHash}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  {/* Signature Image */}
+                  {(docSignature as any).signatureImageUrl && (
+                    <div className="mt-3 pt-3 border-t border-green-200">
+                      <p className="text-[10px] text-gray-500 mb-1">{isTh ? "ลายเซ็น:" : "Signature:"}</p>
+                      <img
+                        src={(docSignature as any).signatureImageUrl}
+                        alt="Digital Signature"
+                        className="h-16 object-contain"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* QR Code */}
+                {(docSignature as any).qrCodeDataUrl && (
+                  <div className="flex flex-col items-center gap-2 shrink-0">
+                    <img
+                      src={(docSignature as any).qrCodeDataUrl}
+                      alt="QR Verification Code"
+                      className="w-32 h-32 border border-green-200 rounded-lg"
+                    />
+                    <p className="text-[9px] text-gray-500 text-center max-w-[130px]">
+                      {isTh
+                        ? "สแกน QR Code เพื่อตรวจสอบความถูกต้องของเอกสาร"
+                        : "Scan QR Code to verify document authenticity"}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Legal notice */}
+              <div className="mt-4 pt-3 border-t border-green-200">
+                <p className="text-[9px] text-gray-500 italic">
+                  {isTh
+                    ? "เอกสารนี้ได้รับการลงนามดิจิทัลตาม พ.ร.บ.ว่าด้วยธุรกรรมทางอิเล็กทรอนิกส์ พ.ศ. 2544 สามารถตรวจสอบความถูกต้องได้โดยสแกน QR Code หรือเข้าเว็บไซต์ระบบบริการอัจฉริยะ กรมป่าไม้"
+                    : "This document has been digitally signed under the Electronic Transactions Act B.E. 2544. Verify authenticity by scanning the QR Code or visiting the Forest Smart Service Platform."}
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Unsigned notice */}
+        {!(docSignature as any) && (
+          <section className="mb-6 mt-8">
+            <div className="border-2 border-dashed border-amber-300 rounded-lg p-4 bg-amber-50/30 text-center">
+              <p className="text-sm text-amber-700 font-medium">
+                {isTh
+                  ? "⚠ เอกสารนี้ยังไม่ได้รับการลงนามดิจิทัล"
+                  : "⚠ This document has not been digitally signed"}
+              </p>
+              <p className="text-xs text-amber-600 mt-1">
+                {isTh
+                  ? "กรุณาติดต่อเจ้าหน้าที่เพื่อลงนามรับรองเอกสาร"
+                  : "Please contact an officer to sign and certify this document"}
+              </p>
+            </div>
           </section>
         )}
 

@@ -61,6 +61,8 @@ import {
   getDocumentComments, getCommentsByApplication, addDocumentComment, resolveDocumentComment, deleteDocumentComment,
   getDocumentVerificationStats, getLegalCheckStatsByServiceType,
   getUnresolvedComments, getUnresolvedCommentStats,
+  createDocumentSignature, getDocumentSignatureByApplication, getDocumentSignatureByVerificationCode,
+  revokeDocumentSignature, getDocumentSignatureHistory,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2585,6 +2587,184 @@ export const appRouter = router({
         await resolveDocumentComment(input.commentId, ctx.user.id);
         return { success: true };
       }),
+  }),
+
+  // ─── Document Signature (for verification reports) ───
+  documentSignature: router({
+    sign: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      documentType: z.enum(["verification_report", "inspection_report", "permit_certificate"]).default("verification_report"),
+      signerName: z.string(),
+      signerPosition: z.string().optional(),
+      signatureImageDataUrl: z.string().optional(),
+      baseUrl: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      if (!isOfficerRole(user.role) && !isAdminRole(user.role)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only officers can sign documents" });
+      }
+
+      // Check if already signed (not revoked)
+      const existing = await getDocumentSignatureByApplication(input.applicationId, input.documentType);
+      if (existing) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Document already signed. Revoke existing signature first." });
+      }
+
+      // Get application data for hash
+      const app = await getApplicationById(input.applicationId);
+      if (!app) throw new TRPCError({ code: "NOT_FOUND", message: "Application not found" });
+
+      // Generate verification code and signature hash
+      const verificationCode = generateVerificationCode();
+      const signatureHash = generateSignatureHash({
+        permitNumber: app.applicationNumber,
+        holderName: app.applicantName || "Unknown",
+        serviceType: app.serviceType,
+        issuedDate: new Date(),
+        applicationNumber: app.applicationNumber,
+      });
+
+      // Upload signature image to S3 if provided
+      let signatureImageUrl: string | undefined;
+      if (input.signatureImageDataUrl) {
+        try {
+          const base64Data = input.signatureImageDataUrl.replace(/^data:image\/\w+;base64,/, "");
+          const buffer = Buffer.from(base64Data, "base64");
+          const fileKey = `signatures/doc-${input.applicationId}-${Date.now()}.png`;
+          const { url } = await storagePut(fileKey, buffer, "image/png");
+          signatureImageUrl = url;
+        } catch (e) {
+          console.warn("Failed to upload signature image:", e);
+        }
+      }
+
+      // Generate QR code
+      const verifyUrl = `${input.baseUrl}/verify-document/${verificationCode}`;
+      const qrCodeDataUrl = await QRCode.toDataURL(verifyUrl, {
+        width: 200,
+        margin: 2,
+        color: { dark: "#1a5632", light: "#ffffff" },
+      });
+
+      // Build document summary
+      const documentSummary = JSON.stringify({
+        applicationNumber: app.applicationNumber,
+        serviceType: app.serviceType,
+        applicantName: app.applicantName,
+        status: app.status,
+        signedAt: new Date().toISOString(),
+      });
+
+      // Save to DB
+      const result = await createDocumentSignature({
+        applicationId: input.applicationId,
+        documentType: input.documentType,
+        signatureHash,
+        verificationCode,
+        signedById: ctx.user.id,
+        signedByName: input.signerName,
+        signedByPosition: input.signerPosition || undefined,
+        signedByRole: user.role,
+        signatureImageUrl,
+        qrCodeDataUrl,
+        documentSummary,
+      });
+
+      // Audit log
+      await createAuditLog({
+        userId: ctx.user.id,
+        userName: ctx.user.name || undefined,
+        action: "sign_document",
+        resource: "application",
+        resourceId: String(input.applicationId),
+        details: { documentType: input.documentType, verificationCode, signedBy: input.signerName },
+      });
+
+      return { success: true, verificationCode, signatureHash, qrCodeDataUrl };
+    }),
+
+    get: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      documentType: z.enum(["verification_report", "inspection_report", "permit_certificate"]).default("verification_report"),
+    })).query(async ({ input }) => {
+      return getDocumentSignatureByApplication(input.applicationId, input.documentType);
+    }),
+
+    history: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+    })).query(async ({ input }) => {
+      return getDocumentSignatureHistory(input.applicationId);
+    }),
+
+    revoke: protectedProcedure.input(z.object({
+      signatureId: z.number(),
+      reason: z.string().min(1),
+    })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      if (!isAdminRole(user.role)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only admins can revoke signatures" });
+      }
+      await revokeDocumentSignature(input.signatureId, input.reason);
+      await createAuditLog({
+        userId: ctx.user.id,
+        userName: ctx.user.name || undefined,
+        action: "revoke_document_signature",
+        resource: "document_signature",
+        resourceId: String(input.signatureId),
+        details: { reason: input.reason },
+      });
+      return { success: true };
+    }),
+
+    // Public verification endpoint
+    verify: publicProcedure.input(z.object({
+      code: z.string(),
+    })).query(async ({ input }) => {
+      const sig = await getDocumentSignatureByVerificationCode(input.code);
+      if (!sig) return { valid: false, signature: null, application: null };
+
+      const hashValid = /^[a-f0-9]{64}$/.test(sig.signatureHash);
+      const codeValid = /^RFD-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(sig.verificationCode);
+
+      if (!hashValid || !codeValid || sig.isRevoked) {
+        return {
+          valid: false,
+          revoked: sig.isRevoked,
+          signature: {
+            signedByName: sig.signedByName,
+            signedByPosition: sig.signedByPosition,
+            createdAt: sig.createdAt,
+            verificationCode: sig.verificationCode,
+            isRevoked: sig.isRevoked,
+            revokedReason: sig.revokedReason,
+          },
+          application: null,
+        };
+      }
+
+      const app = await getApplicationById(sig.applicationId);
+      return {
+        valid: true,
+        revoked: false,
+        signature: {
+          signedByName: sig.signedByName,
+          signedByPosition: sig.signedByPosition,
+          signedByRole: sig.signedByRole,
+          createdAt: sig.createdAt,
+          verificationCode: sig.verificationCode,
+          signatureHash: sig.signatureHash,
+          documentType: sig.documentType,
+          isRevoked: sig.isRevoked,
+        },
+        application: app ? {
+          applicationNumber: app.applicationNumber,
+          serviceType: app.serviceType,
+          applicantName: app.applicantName,
+          status: app.status,
+          createdAt: app.createdAt,
+        } : null,
+      };
+    }),
   }),
 });
 export type AppRouter = typeof appRouter;
