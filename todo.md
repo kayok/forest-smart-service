@@ -1217,3 +1217,9 @@
 - [x] 6. Document verification statistics dashboard (สถิติการตรวจเอกสาร page with category breakdown)
 - [x] 7. Tested all features in browser - read-only mode, comments, stats dashboard all working
 - [x] 8. Save checkpoint and sync to GitHub
+
+## Phase 147: Icon-only document action buttons with hover tooltips
+- [x] 1. Refactored document action buttons to icon-only (Eye, ExternalLink, Download, History, MessageSquare)
+- [x] 2. Added Radix Tooltip with Thai labels on hover (ดูตัวอย่าง, เปิดในแท็บใหม่, ดาวน์โหลด, ประวัติเวอร์ชัน, ความคิดเห็น)
+- [x] 3. Tested in browser - clean horizontal row layout with divider, no overlap
+- [x] 4. Save checkpoint and sync to GitHub

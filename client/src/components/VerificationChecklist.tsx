@@ -675,86 +675,116 @@ export function VerificationChecklist({
                                         </span>
                                       )}
                                     </div>
-                                    {/* Action buttons row */}
-                                    <div className="flex items-center gap-1 mt-1.5 flex-wrap">
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-6 px-2 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-100 bg-white/80"
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setPreviewDocUrl(doc.fileUrl);
-                                          setPreviewDocName(doc.fileName);
-                                        }}
-                                        title={isTh ? "ดูตัวอย่าง" : "Preview"}
-                                      >
-                                        <Eye className="h-3 w-3 mr-1" />
-                                        {isTh ? "ดูตัวอย่าง" : "Preview"}
-                                      </Button>
-                                      <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
-                                        <Button
-                                          size="sm"
-                                          variant="outline"
-                                          className="h-6 px-2 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-100 bg-white/80"
-                                          type="button"
-                                          onClick={(e) => e.stopPropagation()}
-                                        >
-                                          <ExternalLink className="h-3 w-3 mr-1" />
-                                          {isTh ? "เปิด" : "Open"}
-                                        </Button>
-                                      </a>
-                                      <a href={doc.fileUrl} download={doc.fileName} className="shrink-0">
-                                        <Button
-                                          size="sm"
-                                          variant="outline"
-                                          className="h-6 px-2 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-100 bg-white/80"
-                                          type="button"
-                                          onClick={(e) => e.stopPropagation()}
-                                        >
-                                          <Download className="h-3 w-3 mr-1" />
-                                          {isTh ? "ดาวน์โหลด" : "Download"}
-                                        </Button>
-                                      </a>
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-6 px-2 text-[10px] text-purple-700 border-purple-200 hover:bg-purple-100 bg-white/80"
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setVersionHistoryDoc({
-                                            applicationId,
-                                            documentType: doc.documentType,
-                                            fileName: doc.fileName,
-                                          });
-                                        }}
-                                        title={isTh ? "ประวัติเวอร์ชัน" : "Version History"}
-                                      >
-                                        <History className="h-3 w-3 mr-1" />
-                                        {isTh ? "ประวัติ" : "History"}
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-6 px-2 text-[10px] text-amber-700 border-amber-200 hover:bg-amber-100 bg-white/80"
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setCommentDoc({ documentId: doc.id, fileName: doc.fileName });
-                                        }}
-                                        title={isTh ? "ความคิดเห็น" : "Comments"}
-                                      >
-                                        <MessageSquare className="h-3 w-3 mr-1" />
-                                        {isTh ? "ความเห็น" : "Comment"}
-                                        {(() => {
-                                          const docComments = allComments?.filter(c => c.documentId === doc.id && !c.isResolved) || [];
-                                          return docComments.length > 0 ? (
-                                            <span className="ml-1 bg-amber-600 text-white rounded-full px-1 text-[9px] min-w-[14px] text-center">{docComments.length}</span>
-                                          ) : null;
-                                        })()}
-                                      </Button>
+                                    {/* Action buttons row - icon only with tooltips */}
+                                    <TooltipProvider delayDuration={200}>
+                                    <div className="flex items-center gap-1.5 mt-1.5">
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Button
+                                            size="icon"
+                                            variant="outline"
+                                            className="h-7 w-7 text-blue-600 border-blue-200 hover:bg-blue-100 hover:text-blue-800 bg-white/80"
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setPreviewDocUrl(doc.fileUrl);
+                                              setPreviewDocName(doc.fileName);
+                                            }}
+                                          >
+                                            <Eye className="h-3.5 w-3.5" />
+                                          </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="bottom">
+                                          <p>{isTh ? "ดูตัวอย่าง" : "Preview"}</p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                                            <Button
+                                              size="icon"
+                                              variant="outline"
+                                              className="h-7 w-7 text-blue-600 border-blue-200 hover:bg-blue-100 hover:text-blue-800 bg-white/80"
+                                              type="button"
+                                              onClick={(e) => e.stopPropagation()}
+                                            >
+                                              <ExternalLink className="h-3.5 w-3.5" />
+                                            </Button>
+                                          </a>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="bottom">
+                                          <p>{isTh ? "เปิดในแท็บใหม่" : "Open in new tab"}</p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <a href={doc.fileUrl} download={doc.fileName}>
+                                            <Button
+                                              size="icon"
+                                              variant="outline"
+                                              className="h-7 w-7 text-blue-600 border-blue-200 hover:bg-blue-100 hover:text-blue-800 bg-white/80"
+                                              type="button"
+                                              onClick={(e) => e.stopPropagation()}
+                                            >
+                                              <Download className="h-3.5 w-3.5" />
+                                            </Button>
+                                          </a>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="bottom">
+                                          <p>{isTh ? "ดาวน์โหลด" : "Download"}</p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                      <div className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-0.5" />
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Button
+                                            size="icon"
+                                            variant="outline"
+                                            className="h-7 w-7 text-purple-600 border-purple-200 hover:bg-purple-100 hover:text-purple-800 bg-white/80"
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setVersionHistoryDoc({
+                                                applicationId,
+                                                documentType: doc.documentType,
+                                                fileName: doc.fileName,
+                                              });
+                                            }}
+                                          >
+                                            <History className="h-3.5 w-3.5" />
+                                          </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="bottom">
+                                          <p>{isTh ? "ประวัติเวอร์ชัน" : "Version History"}</p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Button
+                                            size="icon"
+                                            variant="outline"
+                                            className="h-7 w-7 text-amber-600 border-amber-200 hover:bg-amber-100 hover:text-amber-800 bg-white/80 relative"
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setCommentDoc({ documentId: doc.id, fileName: doc.fileName });
+                                            }}
+                                          >
+                                            <MessageSquare className="h-3.5 w-3.5" />
+                                            {(() => {
+                                              const docComments = allComments?.filter(c => c.documentId === doc.id && !c.isResolved) || [];
+                                              return docComments.length > 0 ? (
+                                                <span className="absolute -top-1 -right-1 bg-amber-600 text-white rounded-full min-w-[14px] h-[14px] text-[9px] flex items-center justify-center px-0.5">{docComments.length}</span>
+                                              ) : null;
+                                            })()}
+                                          </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="bottom">
+                                          <p>{isTh ? "ความคิดเห็น" : "Comments"}</p>
+                                        </TooltipContent>
+                                      </Tooltip>
                                     </div>
+                                    </TooltipProvider>
                                   </div>
                                 ))}
                               </div>
