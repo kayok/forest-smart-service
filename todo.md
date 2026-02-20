@@ -1246,3 +1246,10 @@
 - [x] 3. Clicking a template auto-fills the comment textarea
 - [x] 4. All 4 comment types supported: note (3), revision_request (5), approval_note (3), rejection_reason (3)
 - [x] 5. Unit tests passing (12 tests: 4 notification + 5 stats + 3 templates)
+
+## Phase 152: Lock verification for permitted apps + Re-verify unlock button
+- [x] 1. Disable all verification buttons (ตรวจสอบ/ตรวจสอบใหม่) for applications with issued permits
+- [x] 2. Add a "ตรวจสอบเอกสารซ้ำ" (Re-verify Documents) unlock button in the verification checklist header
+- [x] 3. Clicking re-verify unlock button temporarily enables verification for that session
+- [x] 4. Show clear visual indicator that verification is locked (amber when locked, blue when unlocked)
+- [x] 5. Unit tests passing (16 tests)

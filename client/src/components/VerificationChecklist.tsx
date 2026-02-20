@@ -96,7 +96,9 @@ export function VerificationChecklist({
 }: VerificationChecklistProps) {
   const { t, language } = useI18n();
   const isTh = language === "th";
-  const isReadOnly = READ_ONLY_STATUSES.includes(applicationStatus || "");
+  const isPermitLocked = READ_ONLY_STATUSES.includes(applicationStatus || "");
+  const [reVerifyUnlocked, setReVerifyUnlocked] = useState(false);
+  const isReadOnly = isPermitLocked && !reVerifyUnlocked;
 
   // State
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(["identity_docs", "service_docs", "env_docs", "legal_checks"]));
@@ -536,12 +538,44 @@ export function VerificationChecklist({
             </Button>
           )}
         </div>
-        {isReadOnly && (
-          <div className="bg-amber-50 border border-amber-200 rounded-md px-3 py-2 flex items-center gap-2 mt-2">
-            <Shield className="h-4 w-4 text-amber-600 shrink-0" />
-            <p className="text-xs text-amber-700">
-              {isTh ? "คำขอนี้ออกใบอนุญาตแล้ว สามารถเรียกดูเอกสารได้เพียงอย่างเดียว" : "This application has been finalized. Documents are view-only."}
+        {isPermitLocked && (
+          <div className={`rounded-md px-3 py-2 flex items-center gap-2 mt-2 ${
+            reVerifyUnlocked
+              ? "bg-blue-50 border border-blue-200"
+              : "bg-amber-50 border border-amber-200"
+          }`}>
+            <Shield className={`h-4 w-4 shrink-0 ${
+              reVerifyUnlocked ? "text-blue-600" : "text-amber-600"
+            }`} />
+            <p className={`text-xs flex-1 ${
+              reVerifyUnlocked ? "text-blue-700" : "text-amber-700"
+            }`}>
+              {reVerifyUnlocked
+                ? (isTh ? "โหมดตรวจสอบเอกสารซ้ำเปิดอยู่ — สามารถตรวจสอบและแก้ไขสถานะเอกสารได้" : "Re-verification mode is active — you can verify and update document statuses")
+                : (isTh ? "คำขอนี้ออกใบอนุญาตแล้ว สามารถเรียกดูเอกสารได้เพียงอย่างเดียว" : "This application has been finalized. Documents are view-only.")
+              }
             </p>
+            {reVerifyUnlocked ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs border-blue-300 text-blue-700 hover:bg-blue-100 shrink-0"
+                onClick={() => setReVerifyUnlocked(false)}
+              >
+                <Shield className="h-3 w-3 mr-1" />
+                {isTh ? "ล็อกกลับ" : "Lock Again"}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs border-amber-400 text-amber-700 hover:bg-amber-100 shrink-0"
+                onClick={() => setReVerifyUnlocked(true)}
+              >
+                <RefreshCw className="h-3 w-3 mr-1" />
+                {isTh ? "ตรวจสอบเอกสารซ้ำ" : "Re-verify Documents"}
+              </Button>
+            )}
           </div>
         )}
       </div>
