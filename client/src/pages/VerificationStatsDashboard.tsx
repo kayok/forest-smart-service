@@ -10,6 +10,7 @@ import {
   Download, FileSpreadsheet, FileText
 } from "lucide-react";
 import { toast } from "sonner";
+import { useLocation } from "wouter";
 
 const CATEGORY_LABELS: Record<string, { th: string; en: string; icon: string }> = {
   identity_docs: { th: "เอกสารแสดงตน", en: "Identity Documents", icon: "👤" },
@@ -21,6 +22,7 @@ const CATEGORY_LABELS: Record<string, { th: string; en: string; icon: string }> 
 export default function VerificationStatsDashboard() {
   const { language } = useI18n();
   const isTh = language === "th";
+  const [, navigate] = useLocation();
   const { data: stats, isLoading } = trpc.verificationStats.summary.useQuery();
 
   // ─── Export CSV ───
@@ -219,6 +221,15 @@ export default function VerificationStatsDashboard() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+            onClick={() => navigate("/officer/legal-check-stats")}
+          >
+            <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
+            {isTh ? "สถิติตามกฎหมาย" : "Legal Stats"}
+          </Button>
           <Button
             size="sm"
             variant="outline"

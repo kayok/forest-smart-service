@@ -1308,3 +1308,13 @@
 - [x] 5. Added serviceType prop to AreaLegalChecklist in ApplicationDetail
 - [x] 6. Written 14 unit tests (phase159-legal-checks.test.ts) + updated phase158 test
 - [x] 7. All 578 tests passing (33 test files)
+
+## Phase 160: Three suggestions + seed data update + cleanup script + GitHub sync
+- [x] 1. Auto-reinitialize checklist when service type changes (reinitialize mutation + UI button)
+- [x] 2. Added tooltips with detailed descriptions for each legal check item in AreaLegalChecklist
+- [x] 3. Created LegalCheckStatsReport page at /admin/legal-check-stats with service-type breakdown
+- [x] 4. Updated seed-data.mjs v3 covering all 29 tables (org_units, inspections, messages, feedback, templates, canned_responses, FAQ, auto-assign rules, permissions, role_permissions, checklist items, document_comments)
+- [x] 5. Updated cleanup-seed.mjs v3 covering all 29 tables with FK-safe deletion order
+- [x] 6. All existing unit tests verified (phase159 legal checks tests pass)
+- [x] 7. All 578 tests passing (33 test files)
+- [x] 8. Saving checkpoint and syncing to GitHub

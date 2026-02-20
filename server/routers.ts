@@ -56,10 +56,10 @@ import {
   archiveConversation, unarchiveConversation, getArchivedConversationKeys,
   getAllAutoAssignRules, createAutoAssignRule, updateAutoAssignRule, deleteAutoAssignRule,
   getAuditLogsByResource, getAuditLogsByUser,
-  getChecklistForApplication, initializeChecklist, updateChecklistItem, batchUpdateChecklistItems,
+  getChecklistForApplication, initializeChecklist, reinitializeChecklist, updateChecklistItem, batchUpdateChecklistItems,
   resetChecklistItem, batchResetChecklistItems,
   getDocumentComments, getCommentsByApplication, addDocumentComment, resolveDocumentComment, deleteDocumentComment,
-  getDocumentVerificationStats,
+  getDocumentVerificationStats, getLegalCheckStatsByServiceType,
   getUnresolvedComments, getUnresolvedCommentStats,
 } from "./db";
 import { storagePut } from "./storage";
@@ -2323,6 +2323,85 @@ export const appRouter = router({
       applicationId: z.number(),
     })).query(async ({ input }) => {
       return getAuditLogsByResource("application", String(input.applicationId), 50);
+    }),
+    // ─── Reinitialize checklist items for a category (e.g. when service type changes) ───
+    reinitialize: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      category: z.string(),
+      items: z.array(z.object({
+        applicationId: z.number(),
+        checkItemKey: z.string(),
+        checkItemLabel: z.string(),
+        category: z.string(),
+      })),
+    })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      if (isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
+        const app = await getApplicationById(input.applicationId);
+        if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "ไม่มีสิทธิ์ตรวจสอบคำขอของจังหวัดอื่น" });
+        }
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || "",
+        action: "reinitialize_checklist", resource: "checklist",
+        resourceId: String(input.applicationId),
+        details: { category: input.category, itemCount: input.items.length },
+      });
+      return reinitializeChecklist(input.applicationId, input.category, input.items);
+    }),
+  }),
+  // ─── Legal Check Stats by Service Type ───
+  legalCheckStats: router({
+    byServiceType: protectedProcedure.query(async () => {
+      const items = await getLegalCheckStatsByServiceType();
+      // Group by serviceType
+      const byService: Record<string, { total: number; passed: number; failed: number; pending: number; byItem: Record<string, { total: number; passed: number; failed: number; pending: number; label: string }> }> = {};
+      items.forEach(item => {
+        const st = item.serviceType || "unknown";
+        if (!byService[st]) byService[st] = { total: 0, passed: 0, failed: 0, pending: 0, byItem: {} };
+        byService[st].total++;
+        if (item.status === "passed") byService[st].passed++;
+        else if (item.status === "failed") byService[st].failed++;
+        else byService[st].pending++;
+        // By item key
+        const key = item.checkItemKey;
+        if (!byService[st].byItem[key]) byService[st].byItem[key] = { total: 0, passed: 0, failed: 0, pending: 0, label: item.checkItemLabel };
+        byService[st].byItem[key].total++;
+        if (item.status === "passed") byService[st].byItem[key].passed++;
+        else if (item.status === "failed") byService[st].byItem[key].failed++;
+        else byService[st].byItem[key].pending++;
+      });
+      // Overall stats
+      const total = items.length;
+      const passed = items.filter(i => i.status === "passed").length;
+      const failed = items.filter(i => i.status === "failed").length;
+      const pending = items.filter(i => i.status === "pending").length;
+      // Most failed items across all service types
+      const failedByItem: Record<string, { total: number; failed: number; label: string }> = {};
+      items.forEach(item => {
+        const key = item.checkItemKey;
+        if (!failedByItem[key]) failedByItem[key] = { total: 0, failed: 0, label: item.checkItemLabel };
+        failedByItem[key].total++;
+        if (item.status === "failed") failedByItem[key].failed++;
+      });
+      const topFailedItems = Object.entries(failedByItem)
+        .map(([key, stats]) => ({ key, ...stats, failRate: stats.total > 0 ? Math.round((stats.failed / stats.total) * 100) : 0 }))
+        .sort((a, b) => b.failRate - a.failRate)
+        .slice(0, 10);
+      return {
+        overall: { total, passed, failed, pending, passRate: total > 0 ? Math.round((passed / total) * 100) : 0 },
+        byServiceType: Object.entries(byService).map(([serviceType, stats]) => ({
+          serviceType,
+          ...stats,
+          passRate: stats.total > 0 ? Math.round((stats.passed / stats.total) * 100) : 0,
+          byItem: Object.entries(stats.byItem).map(([key, itemStats]) => ({
+            key, ...itemStats,
+            failRate: itemStats.total > 0 ? Math.round((itemStats.failed / itemStats.total) * 100) : 0,
+          })),
+        })),
+        topFailedItems,
+      };
     }),
   }),
 

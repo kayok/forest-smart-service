@@ -2097,6 +2097,48 @@ export async function batchResetChecklistItems(
 }
 
 
+// ─── Reinitialize Checklist (delete old items for a category and insert new ones) ───
+export async function reinitializeChecklist(
+  applicationId: number,
+  category: string,
+  newItems: InsertVerificationChecklistItem[]
+) {
+  const db = await getDb(); if (!db) return [];
+  // Delete existing items for this category
+  await db.delete(verificationChecklistItems)
+    .where(and(
+      eq(verificationChecklistItems.applicationId, applicationId),
+      eq(verificationChecklistItems.category, category)
+    ));
+  // Insert new items
+  if (newItems.length > 0) {
+    await db.insert(verificationChecklistItems).values(newItems);
+  }
+  return getChecklistForApplication(applicationId);
+}
+
+// ─── Legal Check Stats by Service Type ───
+export async function getLegalCheckStatsByServiceType() {
+  const db = await getDb();
+  if (!db) return [];
+  // Get all legal_checks items with their application's serviceType
+  const items = await db
+    .select({
+      checkItemKey: verificationChecklistItems.checkItemKey,
+      checkItemLabel: verificationChecklistItems.checkItemLabel,
+      status: verificationChecklistItems.status,
+      category: verificationChecklistItems.category,
+      serviceType: applications.serviceType,
+      applicationId: verificationChecklistItems.applicationId,
+      reviewedAt: verificationChecklistItems.reviewedAt,
+      createdAt: verificationChecklistItems.createdAt,
+    })
+    .from(verificationChecklistItems)
+    .innerJoin(applications, eq(verificationChecklistItems.applicationId, applications.id))
+    .where(eq(verificationChecklistItems.category, "legal_checks"));
+  return items;
+}
+
 // ─── Document Comments ───
 export async function getDocumentComments(documentId: number) {
   const db = await getDb();

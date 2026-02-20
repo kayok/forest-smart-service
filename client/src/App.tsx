@@ -43,6 +43,7 @@ import SecurityAuditDashboard from "./pages/SecurityAuditDashboard";
 import FaqAdmin from "./pages/FaqAdmin";
 import ReportsHub from "./pages/ReportsHub";
 import UnresolvedComments from "./pages/UnresolvedComments";
+import LegalCheckStatsReport from "./pages/LegalCheckStatsReport";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -119,6 +120,7 @@ function Router() {
       <Route path={"/officer/scheduled-reports"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/officer/verification-stats"}>{() => <OfficerRoute component={VerificationStatsDashboard} />}</Route>
       <Route path={"/officer/unresolved-comments"}>{() => <OfficerRoute component={UnresolvedComments} />}</Route>
+      <Route path={"/officer/legal-check-stats"}>{() => <OfficerRoute component={LegalCheckStatsReport} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 
+import { Info, RefreshCw } from "lucide-react";
+
 // ─── Legal check item definition ───
 type LegalCheckDef = {
   key: string;
@@ -26,6 +28,8 @@ type LegalCheckDef = {
   en: string;
   required: boolean;
   legalRef: string;
+  tooltipTh: string;
+  tooltipEn: string;
 };
 
 // ─── All possible legal check items ───
@@ -36,6 +40,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify no overlap with conservation/national park areas",
     required: true,
     legalRef: "พ.ร.บ.อุทยานแห่งชาติ / พ.ร.บ.สงวนและคุ้มครองสัตว์ป่า",
+    tooltipTh: "ตรวจสอบว่าพื้นที่คำขอไม่ทับซ้อนกับเขตอุทยานแห่งชาติ เขตรักษาพันธุ์สัตว์ป่า หรือพื้นที่อนุรักษ์อื่นๆ โดยใช้แผนที่ GIS และข้อมูลจากกรมอุทยานฯ",
+    tooltipEn: "Check that the requested area does not overlap with national parks, wildlife sanctuaries, or other conservation zones using GIS maps and data from the Department of National Parks.",
   },
   no_dispute: {
     key: "no_dispute",
@@ -43,6 +49,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify no community disputes in the area",
     required: true,
     legalRef: "ม.54 พ.ร.บ.ป่าไม้ พ.ศ. 2484",
+    tooltipTh: "ตรวจสอบว่าไม่มีข้อพิพาทหรือข้อร้องเรียนจากชุมชนท้องถิ่นเกี่ยวกับสิทธิ์การใช้พื้นที่ โดยสอบถามผู้นำชุมชนและตรวจสอบบันทึกข้อพิพาท",
+    tooltipEn: "Verify there are no disputes or complaints from local communities regarding land use rights. Consult community leaders and check dispute records.",
   },
   area_verified: {
     key: "area_verified",
@@ -50,6 +58,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify area size matches application",
     required: true,
     legalRef: "กฎกระทรวง พ.ศ. 2558",
+    tooltipTh: "ตรวจสอบว่าขนาดพื้นที่จริงตรงกับที่ระบุในคำขอ โดยใช้การรังวัดภาคสนามหรือภาพถ่ายดาวเทียม และไม่เกินขนาดที่กฎหมายกำหนด",
+    tooltipEn: "Verify that the actual area size matches the application using field surveys or satellite imagery, and does not exceed legal limits.",
   },
   purpose_valid: {
     key: "purpose_valid",
@@ -57,6 +67,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Purpose aligns with legal requirements",
     required: true,
     legalRef: "", // set dynamically per service type
+    tooltipTh: "ตรวจสอบว่าวัตถุประสงค์การใช้พื้นที่ป่าเป็นไปตามที่กฎหมายอนุญาต เช่น สาธารณูปโภค การเกษตร การวิจัย ไม่ใช่กิจกรรมต้องห้าม",
+    tooltipEn: "Verify that the intended land use purpose is legally permitted (e.g., infrastructure, agriculture, research) and not a prohibited activity.",
   },
   forest_reserve_boundary: {
     key: "forest_reserve_boundary",
@@ -64,6 +76,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify area is within National Reserved Forest boundary",
     required: true,
     legalRef: "พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ. 2507",
+    tooltipTh: "ตรวจสอบว่าพื้นที่คำขออยู่ในเขตป่าสงวนแห่งชาติจริง โดยเทียบกับแผนที่แนบท้ายกฎกระทรวง และพิกัดภูมิศาสตร์",
+    tooltipEn: "Verify the requested area falls within the National Reserved Forest boundary by comparing with ministerial regulation maps and geographic coordinates.",
   },
   watershed_class: {
     key: "watershed_class",
@@ -71,6 +85,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify watershed classification",
     required: true,
     legalRef: "มติ ครม. ชั้นคุณภาพลุ่มน้ำ",
+    tooltipTh: "ตรวจสอบว่าพื้นที่อยู่ในชั้นคุณภาพลุ่มน้ำชั้นใด (1A, 1B, 2, 3, 4, 5) ตามมติ ครม. พื้นที่ลุ่มน้ำชั้น 1A ห้ามใช้ประโยชน์ ชั้น 1B มีข้อจำกัด",
+    tooltipEn: "Check the watershed classification (1A, 1B, 2, 3, 4, 5) per cabinet resolution. Class 1A areas are prohibited; Class 1B has restrictions.",
   },
   local_authority_consent: {
     key: "local_authority_consent",
@@ -78,6 +94,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify local authority consent (village head/sub-district head)",
     required: true,
     legalRef: "กฎกระทรวง พ.ศ. 2558 ข้อ 7",
+    tooltipTh: "ตรวจสอบว่ามีหนังสือรับรองจากผู้ใหญ่บ้านหรือกำนันในพื้นที่ ยืนยันว่าผู้ขอมีถิ่นที่อยู่และทำประโยชน์ในพื้นที่จริง",
+    tooltipEn: "Verify that there is a certification letter from the village head or sub-district head confirming the applicant's residence and actual land use.",
   },
   env_zone_check: {
     key: "env_zone_check",
@@ -85,6 +103,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify environmental zone (Zone C / Watershed Class 1)",
     required: true,
     legalRef: "มติ ครม. / Zone C",
+    tooltipTh: "ตรวจสอบว่าพื้นที่ไม่อยู่ในเขต Zone C (เขตอนุรักษ์สิ่งแวดล้อม) หรือลุ่มน้ำชั้น 1 ซึ่งมีข้อจำกัดพิเศษในการใช้ประโยชน์",
+    tooltipEn: "Verify the area is not in Zone C (environmental conservation zone) or Watershed Class 1, which have special use restrictions.",
   },
   eia_required: {
     key: "eia_required",
@@ -92,6 +112,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify EIA/IEE requirement",
     required: true,
     legalRef: "พ.ร.บ.สิ่งแวดล้อม พ.ศ. 2535",
+    tooltipTh: "ตรวจสอบว่าโครงการต้องจัดทำรายงานผลกระทบสิ่งแวดล้อม (EIA) หรือรายงานผลกระทบสิ่งแวดล้อมเบื้องต้น (IEE) ตามประกาศกระทรวงทรัพยากรฯ",
+    tooltipEn: "Check if the project requires an Environmental Impact Assessment (EIA) or Initial Environmental Examination (IEE) per Ministry of Natural Resources regulations.",
   },
   research_impact: {
     key: "research_impact",
@@ -99,6 +121,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify research impact on ecosystem",
     required: true,
     legalRef: "ม.17 พ.ร.บ.ป่าสงวนแห่งชาติ",
+    tooltipTh: "ตรวจสอบว่าแผนการวิจัยไม่ส่งผลกระทบต่อระบบนิเวศ ความหลากหลายทางชีวภาพ หรือทรัพยากรป่าไม้อย่างมีนัยสำคัญ",
+    tooltipEn: "Verify the research plan does not significantly impact the ecosystem, biodiversity, or forest resources.",
   },
   species_approved: {
     key: "species_approved",
@@ -106,6 +130,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify tree species are approved for planting",
     required: true,
     legalRef: "ม.20 พ.ร.บ.ป่าสงวนแห่งชาติ",
+    tooltipTh: "ตรวจสอบว่าชนิดไม้ที่จะปลูกในสวนป่าเป็นชนิดที่กรมป่าไม้อนุญาต ไม่ใช่ไม้หวงห้ามหรือพันธุ์ต่างถิ่นที่รุกราน",
+    tooltipEn: "Verify the tree species planned for the forest plantation are approved by the Royal Forest Department, not restricted species or invasive alien species.",
   },
   cabinet_resolution: {
     key: "cabinet_resolution",
@@ -113,6 +139,8 @@ const ALL_LEGAL_CHECKS: Record<string, LegalCheckDef> = {
     en: "Verify cabinet/committee resolution",
     required: false,
     legalRef: "ม.13/1 พ.ร.บ.ป่าสงวนแห่งชาติ",
+    tooltipTh: "ตรวจสอบว่ามีมติ ครม. หรือมติคณะกรรมการที่เกี่ยวข้องอนุมัติให้ใช้พื้นที่ป่าสงวนฯ สำหรับกิจการของรัฐ",
+    tooltipEn: "Verify there is a cabinet resolution or relevant committee approval for the use of National Reserved Forest land for government activities.",
   },
 };
 
@@ -237,6 +265,16 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
 
   const initializeMutation = trpc.checklist.initialize.useMutation({
     onSuccess: () => refetch(),
+  });
+
+  const reinitMutation = trpc.checklist.reinitialize.useMutation({
+    onSuccess: () => {
+      refetch();
+      toast.success(isTh ? "อัปเดตรายการตรวจสอบตามประเภทบริการแล้ว" : "Checklist items updated for service type");
+    },
+    onError: (err) => {
+      toast.error(isTh ? "ไม่สามารถอัปเดตรายการได้" : "Failed to update items");
+    },
   });
 
   // Check if legal_checks items exist AND match the expected keys for this service type
@@ -368,9 +406,25 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
 
       {/* Reinit notice if service type changed */}
       {needsReinit && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs bg-yellow-50 border border-yellow-200 text-yellow-700">
-          <AlertTriangle className="h-3.5 w-3.5" />
-          <span>{isTh ? "รายการตรวจสอบอาจไม่ตรงกับประเภทบริการปัจจุบัน" : "Checklist items may not match current service type"}</span>
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs bg-yellow-50 border border-yellow-200 text-yellow-700">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5" />
+            <span>{isTh ? "รายการตรวจสอบไม่ตรงกับประเภทบริการปัจจุบัน" : "Checklist items do not match current service type"}</span>
+          </div>
+          {!isReadOnly && (
+            <Button size="sm" variant="outline" className="h-6 text-xs px-2 border-yellow-300 text-yellow-700 hover:bg-yellow-100"
+              disabled={reinitMutation.isPending}
+              onClick={() => {
+                reinitMutation.mutate({
+                  applicationId,
+                  category: "legal_checks",
+                  items: initItems,
+                });
+              }}>
+              {reinitMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <RefreshCw className="h-3 w-3 mr-1" />}
+              {isTh ? "อัปเดตรายการ" : "Update Items"}
+            </Button>
+          )}
         </div>
       )}
 
@@ -476,6 +530,21 @@ export function AreaLegalChecklist({ applicationId, serviceType, applicationStat
                         <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
                           {isTh ? "ถ้ามี" : "If applicable"}
                         </Badge>
+                      )}
+                      {/* Tooltip with detailed description */}
+                      {legalInfo && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button className="inline-flex items-center justify-center h-4 w-4 rounded-full hover:bg-gray-200 transition-colors">
+                                <Info className="h-3 w-3 text-gray-400" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="max-w-xs">
+                              <p className="text-xs leading-relaxed">{isTh ? legalInfo.tooltipTh : legalInfo.tooltipEn}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                       )}
                     </div>
                     {legalInfo?.legalRef && (
