@@ -14,7 +14,7 @@ import {
 
 const ACTION_ICONS: Record<string, any> = {
   login: LogIn, create: FileText, update: Edit, delete: Trash2,
-  view: Eye, export: Download, status_change: RefreshCw, default: Settings,
+  view: Eye, export: Download, status_change: RefreshCw, unauthorized_province_access: Shield, default: Settings,
 };
 
 const ACTION_COLORS: Record<string, string> = {
@@ -25,6 +25,7 @@ const ACTION_COLORS: Record<string, string> = {
   status_change: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
   view: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400",
   export: "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400",
+  unauthorized_province_access: "bg-red-200 text-red-800 dark:bg-red-900/50 dark:text-red-300",
 };
 
 const RESOURCE_LABELS: Record<string, { th: string; en: string }> = {
@@ -36,6 +37,11 @@ const RESOURCE_LABELS: Record<string, { th: string; en: string }> = {
   system: { th: "ระบบ", en: "System" },
   config: { th: "การตั้งค่า", en: "Config" },
   notification: { th: "การแจ้งเตือน", en: "Notification" },
+  checklist: { th: "รายการตรวจสอบ", en: "Checklist" },
+};
+
+const ACTION_LABELS: Record<string, { th: string; en: string }> = {
+  unauthorized_province_access: { th: "เข้าถึงข้ามจังหวัดโดยไม่มีสิทธิ์", en: "Unauthorized Province Access" },
 };
 
 export default function AuditLog() {
@@ -211,8 +217,27 @@ export default function AuditLog() {
                           <td className="px-4 py-3">
                             <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{log.resourceId || "-"}</code>
                           </td>
-                          <td className="px-4 py-3 max-w-[200px]">
-                            {log.details ? (
+                          <td className="px-4 py-3 max-w-[280px]">
+                            {log.action === "unauthorized_province_access" && log.details ? (
+                              <div className="text-xs space-y-0.5">
+                                <div className="flex items-center gap-1">
+                                  <span className="text-red-600 dark:text-red-400 font-medium">
+                                    {lang === "th" ? "พยายาม" : "Attempted"}: {log.details.attemptedAction || "-"}
+                                  </span>
+                                </div>
+                                <div className="text-muted-foreground">
+                                  {lang === "th" ? "จังหวัดเจ้าหน้าที่" : "Officer province"}: <span className="font-medium">{log.details.officerProvince || "-"}</span>
+                                </div>
+                                <div className="text-muted-foreground">
+                                  {lang === "th" ? "จังหวัดคำขอ" : "App province"}: <span className="font-medium">{log.details.applicationProvince || "-"}</span>
+                                </div>
+                                {log.details.applicationNumber && (
+                                  <div className="text-muted-foreground">
+                                    {lang === "th" ? "เลขคำขอ" : "App#"}: <code className="bg-muted px-1 rounded">{log.details.applicationNumber}</code>
+                                  </div>
+                                )}
+                              </div>
+                            ) : log.details ? (
                               <span className="text-xs text-muted-foreground truncate block" title={JSON.stringify(log.details)}>
                                 {typeof log.details === "object" ? JSON.stringify(log.details).slice(0, 60) + (JSON.stringify(log.details).length > 60 ? "..." : "") : String(log.details)}
                               </span>

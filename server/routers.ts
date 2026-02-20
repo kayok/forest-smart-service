@@ -133,6 +133,12 @@ export const appRouter = router({
       // Province-based access: provincial officers can only view their province's applications
       if (isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
         if (user.province && app.locationProvince && user.province !== app.locationProvince) {
+          await createAuditLog({
+            userId: ctx.user.id, userName: ctx.user.name || "",
+            action: "unauthorized_province_access", resource: "application",
+            resourceId: String(input.id),
+            details: { attemptedAction: "view", officerProvince: user.province, applicationProvince: app.locationProvince, applicationNumber: app.applicationNumber },
+          });
           throw new TRPCError({ code: "FORBIDDEN", message: "ไม่มีสิทธิ์เข้าถึงคำขอของจังหวัดอื่น" });
         }
       }
@@ -172,6 +178,12 @@ export const appRouter = router({
           // Province-based access check for each application in bulk
           const appCheck = await getApplicationById(id);
           if (!isCentral && user.province && appCheck?.locationProvince && user.province !== appCheck.locationProvince) {
+            await createAuditLog({
+              userId: ctx.user.id, userName: ctx.user.name || "",
+              action: "unauthorized_province_access", resource: "application",
+              resourceId: String(id),
+              details: { attemptedAction: "bulkUpdateStatus", targetStatus: input.status, officerProvince: user.province, applicationProvince: appCheck.locationProvince, applicationNumber: appCheck.applicationNumber },
+            });
             results.push({ id, success: false, error: "ไม่มีสิทธิ์ดำเนินการกับคำขอของจังหวัดอื่น" });
             continue;
           }
@@ -212,6 +224,12 @@ export const appRouter = router({
       // Province-based access: provincial officers can only update their province's applications
       if (isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
         if (user.province && app.locationProvince && user.province !== app.locationProvince) {
+          await createAuditLog({
+            userId: ctx.user.id, userName: ctx.user.name || "",
+            action: "unauthorized_province_access", resource: "application",
+            resourceId: String(input.id),
+            details: { attemptedAction: "updateStatus", targetStatus: input.status, officerProvince: user.province, applicationProvince: app.locationProvince, applicationNumber: app.applicationNumber },
+          });
           throw new TRPCError({ code: "FORBIDDEN", message: "ไม่มีสิทธิ์ดำเนินการกับคำขอของจังหวัดอื่น" });
         }
       }
@@ -2075,6 +2093,12 @@ export const appRouter = router({
       if (isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
         const app = await getApplicationById(input.applicationId);
         if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          await createAuditLog({
+            userId: ctx.user.id, userName: ctx.user.name || "",
+            action: "unauthorized_province_access", resource: "checklist",
+            resourceId: String(input.applicationId),
+            details: { attemptedAction: "initializeChecklist", officerProvince: user.province, applicationProvince: app.locationProvince },
+          });
           throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e2a\u0e2d\u0e1a\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
         }
       }
@@ -2092,6 +2116,12 @@ export const appRouter = router({
       if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
         const app = await getApplicationById(input.applicationId);
         if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          await createAuditLog({
+            userId: ctx.user.id, userName: ctx.user.name || "",
+            action: "unauthorized_province_access", resource: "checklist",
+            resourceId: String(input.applicationId),
+            details: { attemptedAction: "updateChecklistItem", officerProvince: user.province, applicationProvince: app.locationProvince },
+          });
           throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e2a\u0e2d\u0e1a\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
         }
       }
@@ -2115,6 +2145,12 @@ export const appRouter = router({
       if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
         const app = await getApplicationById(input.applicationId);
         if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          await createAuditLog({
+            userId: ctx.user.id, userName: ctx.user.name || "",
+            action: "unauthorized_province_access", resource: "checklist",
+            resourceId: String(input.applicationId),
+            details: { attemptedAction: "batchUpdateChecklist", officerProvince: user.province, applicationProvince: app.locationProvince },
+          });
           throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e2a\u0e2d\u0e1a\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
         }
       }
@@ -2137,6 +2173,12 @@ export const appRouter = router({
       if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
         const app = await getApplicationById(input.applicationId);
         if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          await createAuditLog({
+            userId: ctx.user.id, userName: ctx.user.name || "",
+            action: "unauthorized_province_access", resource: "checklist",
+            resourceId: String(input.applicationId),
+            details: { attemptedAction: "resetChecklistItem", officerProvince: user.province, applicationProvince: app.locationProvince },
+          });
           throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e23\u0e35\u0e40\u0e0b\u0e47\u0e15\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
         }
       }
@@ -2157,6 +2199,12 @@ export const appRouter = router({
       if (input.applicationId && isOfficerRole(user.role) && !canAccessAllProvinces(user.role, user.isCentralOfficer)) {
         const app = await getApplicationById(input.applicationId);
         if (app && user.province && app.locationProvince && user.province !== app.locationProvince) {
+          await createAuditLog({
+            userId: ctx.user.id, userName: ctx.user.name || "",
+            action: "unauthorized_province_access", resource: "checklist",
+            resourceId: String(input.applicationId),
+            details: { attemptedAction: "batchResetChecklist", officerProvince: user.province, applicationProvince: app.locationProvince },
+          });
           throw new TRPCError({ code: "FORBIDDEN", message: "\u0e44\u0e21\u0e48\u0e21\u0e35\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e23\u0e35\u0e40\u0e0b\u0e47\u0e15\u0e04\u0e33\u0e02\u0e2d\u0e02\u0e2d\u0e07\u0e08\u0e31\u0e07\u0e2b\u0e27\u0e31\u0e14\u0e2d\u0e37\u0e48\u0e19" });
         }
       }

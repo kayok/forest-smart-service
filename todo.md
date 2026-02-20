@@ -1157,3 +1157,12 @@
 - [x] 6. Frontend: useAuth + canAccessAllProvinces integrated in OfficerPending
 - [x] 7. Unit tests for province-based access control (14 tests passing)
 - [x] 8. Sync to GitHub (via checkpoint save)
+
+## Phase 140: Province Assignment Management + Unauthorized Access Audit Log
+- [x] 1. Province assignment UI already exists in Permission Management page (province dropdown + central officer toggle)
+- [x] 2. Province dropdown/selector already in user edit dialog
+- [x] 3. Backend: admin.updateProvince tRPC procedure already exists
+- [x] 4. Audit log entry added to 8 procedures for unauthorized province access (getById, updateStatus, bulkUpdateStatus, checklist init/updateItem/batchUpdate/resetItem/batchReset)
+- [x] 5. AuditLog page enhanced with special rendering for unauthorized_province_access (shows officer province, app province, attempted action, app number)
+- [x] 6. Unit tests passing (14 province-access + 11 checklist tests)
+- [x] 7. Verified and checkpoint saved
