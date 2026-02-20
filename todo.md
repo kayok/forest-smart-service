@@ -1344,3 +1344,10 @@
 
 ## Phase 163: Remove "(ข้อมูลพื้นที่)" from AreaLegalChecklist caption
 - - [x] 1. Removed "(ข้อมูลพื้นที่)" from AreaLegalChecklist title in ApplicationDetail.tsx
+
+## Phase 164: Disable checklist buttons when permit_issued, re-enable on re-verify
+- [x] 1. QualificationChecklist: already has READ_ONLY_STATUSES + reVerifyUnlocked pattern (verified)
+- [x] 2. AreaLegalChecklist: already has READ_ONLY_STATUSES + reVerifyUnlocked pattern (verified)
+- [x] 3. VerificationChecklist: already has READ_ONLY_STATUSES + reVerifyUnlocked pattern (verified)
+- [x] 4. Hidden auto-verify button in ApplicationDetail when permit_issued/rejected/cancelled/expired
+- [x] 5. All 578 tests passing (33 test files)

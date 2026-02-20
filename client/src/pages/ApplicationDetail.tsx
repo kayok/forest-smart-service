@@ -130,8 +130,8 @@ export default function ApplicationDetail() {
                     <Shield className="h-4 w-4 text-blue-600" />
                     {language === "th" ? "ตรวจสอบคุณสมบัติผู้ยื่นคำขอ" : "Applicant Qualification Verification"}
                   </CardTitle>
-                  {/* Auto-verify button (calls external API) */}
-                  {!existingVerification && !verificationResult && (
+                  {/* Auto-verify button (calls external API) - hidden when finalized */}
+                  {!existingVerification && !verificationResult && !["permit_issued", "rejected", "cancelled", "expired"].includes(app.status) && (
                     <Button
                       size="sm"
                       onClick={() => setShowPreviewDialog(true)}
