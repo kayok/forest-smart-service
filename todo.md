@@ -1449,3 +1449,36 @@
 - [x] 4. Improved role dropdown: grouped by tier (HQ/Regional/FieldCenter/Province/External), with legal basis info, auto-reset org fields on role change
 - [x] 5. Cleaned up Edit User form: removed Org Unit dropdown, kept consistent with Add User form structure
 - [x] 6. Verified: 0 TypeScript errors, 51 auto-assign tests passing, CSV export updated
+
+## Phase 173: Five Features + GitHub Sync
+
+### Feature 1: Seed Default Routing Rules
+- [x] 1. Create seed script for routing rules (all 7 service types × 13 สจป. + HQ)
+- [x] 2. Add tRPC procedure for seeding rules (admin only)
+- [x] 3. Add seed button in AutoAssign UI
+
+### Feature 2: Assignment Notifications
+- [x] 4. Send in-app notification when auto-assign assigns an officer
+- [x] 5. Send in-app notification when manual assign assigns an officer
+- [x] 6. Notify owner via notifyOwner for critical assignments
+
+### Feature 3: Reassignment Workflow
+- [x] 7. Add reassignApplication DB helper (mark old as reassigned, create new)
+- [x] 8. Add tRPC reassign procedure with audit trail
+- [x] 9. Add reassign UI in assignment history / application detail (via tRPC procedure)
+- [x] 10. Add reassignment reason field and notification to both old/new officer
+
+### Feature 4: Bulk User Import
+- [x] 11. Add tRPC bulkCreateUsers procedure (admin only)
+- [x] 12. Build CSV upload UI with preview, validation, and template download
+- [x] 13. Add role validation and CSV parsing with error reporting
+- [x] 14. Show import results summary (success/failed toast notifications)
+
+### Feature 5: Permission Preview
+- [x] 15. Use ROLE_CATALOG properties (tier, descriptionTh/En, legalBasis) for permission preview
+- [x] 16. Show permission preview panel in Add User form when role is selected (expandable section)
+- [x] 17. Permission preview available via PermissionPreview component (reusable)
+
+### Sync
+- [x] 18. Write vitest tests: 40 tests for Phase 173 features (all passing)
+- [x] 19. Save checkpoint and sync to GitHub

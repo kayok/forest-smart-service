@@ -69,6 +69,7 @@ import {
   createSlaTracking, getSlaTrackingByApplication, getActiveSlaByApplication,
   completeSlaTracking, updateSlaTrackingStatus, getOverdueSlaItems, getWarningSlaItems,
   getSlaStatsByRole, getSlaOverview, pauseSlaTracking, resumeSlaTracking,
+  seedRoutingRules, reassignApplication, bulkCreateUsers,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -79,7 +80,7 @@ import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
 import { nanoid } from "nanoid";
 import { matchFaq, matchFaqAsync, getFaqAnswer, getFaqSuggestions, getFaqSuggestionsAsync, getFaqCategories, getFaqCategoriesAsync, generateBotResponse, FAQ_ENTRIES, FAQ_CATEGORIES } from "./chatBotFaq";
-import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllProvinces, REVERIFY_ROLES, hasFeatureAccess } from "../shared/roles";
+import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllProvinces, REVERIFY_ROLES, hasFeatureAccess, REGIONAL_OFFICES, HQ_DIVISIONS, getRegionalOfficeByProvince, getHQDivisionByRegionalOffice } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 import { generateApplicationPdf } from "./pdfGenerator";
 
@@ -1086,6 +1087,29 @@ export const appRouter = router({
         details: { name: input.name, role: input.role, province: input.province },
       });
       return { success: true, user: newUser };
+    }),
+    bulkImport: adminProcedure.input(z.object({
+      users: z.array(z.object({
+        name: z.string().min(1),
+        email: z.string().optional(),
+        phone: z.string().optional(),
+        citizenId: z.string().optional(),
+        role: z.string(),
+        department: z.string().optional(),
+        position: z.string().optional(),
+        province: z.string().optional(),
+        division: z.string().optional(),
+        regionalOffice: z.string().optional(),
+        isCentralOfficer: z.boolean().optional(),
+      })).min(1).max(500),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await bulkCreateUsers(input.users);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "bulk_import_users", resource: "user",
+        details: { total: result.total, success: result.success, failed: result.failed },
+      });
+      return result;
     }),
     updateRole: adminProcedure.input(z.object({
       userId: z.number(), role: z.string(),
@@ -2193,6 +2217,228 @@ export const appRouter = router({
         });
         return { success: true };
       }),
+    }),
+
+    // ─── Seed Routing Rules ───
+    seedRules: adminProcedure.mutation(async ({ ctx }) => {
+      // Generate rules: for each service type × each regional office + HQ
+      const rules: Array<{
+        ruleName: string;
+        ruleDescription?: string;
+        province?: string | null;
+        serviceType?: string | null;
+        workflowStep?: string | null;
+        assignToRole?: string | null;
+        assignToDivision?: string | null;
+        assignToRegionalOffice?: string | null;
+        routingStrategy?: string;
+        priority?: number;
+        isActive?: boolean;
+      }> = [];
+
+      const serviceTypes = SERVICE_TYPES;
+      const serviceLabels: Record<string, string> = {
+        section_4_1_bangkok: "ม.4(1) กทม.",
+        section_4_1_regional: "ม.4(1) ภูมิภาค",
+        section_13_1: "ม.13/1",
+        section_16: "ม.16",
+        section_17: "ม.17",
+        section_18: "ม.18",
+        section_20: "ม.20",
+      };
+
+      // Priority 100: HQ-level rules (all service types → HQ Receiver)
+      for (const st of serviceTypes) {
+        rules.push({
+          ruleName: `HQ รับเรื่อง - ${serviceLabels[st] || st}`,
+          ruleDescription: `ส่วนกลางรับเรื่อง ${serviceLabels[st] || st}`,
+          serviceType: st,
+          workflowStep: "submitted",
+          assignToRole: "RFD-HQ-RECEIVER",
+          routingStrategy: "least_loaded",
+          priority: 100,
+          isActive: true,
+        });
+      }
+
+      // Priority 50: Regional-level rules (each สจป. × each service type)
+      for (const ro of REGIONAL_OFFICES) {
+        for (const st of serviceTypes) {
+          // Skip Bangkok-only service for regional
+          if (st === "section_4_1_bangkok") continue;
+
+          // Regional Receiver for submitted
+          rules.push({
+            ruleName: `${ro.nameTh} รับเรื่อง - ${serviceLabels[st] || st}`,
+            ruleDescription: `${ro.nameTh} รับเรื่อง ${serviceLabels[st] || st}`,
+            serviceType: st,
+            assignToRole: "RFD-REG-RECEIVER",
+            assignToRegionalOffice: ro.id,
+            workflowStep: "submitted",
+            routingStrategy: "least_loaded",
+            priority: 50,
+            isActive: true,
+          });
+
+          // Regional Inspector for under_review
+          rules.push({
+            ruleName: `${ro.nameTh} ตรวจสอบ - ${serviceLabels[st] || st}`,
+            ruleDescription: `${ro.nameTh} ตรวจสอบภาคสนาม ${serviceLabels[st] || st}`,
+            serviceType: st,
+            assignToRole: "RFD-REG-FOREST-INSPECTOR",
+            assignToRegionalOffice: ro.id,
+            workflowStep: "under_review",
+            routingStrategy: "round_robin",
+            priority: 50,
+            isActive: true,
+          });
+
+          // Regional Director for governor_review
+          rules.push({
+            ruleName: `${ro.nameTh} ผอ.พิจารณา - ${serviceLabels[st] || st}`,
+            ruleDescription: `ผอ.${ro.nameTh} พิจารณาอนุมัติ ${serviceLabels[st] || st}`,
+            serviceType: st,
+            assignToRole: "RFD-REG-DIRECTOR",
+            assignToRegionalOffice: ro.id,
+            workflowStep: "governor_review",
+            routingStrategy: "least_loaded",
+            priority: 50,
+            isActive: true,
+          });
+        }
+      }
+
+      // Priority 80: HQ Division rules (map regional offices to HQ divisions)
+      for (const div of HQ_DIVISIONS) {
+        if (div.responsibleRegionalOffices.length === 0) continue; // Skip admin division
+        for (const st of serviceTypes) {
+          // HQ Inspector for under_review
+          rules.push({
+            ruleName: `${div.nameTh} ตรวจสอบ - ${serviceLabels[st] || st}`,
+            ruleDescription: `${div.nameTh} ตรวจสอบ ${serviceLabels[st] || st}`,
+            serviceType: st,
+            assignToRole: "RFD-HQ-FOREST-INSPECTOR",
+            assignToDivision: div.id,
+            workflowStep: "under_review",
+            routingStrategy: "round_robin",
+            priority: 80,
+            isActive: true,
+          });
+
+          // HQ Permit Approver for committee_review
+          rules.push({
+            ruleName: `${div.nameTh} อนุมัติ - ${serviceLabels[st] || st}`,
+            ruleDescription: `${div.nameTh} อนุมัติ ${serviceLabels[st] || st}`,
+            serviceType: st,
+            assignToRole: "RFD-HQ-PERMIT-APPROVER",
+            assignToDivision: div.id,
+            workflowStep: "committee_review",
+            routingStrategy: "least_loaded",
+            priority: 80,
+            isActive: true,
+          });
+        }
+      }
+
+      // Priority 90: Finance rules
+      for (const st of serviceTypes) {
+        rules.push({
+          ruleName: `การเงิน - ${serviceLabels[st] || st}`,
+          ruleDescription: `เจ้าหน้าที่การเงินรับชำระ ${serviceLabels[st] || st}`,
+          serviceType: st,
+          assignToRole: "RFD-HQ-FINANCE",
+          workflowStep: "payment_pending",
+          routingStrategy: "least_loaded",
+          priority: 90,
+          isActive: true,
+        });
+      }
+
+      // Priority 85: Permit Issuer rules
+      for (const st of serviceTypes) {
+        rules.push({
+          ruleName: `ออกใบอนุญาต - ${serviceLabels[st] || st}`,
+          ruleDescription: `ออกใบอนุญาต ${serviceLabels[st] || st}`,
+          serviceType: st,
+          assignToRole: "RFD-HQ-PERMIT-ISSUER",
+          workflowStep: "payment_completed",
+          routingStrategy: "least_loaded",
+          priority: 85,
+          isActive: true,
+        });
+      }
+
+      const result = await seedRoutingRules(rules);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "seed_routing_rules", resource: "auto_assign_rule",
+        details: { count: result.count },
+      });
+      return result;
+    }),
+
+    // ─── Reassign Application ───
+    reassign: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      newOfficerId: z.number(),
+      reason: z.string().min(1, "กรุณาระบุเหตุผลในการโอนงาน"),
+      workflowStep: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await reassignApplication(input.applicationId, input.newOfficerId, {
+        reassignedByUserId: ctx.user.id,
+        reassignedByUserName: ctx.user.name || undefined,
+        reason: input.reason,
+        workflowStep: input.workflowStep,
+      });
+
+      // Audit log
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "reassign_application", resource: "application",
+        resourceId: input.applicationId.toString(),
+        details: {
+          newOfficerId: input.newOfficerId,
+          newOfficerName: result.newOfficerName,
+          reason: input.reason,
+          workflowStep: input.workflowStep,
+        },
+      });
+
+      // Notify new officer
+      try {
+        const app = await getApplicationById(input.applicationId);
+        if (app) {
+          await createNotification({
+            userId: input.newOfficerId,
+            type: "status_change",
+            titleTh: `🔄 ได้รับโอนงานคำขอ`,
+            titleEn: `🔄 Application Reassigned to You`,
+            messageTh: `คุณได้รับโอนคำขอ ${app.applicationNumber || input.applicationId} จาก ${ctx.user.name || "เจ้าหน้าที่"} เหตุผล: ${input.reason}`,
+            messageEn: `Application ${app.applicationNumber || input.applicationId} has been reassigned to you by ${ctx.user.name || "Officer"}. Reason: ${input.reason}`,
+            relatedApplicationId: input.applicationId,
+          });
+        }
+      } catch (e) { console.warn("Failed to notify reassigned officer:", e); }
+
+      // Notify previous officer (get from assignment history)
+      try {
+        const history = await getAssignmentHistory(input.applicationId);
+        const prevAssignment = history.find(h => h.status === "reassigned" && h.assignedUserId !== input.newOfficerId);
+        if (prevAssignment) {
+          const app = await getApplicationById(input.applicationId);
+          await createNotification({
+            userId: prevAssignment.assignedUserId,
+            type: "status_change",
+            titleTh: `🔄 งานถูกโอนออก`,
+            titleEn: `🔄 Application Reassigned Away`,
+            messageTh: `คำขอ ${app?.applicationNumber || input.applicationId} ถูกโอนไปยัง ${result.newOfficerName || "เจ้าหน้าที่อื่น"} โดย ${ctx.user.name || "หัวหน้า"} เหตุผล: ${input.reason}`,
+            messageEn: `Application ${app?.applicationNumber || input.applicationId} has been reassigned to ${result.newOfficerName || "another officer"} by ${ctx.user.name || "Supervisor"}. Reason: ${input.reason}`,
+            relatedApplicationId: input.applicationId,
+          });
+        }
+      } catch (e) { console.warn("Failed to notify previous officer:", e); }
+
+      return result;
     }),
 
     // SLA Escalation

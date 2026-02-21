@@ -2765,3 +2765,181 @@ export async function resumeSlaTracking(id: number) {
     pauseReason: null,
   }).where(eq(slaTracking.id, id));
 }
+
+// ─── Seed Routing Rules ───
+
+export async function seedRoutingRules(rules: Array<{
+  ruleName: string;
+  ruleDescription?: string;
+  province?: string | null;
+  serviceType?: string | null;
+  workflowStep?: string | null;
+  assignToRole?: string | null;
+  assignToDivision?: string | null;
+  assignToRegionalOffice?: string | null;
+  routingStrategy?: string;
+  priority?: number;
+  isActive?: boolean;
+}>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  // Check if already seeded
+  const existing = await db.select({ count: count() }).from(autoAssignRules);
+  if (existing[0]?.count > 0) {
+    // Delete existing rules first (re-seed)
+    await db.delete(autoAssignRules);
+  }
+
+  let inserted = 0;
+  for (const rule of rules) {
+    await db.insert(autoAssignRules).values({
+      ruleName: rule.ruleName,
+      ruleDescription: rule.ruleDescription || null,
+      province: rule.province || null,
+      serviceType: rule.serviceType || null,
+      workflowStep: rule.workflowStep || null,
+      assignToRole: rule.assignToRole || null,
+      assignToDivision: rule.assignToDivision || null,
+      assignToRegionalOffice: rule.assignToRegionalOffice || null,
+      routingStrategy: rule.routingStrategy || "least_loaded",
+      priority: rule.priority ?? 0,
+      isActive: rule.isActive ?? true,
+    });
+    inserted++;
+  }
+  return { seeded: true, count: inserted };
+}
+
+// ─── Reassign Application ───
+
+export async function reassignApplication(
+  applicationId: number,
+  newOfficerId: number,
+  opts: {
+    reassignedByUserId: number;
+    reassignedByUserName?: string;
+    reason: string;
+    workflowStep?: string;
+  }
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  // 1. Mark current active assignment(s) as reassigned
+  await db.update(applicationAssignments)
+    .set({ status: "reassigned", completedAt: new Date(), notes: `Reassigned: ${opts.reason}` })
+    .where(
+      and(
+        eq(applicationAssignments.applicationId, applicationId),
+        eq(applicationAssignments.status, "active"),
+      )
+    );
+
+  // 2. Get new officer info
+  const [newOfficer] = await db.select({ id: users.id, name: users.name, role: users.role, division: users.division, regionalOffice: users.regionalOffice })
+    .from(users)
+    .where(eq(users.id, newOfficerId))
+    .limit(1);
+
+  if (!newOfficer) throw new Error("New officer not found");
+
+  // 3. Create new assignment
+  await db.insert(applicationAssignments).values({
+    applicationId,
+    assignedUserId: newOfficerId,
+    assignedUserName: newOfficer.name || undefined,
+    assignedRole: newOfficer.role,
+    assignedDivision: newOfficer.division || undefined,
+    assignedRegionalOffice: newOfficer.regionalOffice || undefined,
+    workflowStep: opts.workflowStep || undefined,
+    assignedBy: "manual",
+    assignedByUserId: opts.reassignedByUserId,
+    status: "active",
+    notes: `Reassigned by ${opts.reassignedByUserName || opts.reassignedByUserId}: ${opts.reason}`,
+  });
+
+  return {
+    success: true,
+    newOfficerId,
+    newOfficerName: newOfficer.name,
+    newOfficerRole: newOfficer.role,
+  };
+}
+
+// ─── Bulk Create Users ───
+
+export async function bulkCreateUsers(usersData: Array<{
+  name: string;
+  email?: string;
+  phone?: string;
+  citizenId?: string;
+  role: string;
+  department?: string;
+  position?: string;
+  province?: string;
+  division?: string;
+  regionalOffice?: string;
+  isCentralOfficer?: boolean;
+}>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const results: Array<{ row: number; success: boolean; name: string; error?: string; userId?: number }> = [];
+
+  for (let i = 0; i < usersData.length; i++) {
+    const data = usersData[i];
+    try {
+      // Check for duplicate email
+      if (data.email) {
+        const [existing] = await db.select({ id: users.id }).from(users)
+          .where(eq(users.email, data.email)).limit(1);
+        if (existing) {
+          results.push({ row: i + 1, success: false, name: data.name, error: `Duplicate email: ${data.email}` });
+          continue;
+        }
+      }
+
+      // Check for duplicate citizenId
+      if (data.citizenId) {
+        const [existing] = await db.select({ id: users.id }).from(users)
+          .where(eq(users.citizenId, data.citizenId)).limit(1);
+        if (existing) {
+          results.push({ row: i + 1, success: false, name: data.name, error: `Duplicate citizen ID: ${data.citizenId}` });
+          continue;
+        }
+      }
+
+      const openId = `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      await db.insert(users).values({
+        openId,
+        name: data.name,
+        email: data.email || null,
+        phone: data.phone || null,
+        citizenId: data.citizenId || null,
+        role: data.role as any,
+        department: data.department || null,
+        position: data.position || null,
+        province: data.province || null,
+        division: data.division || null,
+        regionalOffice: data.regionalOffice || null,
+        isCentralOfficer: data.isCentralOfficer ?? false,
+      });
+
+      // Get the inserted user ID
+      const [inserted] = await db.select({ id: users.id }).from(users)
+        .where(eq(users.openId, openId)).limit(1);
+
+      results.push({ row: i + 1, success: true, name: data.name, userId: inserted?.id });
+    } catch (e: any) {
+      results.push({ row: i + 1, success: false, name: data.name, error: e.message || "Unknown error" });
+    }
+  }
+
+  return {
+    total: usersData.length,
+    success: results.filter(r => r.success).length,
+    failed: results.filter(r => !r.success).length,
+    results,
+  };
+}

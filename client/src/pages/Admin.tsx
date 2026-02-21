@@ -77,6 +77,7 @@ export default function Admin() {
   const [sortField, setSortField] = useState<string>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [addUserDialog, setAddUserDialog] = useState(false);
+  const [bulkImportDialog, setBulkImportDialog] = useState(false);
   const [newUser, setNewUser] = useState({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", isCentralOfficer: false, division: "", regionalOffice: "" });
   const resetNewUser = () => setNewUser({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", isCentralOfficer: false, division: "", regionalOffice: "" });
 
@@ -125,6 +126,15 @@ export default function Admin() {
   });
   const createUserMut = trpc.admin.createUser.useMutation({
     onSuccess: () => { toast.success(isTh ? "สร้างผู้ใช้สำเร็จ" : "User created"); refetchUsers(); setAddUserDialog(false); resetNewUser(); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const bulkImportMut = trpc.admin.bulkImport.useMutation({
+    onSuccess: (data) => {
+      toast.success(isTh ? `นำเข้าสำเร็จ ${data.success}/${data.total} รายการ` : `Imported ${data.success}/${data.total} users`);
+      if (data.failed > 0) toast.warning(isTh ? `ผิดพลาด ${data.failed} รายการ` : `Failed: ${data.failed} users`);
+      refetchUsers();
+      setBulkImportDialog(false);
+    },
     onError: (e: any) => toast.error(e.message),
   });
   const softDelete = trpc.admin.deleteUser.useMutation({
@@ -443,10 +453,16 @@ export default function Admin() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">{isTh ? "รายชื่อผู้ใช้" : "Users"} ({filteredUsers.length})</CardTitle>
-                <Button size="sm" onClick={() => setAddUserDialog(true)} className="bg-green-600 hover:bg-green-700 text-white gap-1.5">
-                  <UserPlus className="h-4 w-4" />
-                  {isTh ? "เพิ่มผู้ใช้" : "Add User"}
-                </Button>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setBulkImportDialog(true)} className="gap-1.5">
+                    <Download className="h-4 w-4" />
+                    {isTh ? "นำเข้าจาก CSV" : "Bulk Import"}
+                  </Button>
+                  <Button size="sm" onClick={() => setAddUserDialog(true)} className="bg-green-600 hover:bg-green-700 text-white gap-1.5">
+                    <UserPlus className="h-4 w-4" />
+                    {isTh ? "เพิ่มผู้ใช้" : "Add User"}
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -1153,6 +1169,10 @@ export default function Admin() {
                     </p>
                   )}
                 </div>
+                {/* Permission Preview */}
+                {ROLE_CATALOG[newUser.role] && (
+                  <PermissionPreview roleId={newUser.role} isTh={isTh} />
+                )}
               </div>
             </div>
 
@@ -1260,6 +1280,309 @@ export default function Admin() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ─── Bulk Import Dialog ─── */}
+      <Dialog open={bulkImportDialog} onOpenChange={setBulkImportDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Download className="h-5 w-5 text-blue-600" />
+              {isTh ? "นำเข้าผู้ใช้จาก CSV" : "Bulk Import Users from CSV"}
+            </DialogTitle>
+            <DialogDescription>
+              {isTh
+                ? "อัปโหลดไฟล์ CSV ที่มีคอลัมน์: name, email, phone, citizenId, role, department, position, province, division, regionalOffice"
+                : "Upload a CSV file with columns: name, email, phone, citizenId, role, department, position, province, division, regionalOffice"}
+            </DialogDescription>
+          </DialogHeader>
+          <BulkImportContent isTh={isTh} onImport={(users) => bulkImportMut.mutate({ users })} isPending={bulkImportMut.isPending} />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Permission Preview Component
+// ═══════════════════════════════════════════════════════════════
+function PermissionPreview({ roleId, isTh }: { roleId: string; isTh: boolean }) {
+  const { data: perms, isLoading } = trpc.admin.rolePermissions.useQuery(
+    { roleId },
+    { enabled: !!roleId }
+  );
+  const [expanded, setExpanded] = useState(false);
+
+  const roleDef = ROLE_CATALOG[roleId];
+  if (!roleDef) return null;
+
+  // Permission categories for display
+  const permCategories: Record<string, { th: string; en: string; icon: string }> = {
+    "view": { th: "ดูข้อมูล", en: "View", icon: "👁️" },
+    "create": { th: "สร้าง", en: "Create", icon: "➕" },
+    "edit": { th: "แก้ไข", en: "Edit", icon: "✏️" },
+    "delete": { th: "ลบ", en: "Delete", icon: "🗑️" },
+    "approve": { th: "อนุมัติ", en: "Approve", icon: "✅" },
+    "assign": { th: "มอบหมาย", en: "Assign", icon: "👤" },
+    "admin": { th: "จัดการระบบ", en: "Admin", icon: "⚙️" },
+  };
+
+  return (
+    <div className="border rounded-lg overflow-hidden mt-2">
+      <button
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center justify-between p-2.5 bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors text-left"
+      >
+        <span className="text-xs font-medium flex items-center gap-1.5 text-green-700 dark:text-green-400">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          {isTh ? "ดูสิทธิ์ที่จะได้รับ" : "Preview Permissions"}
+        </span>
+        {expanded ? <ChevronUp className="h-3.5 w-3.5 text-green-600" /> : <ChevronDown className="h-3.5 w-3.5 text-green-600" />}
+      </button>
+      {expanded && (
+        <div className="p-3 space-y-2 bg-background">
+          {/* Role summary */}
+          <div className="flex items-center gap-2 text-xs">
+            <Badge variant="outline" className="text-[10px]">
+              {isTh ? `ระดับ: ${roleDef.tier}` : `Tier: ${roleDef.tier}`}
+            </Badge>
+            <Badge variant="outline" className="text-[10px]">
+              {roleDef.legalBasis}
+            </Badge>
+          </div>
+          {/* Description */}
+          <p className="text-[11px] text-muted-foreground">{isTh ? roleDef.descriptionTh : roleDef.descriptionEn}</p>
+          {/* DB Permissions */}
+          {isLoading ? (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              {isTh ? "กำลังโหลดสิทธิ์..." : "Loading permissions..."}
+            </div>
+          ) : perms && perms.length > 0 ? (
+            <div className="space-y-1">
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                {isTh ? `สิทธิ์ในระบบ (${perms.length} รายการ)` : `System Permissions (${perms.length})`}
+              </p>
+              <div className="grid grid-cols-2 gap-1 max-h-[120px] overflow-y-auto">
+                {perms.map((p: any) => (
+                  <div key={p.id || p.permissionId} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
+                    <span className="truncate">{p.name || p.permissionId}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-[10px] text-muted-foreground italic">
+              {isTh ? "สิทธิ์จะถูกกำหนดตามบทบาทที่เลือก" : "Permissions will be assigned based on the selected role"}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Bulk Import Content Component
+// ═══════════════════════════════════════════════════════════════
+type BulkUser = {
+  name: string;
+  email?: string;
+  phone?: string;
+  citizenId?: string;
+  role: string;
+  department?: string;
+  position?: string;
+  province?: string;
+  division?: string;
+  regionalOffice?: string;
+  isCentralOfficer?: boolean;
+};
+
+function BulkImportContent({ isTh, onImport, isPending }: { isTh: boolean; onImport: (users: BulkUser[]) => void; isPending: boolean }) {
+  const [parsedUsers, setParsedUsers] = useState<BulkUser[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [fileName, setFileName] = useState("");
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      parseCSV(text);
+    };
+    reader.readAsText(file);
+  };
+
+  const parseCSV = (text: string) => {
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) {
+      setErrors([isTh ? "ไฟล์ต้องมีอย่างน้อย 1 แถวข้อมูล (ไม่รวมหัวตาราง)" : "File must have at least 1 data row (excluding header)"]);
+      return;
+    }
+
+    const header = lines[0].split(",").map(h => h.trim().toLowerCase().replace(/"/g, ""));
+    const nameIdx = header.indexOf("name");
+    if (nameIdx === -1) {
+      setErrors([isTh ? "ไม่พบคอลัมน์ 'name' ในหัวตาราง" : "Column 'name' not found in header"]);
+      return;
+    }
+
+    const users: BulkUser[] = [];
+    const errs: string[] = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      // Simple CSV parsing (handles basic quoted fields)
+      const values = lines[i].match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g)?.map(v => v.replace(/^"|"$/g, "").trim()) || [];
+      const get = (col: string) => {
+        const idx = header.indexOf(col);
+        return idx >= 0 && idx < values.length ? values[idx] : undefined;
+      };
+
+      const name = get("name");
+      if (!name) {
+        errs.push(`${isTh ? "แถว" : "Row"} ${i + 1}: ${isTh ? "ไม่มีชื่อ" : "Missing name"}`);
+        continue;
+      }
+
+      const role = get("role") || "citizen";
+      // Validate role exists
+      if (!ROLE_CATALOG[role] && !ALL_ROLE_IDS.includes(role)) {
+        errs.push(`${isTh ? "แถว" : "Row"} ${i + 1}: ${isTh ? `บทบาท '${role}' ไม่ถูกต้อง` : `Invalid role '${role}'`}`);
+        continue;
+      }
+
+      users.push({
+        name,
+        email: get("email") || undefined,
+        phone: get("phone") || undefined,
+        citizenId: get("citizenid") || get("citizen_id") || undefined,
+        role,
+        department: get("department") || undefined,
+        position: get("position") || undefined,
+        province: get("province") || undefined,
+        division: get("division") || undefined,
+        regionalOffice: get("regionaloffice") || get("regional_office") || undefined,
+        isCentralOfficer: get("iscentralofficer") === "true" || get("is_central_officer") === "true",
+      });
+    }
+
+    setParsedUsers(users);
+    setErrors(errs);
+  };
+
+  const downloadTemplate = () => {
+    const headers = "name,email,phone,citizenId,role,department,position,province,division,regionalOffice,isCentralOfficer";
+    const example = "สมชาย ใจดี,somchai@example.com,0812345678,1234567890123,RFD-REG-FOREST-INSPECTOR,สจป.ที่ 1 (เชียงใหม่),นักวิชาการป่าไม้,เชียงใหม่,,REG-01,false";
+    const blob = new Blob([headers + "\n" + example], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "user_import_template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Download Template */}
+      <div className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+        <div>
+          <p className="text-sm font-medium text-blue-700 dark:text-blue-400">
+            {isTh ? "ดาวน์โหลดเทมเพลต CSV" : "Download CSV Template"}
+          </p>
+          <p className="text-xs text-blue-600 dark:text-blue-500">
+            {isTh ? "ใช้เทมเพลตนี้เพื่อกรอกข้อมูลผู้ใช้" : "Use this template to fill in user data"}
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={downloadTemplate} className="border-blue-300 text-blue-700 hover:bg-blue-100">
+          <Download className="h-4 w-4 mr-1" />
+          {isTh ? "ดาวน์โหลด" : "Download"}
+        </Button>
+      </div>
+
+      {/* File Upload */}
+      <div className="space-y-2">
+        <label className="text-sm font-medium">{isTh ? "เลือกไฟล์ CSV" : "Select CSV File"}</label>
+        <Input type="file" accept=".csv" onChange={handleFileChange} />
+        {fileName && (
+          <p className="text-xs text-muted-foreground">{isTh ? "ไฟล์:" : "File:"} {fileName}</p>
+        )}
+      </div>
+
+      {/* Errors */}
+      {errors.length > 0 && (
+        <div className="p-3 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-800 space-y-1">
+          <p className="text-sm font-medium text-red-700 dark:text-red-400 flex items-center gap-1">
+            <AlertTriangle className="h-4 w-4" />
+            {isTh ? `พบข้อผิดพลาด ${errors.length} รายการ` : `Found ${errors.length} errors`}
+          </p>
+          <div className="max-h-[100px] overflow-y-auto space-y-0.5">
+            {errors.map((err, i) => (
+              <p key={i} className="text-xs text-red-600 dark:text-red-400">{err}</p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Preview */}
+      {parsedUsers.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium flex items-center gap-1.5">
+            <Users className="h-4 w-4 text-green-600" />
+            {isTh ? `พร้อมนำเข้า ${parsedUsers.length} รายการ` : `Ready to import ${parsedUsers.length} users`}
+          </p>
+          <div className="overflow-x-auto max-h-[200px] border rounded-lg">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-xs">#</TableHead>
+                  <TableHead className="text-xs">{isTh ? "ชื่อ" : "Name"}</TableHead>
+                  <TableHead className="text-xs">Email</TableHead>
+                  <TableHead className="text-xs">{isTh ? "บทบาท" : "Role"}</TableHead>
+                  <TableHead className="text-xs">{isTh ? "จังหวัด" : "Province"}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {parsedUsers.slice(0, 10).map((u, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="text-xs">{i + 1}</TableCell>
+                    <TableCell className="text-xs font-medium">{u.name}</TableCell>
+                    <TableCell className="text-xs">{u.email || "-"}</TableCell>
+                    <TableCell className="text-xs">
+                      <Badge variant="outline" className="text-[10px]">
+                        {getRoleLabel(u.role, isTh ? "th" : "en")}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-xs">{u.province || "-"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {parsedUsers.length > 10 && (
+              <p className="text-xs text-center text-muted-foreground py-2">
+                {isTh ? `...และอีก ${parsedUsers.length - 10} รายการ` : `...and ${parsedUsers.length - 10} more`}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Import Button */}
+      <DialogFooter>
+        <Button
+          onClick={() => onImport(parsedUsers)}
+          disabled={parsedUsers.length === 0 || isPending}
+          className="bg-green-600 hover:bg-green-700 text-white"
+        >
+          {isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
+          {isTh ? `นำเข้า ${parsedUsers.length} รายการ` : `Import ${parsedUsers.length} Users`}
+        </Button>
+      </DialogFooter>
     </div>
   );
 }

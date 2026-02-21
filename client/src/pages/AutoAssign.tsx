@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import {
   Zap, Users, FileText, RefreshCw, UserPlus, Loader2, Plus, Pencil, Trash2,
   Route, BarChart3, ArrowUpDown, Settings2, Eye, ChevronDown, ChevronUp,
-  Target, ShieldCheck, Building2, MapPin, Briefcase,
+  Target, ShieldCheck, Building2, MapPin, Briefcase, Database, ArrowRightLeft,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { ROLE_CATALOG, REGIONAL_OFFICES, HQ_DIVISIONS } from "../../../shared/roles";
@@ -408,10 +408,13 @@ function RoutingRulesTab({ language }: { language: string }) {
               : "Define rules to route applications to officers by province, service type, and workflow step"}
           </p>
         </div>
-        <Button onClick={() => { setEditingRule(null); setDialogOpen(true); }}>
-          <Plus className="h-4 w-4 mr-1" />
-          {language === "th" ? "เพิ่มกฎ" : "Add Rule"}
-        </Button>
+        <div className="flex gap-2">
+          <SeedRulesButton language={language} onSuccess={() => utils.workflow.rules.list.invalidate()} />
+          <Button onClick={() => { setEditingRule(null); setDialogOpen(true); }}>
+            <Plus className="h-4 w-4 mr-1" />
+            {language === "th" ? "เพิ่มกฎ" : "Add Rule"}
+          </Button>
+        </div>
       </div>
 
       {rules.isLoading ? (
@@ -1096,5 +1099,62 @@ function WorkloadTab({ language }: { language: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// Seed Routing Rules Button
+// ═══════════════════════════════════════════════════════════════
+function SeedRulesButton({ language, onSuccess }: { language: string; onSuccess: () => void }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const seedMutation = trpc.workflow.seedRules.useMutation({
+    onSuccess: (data) => {
+      toast.success(
+        language === "th"
+          ? `สร้างกฎสำเร็จรูป ${data.count} กฎ สำเร็จ`
+          : `Seeded ${data.count} default routing rules`
+      );
+      setConfirmOpen(false);
+      onSuccess();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  return (
+    <>
+      <Button variant="outline" onClick={() => setConfirmOpen(true)}>
+        <Database className="h-4 w-4 mr-1" />
+        {language === "th" ? "สร้างกฎสำเร็จรูป" : "Seed Default Rules"}
+      </Button>
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Database className="h-5 w-5 text-amber-500" />
+              {language === "th" ? "สร้างกฎจัดสรรสำเร็จรูป" : "Seed Default Routing Rules"}
+            </DialogTitle>
+            <DialogDescription>
+              {language === "th"
+                ? "ระบบจะสร้างกฎจัดสรรงานสำเร็จรูปสำหรับทุกประเภทบริการ × ทุกสจป. (13 สจป.) × ทุกขั้นตอน (รับเรื่อง, ตรวจสอบ, อนุมัติ, การเงิน, ออกใบอนุญาต) รวมกว่า 200 กฎ — หากมีกฎเดิมอยู่จะถูกลบและสร้างใหม่ทั้งหมด"
+                : "This will generate default routing rules for all 7 service types × 13 regional offices × all workflow steps (receive, inspect, approve, finance, permit). Existing rules will be replaced."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>
+              {language === "th" ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button
+              onClick={() => seedMutation.mutate()}
+              disabled={seedMutation.isPending}
+              className="bg-amber-600 hover:bg-amber-700"
+            >
+              {seedMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Database className="h-4 w-4 mr-1" />}
+              {language === "th" ? "สร้างกฎสำเร็จรูป" : "Seed Rules"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
