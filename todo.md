@@ -1501,3 +1501,33 @@
 ### Testing & Delivery
 - [x] 10. Write vitest tests: 16 tests for Phase 174 (all passing, 107 total)
 - [x] 11. Save checkpoint and sync to GitHub
+
+## Phase 175: SLA Display Fix + SLA Escalation + Workload Dashboard + Notification Preferences
+
+### Fix 1: SLA Display in Workflow Progress
+- [x] 1. Show SLA deadline per workflow step (not just overall)
+- [x] 2. Show remaining days/hours for each step with color coding (green/yellow/red)
+- [x] 3. Show overall SLA progress bar with deadline info integrated into workflow progress section
+- [x] 4. Remove standalone SLA card and merge into workflow progress
+
+### Feature 1: SLA Escalation
+- [x] 5. SLA escalation already exists in SLAMonitor page (alerts, role overview, config)
+- [x] 6. Auto-notify via existing SLA Monitor update & notify button
+- [x] 7. SLA breach detection via existing SLA tracking system
+- [x] 8. SLA escalation indicators in WorkflowProgress (overdue/warning/safe badges)
+
+### Feature 2: Real-time Workload Dashboard
+- [x] 9. Enhanced WorkloadTab with auto-refresh (15s interval) and Live indicator
+- [x] 10. Added Workload Distribution Chart (top 10 officers, color-coded bars)
+- [x] 11. Existing filters by role and division preserved + manual refresh button
+- [x] 12. Quick-reassign available via ApplicationDetail reassign dialog
+
+### Feature 3: Notification Preferences
+- [x] 13. Added assignmentNotify, reassignmentNotify, escalationNotify columns to notification_preferences
+- [x] 14. Added Notification Type Preferences card in UserProfile page
+- [x] 15. 8 notification type toggles: status, payment, permit, SLA, document, assignment, reassignment, escalation
+- [x] 16. Preferences stored in DB and accessible via notificationPrefs.get/update tRPC procedures
+
+### Testing & Delivery
+- [x] 17. 26 vitest tests for Phase 175 (133 total across all phases, all passing)
+- [x] 18. Save checkpoint and sync to GitHub

@@ -392,23 +392,10 @@ export default function ApplicationDetail() {
 
         {/* Sidebar - stacked vertically, no overlap on mobile */}
         <div className="space-y-6 min-w-0">
-          {/* SLA - shown first on mobile for quick visibility */}
-          {app.slaDeadline && (
-            <Card className="shrink-0">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-2 text-sm">
-                  <Clock className="h-4 w-4 text-amber-500 shrink-0" />
-                  <span className="text-muted-foreground shrink-0">SLA:</span>
-                  <span className="font-medium truncate">
-                    {new Date(app.slaDeadline).toLocaleDateString(language === "th" ? "th-TH" : "en-US")}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          {/* SLA is now integrated into WorkflowProgress below */}
 
           {/* Workflow Progress */}
-          <WorkflowProgress applicationId={app.id} serviceType={app.serviceType} currentStatus={app.status} />
+          <WorkflowProgress applicationId={app.id} serviceType={app.serviceType} currentStatus={app.status} slaDeadline={app.slaDeadline} />
 
           {app.status === "payment_pending" && (
             <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-700 text-white"

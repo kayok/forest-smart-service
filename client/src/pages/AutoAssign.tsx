@@ -882,7 +882,7 @@ function RuleFormDialog({
 // TAB 3: Workload Dashboard
 // ═══════════════════════════════════════════════════════════════
 function WorkloadTab({ language }: { language: string }) {
-  const workload = trpc.workflow.workloadSummary.useQuery();
+  const workload = trpc.workflow.workloadSummary.useQuery(undefined, { refetchInterval: 15000 });
   const [sortBy, setSortBy] = useState<"active" | "completed" | "name">("active");
   const [filterRole, setFilterRole] = useState<string>("all");
   const [filterDivision, setFilterDivision] = useState<string>("all");
@@ -937,6 +937,21 @@ function WorkloadTab({ language }: { language: string }) {
 
   return (
     <div className="space-y-4 mt-4">
+      {/* Header with auto-refresh indicator */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <h3 className="text-lg font-semibold">{language === "th" ? "ภาระงานเจ้าหน้าที่" : "Officer Workload"}</h3>
+          <Badge variant="outline" className="text-xs gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
+            {language === "th" ? "อัปเดตอัตโนมัติ" : "Live"}
+          </Badge>
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => workload.refetch()} disabled={workload.isFetching}>
+          <RefreshCw className={`h-3.5 w-3.5 mr-1 ${workload.isFetching ? "animate-spin" : ""}`} />
+          {language === "th" ? "รีเฟรช" : "Refresh"}
+        </Button>
+      </div>
+
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card>
@@ -964,6 +979,50 @@ function WorkloadTab({ language }: { language: string }) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Workload Distribution Chart */}
+      {workload.data && workload.data.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {language === "th" ? "การกระจายภาระงาน" : "Workload Distribution"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-1.5">
+              {(() => {
+                const maxActive = Math.max(...workload.data.map(o => o.activeAssignments), 1);
+                const top10 = [...workload.data].sort((a, b) => b.activeAssignments - a.activeAssignments).slice(0, 10);
+                return top10.map((o) => (
+                  <div key={o.id} className="flex items-center gap-2 text-xs">
+                    <span className="w-28 truncate text-right text-muted-foreground">{o.name || `#${o.id}`}</span>
+                    <div className="flex-1 h-4 rounded bg-muted overflow-hidden relative">
+                      <div
+                        className={`h-full rounded transition-all duration-500 ${
+                          o.activeAssignments > Number(stats.avgActive) * 1.5
+                            ? "bg-amber-500"
+                            : o.activeAssignments > Number(stats.avgActive)
+                              ? "bg-blue-500"
+                              : "bg-green-500"
+                        }`}
+                        style={{ width: `${(o.activeAssignments / maxActive) * 100}%` }}
+                      />
+                      <span className="absolute inset-y-0 right-1 flex items-center text-[10px] font-medium">
+                        {o.activeAssignments}
+                      </span>
+                    </div>
+                  </div>
+                ));
+              })()}
+            </div>
+            <div className="flex gap-4 mt-3 text-[10px] text-muted-foreground">
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded bg-green-500" />{language === "th" ? "ปกติ" : "Normal"}</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded bg-blue-500" />{language === "th" ? "สูงกว่าเฉลี่ย" : "Above Avg"}</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded bg-amber-500" />{language === "th" ? "งานเยอะ" : "High Load"}</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">

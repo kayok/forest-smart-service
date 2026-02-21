@@ -1358,6 +1358,9 @@ export const appRouter = router({
       permitExpiryNotify: z.boolean().optional(),
       slaWarningNotify: z.boolean().optional(),
       documentRequestNotify: z.boolean().optional(),
+      assignmentNotify: z.boolean().optional(),
+      reassignmentNotify: z.boolean().optional(),
+      escalationNotify: z.boolean().optional(),
       emailAddress: z.string().nullable().optional(),
       phoneNumber: z.string().nullable().optional(),
     })).mutation(async ({ ctx, input }) => {

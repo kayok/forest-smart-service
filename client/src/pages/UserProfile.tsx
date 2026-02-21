@@ -11,6 +11,7 @@ import {
   User, Mail, Phone, IdCard, Building2, Briefcase, MapPin,
   Globe, Shield, FileText, CreditCard, Save, ChevronLeft,
   Activity, Clock, Calendar, Bell, MessageSquare, Eye, EyeOff,
+  Settings, UserPlus, ArrowRightLeft, AlertTriangle,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useLocation } from "wouter";
@@ -518,6 +519,45 @@ export default function UserProfile() {
                   disabled={notifLoading}
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Notification Type Preferences */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Settings className="h-4 w-4 text-primary" />
+                {isTh ? "ประเภทการแจ้งเตือน" : "Notification Types"}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {isTh ? "เลือกประเภทแจ้งเตือนที่ต้องการรับ" : "Choose which notification types to receive"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {[
+                { key: "statusChangeNotify" as const, icon: Activity, labelTh: "สถานะคำขอเปลี่ยนแปลง", labelEn: "Application Status Changes" },
+                { key: "paymentNotify" as const, icon: FileText, labelTh: "การชำระเงิน", labelEn: "Payment Updates" },
+                { key: "permitExpiryNotify" as const, icon: Shield, labelTh: "ใบอนุญาตใกล้หมดอายุ", labelEn: "Permit Expiry Reminders" },
+                { key: "slaWarningNotify" as const, icon: Clock, labelTh: "เตือน SLA ใกล้ครบกำหนด", labelEn: "SLA Warning Alerts" },
+                { key: "documentRequestNotify" as const, icon: FileText, labelTh: "เอกสารที่ต้องดำเนินการ", labelEn: "Document Requests" },
+                { key: "assignmentNotify" as const, icon: UserPlus, labelTh: "ได้รับมอบหมายงานใหม่", labelEn: "New Assignment" },
+                { key: "reassignmentNotify" as const, icon: ArrowRightLeft, labelTh: "โอนงาน/รับโอนงาน", labelEn: "Task Reassignment" },
+                { key: "escalationNotify" as const, icon: AlertTriangle, labelTh: "Escalation เร่งด่วน", labelEn: "Urgent Escalation" },
+              ].map(({ key, icon: Icon, labelTh, labelEn }) => (
+                <div key={key} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon className="h-4 w-4 text-gray-500" />
+                    <span className="text-sm">{isTh ? labelTh : labelEn}</span>
+                  </div>
+                  <Switch
+                    checked={(notifPrefs as any)?.[key] !== false}
+                    onCheckedChange={(checked) => {
+                      updateNotifPrefs.mutate({ [key]: checked } as any);
+                    }}
+                    disabled={notifLoading}
+                  />
+                </div>
+              ))}
             </CardContent>
           </Card>
 

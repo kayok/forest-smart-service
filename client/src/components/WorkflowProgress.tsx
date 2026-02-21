@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   FileText, CheckCircle2, XCircle, Send, UserCheck, AlertTriangle,
   CreditCard, ArrowRight, Loader2, GitBranch, Shield, ChevronDown, ChevronUp,
-  CircleDot, Circle, Ban, RotateCcw, RefreshCw,
+  CircleDot, Circle, Ban, RotateCcw, RefreshCw, Clock, Timer, AlertCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ServiceType } from "../../../shared/services";
@@ -102,23 +102,226 @@ interface FlowNode {
   revisionIcon?: typeof FileText;
   revisionColor?: string;
   events: TimelineEvent[];
-  roundNumber?: number; // e.g., "รอบที่ 2" for repeated steps
+  roundNumber?: number;
   isCompleted: boolean;
   isCurrent: boolean;
   isPending: boolean;
 }
 
+// ─── SLA tracking item type ───
+interface SlaTrackingItem {
+  id: number;
+  applicationId: number;
+  workflowStep: string;
+  responsibleRole: string;
+  startedAt: string | Date;
+  dueAt: string | Date;
+  completedAt?: string | Date | null;
+  status: "on_track" | "warning" | "overdue" | "completed" | "paused";
+  daysElapsed?: number | null;
+  daysRemaining?: number | null;
+}
+
+// ─── SLA Status Badge ───
+function SlaStepBadge({ slaItem, language }: { slaItem: SlaTrackingItem; language: string }) {
+  const now = new Date();
+  const dueAt = new Date(slaItem.dueAt);
+  const startedAt = new Date(slaItem.startedAt);
+
+  const daysRemaining = Math.ceil((dueAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const totalDays = Math.ceil((dueAt.getTime() - startedAt.getTime()) / (1000 * 60 * 60 * 24));
+  const daysElapsed = Math.max(0, totalDays - daysRemaining);
+  const percentUsed = totalDays > 0 ? Math.min(100, Math.round((daysElapsed / totalDays) * 100)) : 0;
+
+  let statusColor = "text-green-600 bg-green-50 border-green-200";
+  let statusIcon = <Clock className="h-3 w-3" />;
+  let statusText = "";
+
+  if (slaItem.status === "completed" || slaItem.completedAt) {
+    const completedAt = new Date(slaItem.completedAt!);
+    const completedDays = Math.ceil((completedAt.getTime() - startedAt.getTime()) / (1000 * 60 * 60 * 24));
+    const onTime = completedAt <= dueAt;
+    statusColor = onTime ? "text-green-600 bg-green-50 border-green-200" : "text-red-600 bg-red-50 border-red-200";
+    statusIcon = onTime ? <CheckCircle2 className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />;
+    statusText = onTime
+      ? (language === "th" ? `เสร็จใน ${completedDays} วัน` : `Done in ${completedDays}d`)
+      : (language === "th" ? `เกินกำหนด ${Math.abs(daysRemaining)} วัน` : `${Math.abs(daysRemaining)}d late`);
+  } else if (slaItem.status === "paused") {
+    statusColor = "text-gray-500 bg-gray-50 border-gray-200";
+    statusIcon = <Timer className="h-3 w-3" />;
+    statusText = language === "th" ? "หยุดชั่วคราว" : "Paused";
+  } else if (daysRemaining < 0) {
+    statusColor = "text-red-600 bg-red-50 border-red-200";
+    statusIcon = <AlertCircle className="h-3 w-3" />;
+    statusText = language === "th" ? `เกินกำหนด ${Math.abs(daysRemaining)} วัน` : `${Math.abs(daysRemaining)}d overdue`;
+  } else if (daysRemaining <= 3) {
+    statusColor = "text-red-600 bg-red-50 border-red-200";
+    statusIcon = <AlertTriangle className="h-3 w-3" />;
+    statusText = language === "th" ? `เหลือ ${daysRemaining} วัน` : `${daysRemaining}d left`;
+  } else if (daysRemaining <= 7) {
+    statusColor = "text-amber-600 bg-amber-50 border-amber-200";
+    statusIcon = <Timer className="h-3 w-3" />;
+    statusText = language === "th" ? `เหลือ ${daysRemaining} วัน` : `${daysRemaining}d left`;
+  } else {
+    statusColor = "text-green-600 bg-green-50 border-green-200";
+    statusIcon = <Clock className="h-3 w-3" />;
+    statusText = language === "th" ? `เหลือ ${daysRemaining} วัน` : `${daysRemaining}d left`;
+  }
+
+  return (
+    <div className={`mt-1.5 flex items-center gap-2 ${statusColor}`}>
+      <div className={`flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded border ${statusColor}`}>
+        {statusIcon}
+        <span>{statusText}</span>
+      </div>
+      {/* Mini progress bar */}
+      {slaItem.status !== "completed" && !slaItem.completedAt && slaItem.status !== "paused" && (
+        <div className="flex-1 max-w-[60px] h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${
+              percentUsed >= 90 ? "bg-red-500" : percentUsed >= 75 ? "bg-amber-500" : "bg-green-500"
+            }`}
+            style={{ width: `${percentUsed}%` }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Overall SLA Summary ───
+function OverallSlaSummary({
+  slaDeadline,
+  slaTracking,
+  language,
+}: {
+  slaDeadline?: string | Date | null;
+  slaTracking: SlaTrackingItem[];
+  language: string;
+}) {
+  if (!slaDeadline && slaTracking.length === 0) return null;
+
+  const now = new Date();
+  const deadline = slaDeadline ? new Date(slaDeadline) : null;
+  const daysRemaining = deadline ? Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
+
+  // Calculate overall SLA stats
+  const completedSteps = slaTracking.filter(s => s.status === "completed" || s.completedAt);
+  const activeSteps = slaTracking.filter(s => !s.completedAt && s.status !== "completed" && s.status !== "paused");
+  const overdueSteps = slaTracking.filter(s => {
+    if (s.completedAt || s.status === "completed" || s.status === "paused") return false;
+    return new Date(s.dueAt).getTime() < now.getTime();
+  });
+  const warningSteps = activeSteps.filter(s => {
+    const dr = Math.ceil((new Date(s.dueAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    return dr > 0 && dr <= 7;
+  });
+
+  // Overall status color
+  let overallColor = "border-green-200 bg-green-50/50";
+  let overallTextColor = "text-green-700";
+  let overallIcon = <Clock className="h-4 w-4 text-green-600" />;
+
+  if (overdueSteps.length > 0 || (daysRemaining !== null && daysRemaining < 0)) {
+    overallColor = "border-red-200 bg-red-50/50";
+    overallTextColor = "text-red-700";
+    overallIcon = <AlertCircle className="h-4 w-4 text-red-600" />;
+  } else if (warningSteps.length > 0 || (daysRemaining !== null && daysRemaining <= 7)) {
+    overallColor = "border-amber-200 bg-amber-50/50";
+    overallTextColor = "text-amber-700";
+    overallIcon = <AlertTriangle className="h-4 w-4 text-amber-600" />;
+  }
+
+  return (
+    <div className={`rounded-lg border p-3 mb-3 ${overallColor}`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {overallIcon}
+          <span className={`text-sm font-medium ${overallTextColor}`}>
+            {language === "th" ? "SLA ภาพรวม" : "Overall SLA"}
+          </span>
+        </div>
+        {deadline && (
+          <span className={`text-xs font-medium ${overallTextColor}`}>
+            {language === "th" ? "ครบกำหนด" : "Due"}: {deadline.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { day: "numeric", month: "short", year: "2-digit" })}
+          </span>
+        )}
+      </div>
+
+      {/* Overall deadline info */}
+      {daysRemaining !== null && (
+        <div className="mt-2">
+          <div className="flex items-center justify-between text-xs mb-1">
+            <span className={overallTextColor}>
+              {daysRemaining < 0
+                ? (language === "th" ? `เกินกำหนด ${Math.abs(daysRemaining)} วัน` : `${Math.abs(daysRemaining)} days overdue`)
+                : (language === "th" ? `เหลือ ${daysRemaining} วัน` : `${daysRemaining} days remaining`)}
+            </span>
+          </div>
+          {/* Overall progress bar */}
+          {deadline && (
+            <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  daysRemaining < 0 ? "bg-red-500" : daysRemaining <= 7 ? "bg-amber-500" : "bg-green-500"
+                }`}
+                style={{
+                  width: `${Math.min(100, Math.max(5, daysRemaining < 0 ? 100 : ((90 - daysRemaining) / 90) * 100))}%`,
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Step-level SLA summary */}
+      {slaTracking.length > 0 && (
+        <div className="mt-2 flex items-center gap-3 text-[10px]">
+          {completedSteps.length > 0 && (
+            <span className="flex items-center gap-1 text-green-600">
+              <CheckCircle2 className="h-3 w-3" /> {completedSteps.length} {language === "th" ? "เสร็จ" : "done"}
+            </span>
+          )}
+          {activeSteps.length > 0 && (
+            <span className="flex items-center gap-1 text-blue-600">
+              <CircleDot className="h-3 w-3" /> {activeSteps.length} {language === "th" ? "กำลังดำเนินการ" : "active"}
+            </span>
+          )}
+          {overdueSteps.length > 0 && (
+            <span className="flex items-center gap-1 text-red-600">
+              <AlertCircle className="h-3 w-3" /> {overdueSteps.length} {language === "th" ? "เกินกำหนด" : "overdue"}
+            </span>
+          )}
+          {warningSteps.length > 0 && overdueSteps.length === 0 && (
+            <span className="flex items-center gap-1 text-amber-600">
+              <AlertTriangle className="h-3 w-3" /> {warningSteps.length} {language === "th" ? "ใกล้ครบ" : "warning"}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export { SERVICE_WORKFLOW, ALL_STEPS };
+
 export function WorkflowProgress({
   applicationId,
   serviceType,
   currentStatus,
+  slaDeadline,
 }: {
   applicationId: number;
   serviceType: ServiceType;
   currentStatus: string;
+  slaDeadline?: string | Date | null;
 }) {
   const { language } = useI18n();
   const { data: events, isLoading } = trpc.application.timeline.useQuery({ id: applicationId });
+  const { data: slaTrackingData } = trpc.sla.getByApplication.useQuery(
+    { applicationId },
+    { enabled: applicationId > 0 }
+  );
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
 
   const toggleNode = (nodeKey: string) => {
@@ -176,6 +379,21 @@ export function WorkflowProgress({
     });
   };
 
+  // Build SLA map: workflowStep → SlaTrackingItem
+  const slaMap = useMemo(() => {
+    const map = new Map<string, SlaTrackingItem>();
+    if (slaTrackingData) {
+      for (const item of slaTrackingData as SlaTrackingItem[]) {
+        // Keep the latest tracking per step
+        const existing = map.get(item.workflowStep);
+        if (!existing || new Date(item.startedAt) > new Date(existing.startedAt)) {
+          map.set(item.workflowStep, item);
+        }
+      }
+    }
+    return map;
+  }, [slaTrackingData]);
+
   // ─── Build the dynamic flow nodes from timeline events ───
   const flowNodes = useMemo(() => {
     const timelineEvents = (events || []) as TimelineEvent[];
@@ -188,42 +406,32 @@ export function WorkflowProgress({
     const isCancelled = currentStatus === "cancelled";
     const isTerminal = isRejected || isCancelled;
 
-    // Sort events by creation time
     const sortedEvents = [...timelineEvents].sort(
       (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
     );
 
-    // Build a chronological trace of statuses from events
     const statusTrace: { status: string; events: TimelineEvent[] }[] = [];
     const statusCountMap: Record<string, number> = {};
 
     for (const event of sortedEvents) {
       if (event.action === "status_change" && event.toStatus) {
         const toStatus = event.toStatus;
-        // Check if this is a revision/send-back status
         const isRevisionStatus = ["additional_docs_required", "revision_required"].includes(toStatus);
-        // Check if this is a resubmission (going back to submitted or under_review after revision)
         const isResubmission = event.fromStatus &&
           ["additional_docs_required", "revision_required"].includes(event.fromStatus) &&
           ["submitted", "under_review"].includes(toStatus);
 
         if (isRevisionStatus) {
-          // Add a revision node
           statusTrace.push({ status: toStatus, events: [event] });
         } else if (isResubmission) {
-          // Add a resubmission node, then the actual status
           statusTrace.push({ status: "resubmitted", events: [event] });
-          // Track how many times we've visited this main status
           statusCountMap[toStatus] = (statusCountMap[toStatus] || 0) + 1;
           statusTrace.push({ status: toStatus, events: [event] });
         } else {
-          // Normal status transition
-          // Check if this status already exists in trace (for counting rounds)
           const existingCount = statusTrace.filter(t => t.status === toStatus).length;
           if (existingCount > 0) {
             statusCountMap[toStatus] = existingCount + 1;
           }
-          // Check if last trace entry is same status, merge events
           const lastTrace = statusTrace[statusTrace.length - 1];
           if (lastTrace && lastTrace.status === toStatus) {
             lastTrace.events.push(event);
@@ -234,11 +442,8 @@ export function WorkflowProgress({
       }
     }
 
-    // Now build FlowNodes: walk through the base workflow, inserting revision sub-steps where they occurred
     const nodes: FlowNode[] = [];
-    let traceIdx = 0;
 
-    // Find the furthest main step reached
     const reachedMainStatuses = new Set<string>();
     statusTrace.forEach(t => {
       if (workflowStatuses.includes(t.status)) reachedMainStatuses.add(t.status);
@@ -246,9 +451,6 @@ export function WorkflowProgress({
     reachedMainStatuses.add(currentStatus);
 
     const currentMainStepIdx = workflowSteps.findIndex(s => s.status === currentStatus);
-
-    // Track round numbers per status
-    const roundCounters: Record<string, number> = {};
 
     for (let stepIdx = 0; stepIdx < workflowSteps.length; stepIdx++) {
       const step = workflowSteps[stepIdx];
@@ -259,29 +461,22 @@ export function WorkflowProgress({
       const isCurrent = step.status === currentStatus && !isTerminal;
       const isPending = !isCompleted && !isCurrent;
 
-      // Collect all events for this step from the trace
       const stepEvents: TimelineEvent[] = [];
       let roundNumber: number | undefined;
 
-      // Find all trace entries matching this step
       const matchingTraces = statusTrace.filter(t => t.status === step.status);
       if (matchingTraces.length > 0) {
-        // Get the latest trace for this step
         const latestTrace = matchingTraces[matchingTraces.length - 1];
         stepEvents.push(...latestTrace.events);
-
-        // If this step has been visited more than once, show round number
         if (matchingTraces.length > 1) {
           roundNumber = matchingTraces.length;
         }
       }
 
-      // Also collect events that transition TO this status (for first visit like draft→submitted)
       sortedEvents.forEach(e => {
         if (e.toStatus === step.status && !stepEvents.find(x => x.id === e.id)) {
           stepEvents.push(e);
         }
-        // Map draft events
         if (step.status === "draft" && e.fromStatus === "draft" && e.toStatus === "submitted") {
           if (!stepEvents.find(x => x.id === e.id)) {
             stepEvents.push(e);
@@ -289,7 +484,6 @@ export function WorkflowProgress({
         }
       });
 
-      // Add the main step node
       nodes.push({
         type: "main",
         status: step.status,
@@ -301,21 +495,14 @@ export function WorkflowProgress({
         isPending,
       });
 
-      // Check if there are revision sub-steps AFTER this main step
-      // Find revision events that occurred between this step and the next main step
       if (isCompleted || isCurrent || (isTerminal && step.status === currentStatus)) {
-        const nextStep = workflowSteps[stepIdx + 1];
-        // Look for revision traces that happened after this step's events
         const revisionNodes: FlowNode[] = [];
 
         for (const trace of statusTrace) {
           if (["additional_docs_required", "revision_required", "resubmitted"].includes(trace.status)) {
-            // Check if this revision happened in the context of the current step
-            // by checking if the fromStatus of the revision event matches this step or a related status
             const revEvent = trace.events[0];
             if (revEvent) {
               const fromStatus = revEvent.fromStatus;
-              // If the revision was triggered FROM this step's status
               if (fromStatus === step.status ||
                   (trace.status === "resubmitted" && ["additional_docs_required", "revision_required"].includes(fromStatus || ""))) {
                 const revDef = REVISION_STEPS[trace.status];
@@ -337,12 +524,10 @@ export function WorkflowProgress({
           }
         }
 
-        // Insert revision nodes after this main step
         nodes.push(...revisionNodes);
       }
     }
 
-    // If current status is a terminal state, add it at the end
     if (isTerminal) {
       const terminalEvents = sortedEvents.filter(e => e.toStatus === currentStatus);
       nodes.push({
@@ -373,13 +558,11 @@ export function WorkflowProgress({
   const isCancelled = currentStatus === "cancelled";
   const isTerminal = isRejected || isCancelled;
 
-  // Count main steps for progress
   const mainNodes = flowNodes.filter(n => n.type === "main" && !["rejected", "cancelled"].includes(n.status));
   const workflowStatuses = SERVICE_WORKFLOW[serviceType] || SERVICE_WORKFLOW.section_4_1_regional;
   const totalMainSteps = workflowStatuses.length;
   const completedMainSteps = mainNodes.filter(n => n.isCompleted && workflowStatuses.includes(n.status)).length;
 
-  // Number only main steps sequentially
   let mainStepCounter = 0;
 
   return (
@@ -402,6 +585,13 @@ export function WorkflowProgress({
         </div>
       </CardHeader>
       <CardContent>
+        {/* Overall SLA Summary - integrated into workflow progress */}
+        <OverallSlaSummary
+          slaDeadline={slaDeadline}
+          slaTracking={(slaTrackingData || []) as SlaTrackingItem[]}
+          language={language}
+        />
+
         {/* Rejected/Cancelled banner */}
         {isTerminal && (
           <div className={`mb-4 p-3 rounded-lg border flex items-center gap-2 ${isRejected ? "bg-red-50 border-red-200 text-red-700" : "bg-gray-50 border-gray-200 text-gray-600"}`}>
@@ -426,7 +616,6 @@ export function WorkflowProgress({
             const isMainStep = node.type === "main";
             const isRevision = node.type === "revision";
 
-            // Assign step number only to main steps
             let stepNumber: number | undefined;
             if (isMainStep && !["rejected", "cancelled"].includes(node.status)) {
               mainStepCounter++;
@@ -437,15 +626,16 @@ export function WorkflowProgress({
             const hasEvents = node.events.length > 0;
             const isExpanded = expandedNodes.has(nodeKey);
 
-            // Visual styling
+            // Get SLA data for this step
+            const stepSla = isMainStep ? slaMap.get(node.status) : undefined;
+
             let dotClass = "";
             let textClass = "";
             let StepIcon: typeof FileText;
-            let dotSize = isMainStep ? "w-10 h-10" : "w-8 h-8";
-            let iconSize = isMainStep ? "h-4 w-4" : "h-3.5 w-3.5";
+            const dotSize = isMainStep ? "w-10 h-10" : "w-8 h-8";
+            const iconSize = isMainStep ? "h-4 w-4" : "h-3.5 w-3.5";
 
             if (isRevision) {
-              // Revision sub-step styling
               dotClass = `${node.revisionColor || "bg-amber-500"} text-white shadow-sm`;
               textClass = "text-amber-700 text-xs";
               StepIcon = node.revisionIcon || AlertTriangle;
@@ -471,7 +661,6 @@ export function WorkflowProgress({
               StepIcon = Circle;
             }
 
-            // Label
             let label = "";
             if (isRevision) {
               label = language === "th" ? (node.revisionLabel?.th || "") : (node.revisionLabel?.en || "");
@@ -481,12 +670,10 @@ export function WorkflowProgress({
               label = getStatusLabel(node.status);
             }
 
-            // Round number suffix
             const roundSuffix = node.roundNumber && node.roundNumber > 1
               ? ` (${language === "th" ? `รอบที่ ${node.roundNumber}` : `Round ${node.roundNumber}`})`
               : "";
 
-            // Connector line color
             const lineColor = node.isCompleted ? "bg-green-300" : isRevision ? "bg-amber-200" : "bg-gray-200";
 
             return (
@@ -496,7 +683,7 @@ export function WorkflowProgress({
                   <div
                     className={`absolute w-[2px] ${lineColor}`}
                     style={{
-                      left: isMainStep ? "19px" : "19px",
+                      left: "19px",
                       top: isMainStep ? "40px" : "32px",
                       bottom: "-8px",
                     }}
@@ -562,6 +749,11 @@ export function WorkflowProgress({
                         )}
                       </div>
                     </div>
+
+                    {/* SLA indicator for this step */}
+                    {stepSla && isMainStep && (node.isCurrent || node.isCompleted) && (
+                      <SlaStepBadge slaItem={stepSla} language={language} />
+                    )}
 
                     {/* Expanded event details */}
                     {isExpanded && hasEvents && (
