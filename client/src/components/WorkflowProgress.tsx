@@ -168,13 +168,11 @@ export function WorkflowProgress({
     const d = new Date(date);
     if (language === "th") {
       return d.toLocaleDateString("th-TH", {
-        year: "numeric", month: "short", day: "numeric",
-        hour: "2-digit", minute: "2-digit",
+        year: "2-digit", month: "short", day: "numeric",
       });
     }
     return d.toLocaleDateString("en-US", {
-      year: "numeric", month: "short", day: "numeric",
-      hour: "2-digit", minute: "2-digit",
+      year: "2-digit", month: "short", day: "numeric",
     });
   };
 
