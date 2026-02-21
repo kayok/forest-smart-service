@@ -191,9 +191,27 @@ export async function createNotification(data: {
   });
 }
 
-export async function getNotificationsByUser(userId: number) {
+export async function getNotificationsByUser(userId: number, role?: string) {
   const db = await getDb(); if (!db) return [];
-  return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(50);
+  // Officers/admins see all their notifications
+  if (role && role !== 'user' && role !== 'citizen') {
+    return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(50);
+  }
+  // Citizens: only see notifications related to their own applications
+  const userApps = await db.select({ id: applications.id })
+    .from(applications)
+    .where(eq(applications.applicantId, userId));
+  const userAppIds = userApps.map(a => a.id);
+  if (userAppIds.length === 0) return [];
+  return db.select().from(notifications)
+    .where(and(
+      eq(notifications.userId, userId),
+      or(
+        inArray(notifications.relatedApplicationId, userAppIds),
+        sql`${notifications.relatedApplicationId} IS NULL` // system-wide notifications
+      )
+    ))
+    .orderBy(desc(notifications.createdAt)).limit(50);
 }
 
 export async function markNotificationRead(id: number) {
@@ -206,9 +224,28 @@ export async function markAllNotificationsRead(userId: number) {
   await db.update(notifications).set({ isRead: true }).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
 }
 
-export async function getUnreadNotificationCount(userId: number) {
+export async function getUnreadNotificationCount(userId: number, role?: string) {
   const db = await getDb(); if (!db) return 0;
-  const result = await db.select({ count: count() }).from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+  // Officers/admins see all their unread count
+  if (role && role !== 'user' && role !== 'citizen') {
+    const result = await db.select({ count: count() }).from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+    return result[0]?.count || 0;
+  }
+  // Citizens: only count unread from their own applications
+  const userApps = await db.select({ id: applications.id })
+    .from(applications)
+    .where(eq(applications.applicantId, userId));
+  const userAppIds = userApps.map(a => a.id);
+  if (userAppIds.length === 0) return 0;
+  const result = await db.select({ count: count() }).from(notifications)
+    .where(and(
+      eq(notifications.userId, userId),
+      eq(notifications.isRead, false),
+      or(
+        inArray(notifications.relatedApplicationId, userAppIds),
+        sql`${notifications.relatedApplicationId} IS NULL`
+      )
+    ));
   return result[0]?.count || 0;
 }
 
@@ -1139,7 +1176,21 @@ export async function getMessagesByConversation(conversationKey: string, limit =
 
 export async function getConversationsForUser(userId: number) {
   const db = await getDb(); if (!db) return [];
-  // Get distinct conversations where user is sender or receiver
+  // Get user's own application IDs
+  const userApps = await db.select({ id: applications.id })
+    .from(applications)
+    .where(eq(applications.applicantId, userId));
+  const userAppIds = userApps.map(a => a.id);
+
+  if (userAppIds.length === 0) return [];
+
+  // Build conversationKey patterns for user's apps (e.g. "app-123" prefix)
+  const appKeyPatterns = userAppIds.map(id => `app-${id}`);
+
+  // Get distinct conversations where:
+  // 1. User is sender or receiver, AND
+  // 2. The conversation is linked to one of the user's own applications
+  //    (via applicationId column OR conversationKey starting with app-{appId})
   const rows = await db.select({
     conversationKey: messages.conversationKey,
     applicationId: messages.applicationId,
@@ -1147,7 +1198,14 @@ export async function getConversationsForUser(userId: number) {
     lastMessageAt: sql<Date>`MAX(messages.createdAt)`,
     unreadCount: sql<number>`SUM(CASE WHEN messages.receiverId = ${userId} AND messages.readAt IS NULL THEN 1 ELSE 0 END)`,
   }).from(messages)
-    .where(or(eq(messages.senderId, userId), eq(messages.receiverId, userId)))
+    .where(and(
+      or(eq(messages.senderId, userId), eq(messages.receiverId, userId)),
+      or(
+        inArray(messages.applicationId, userAppIds),
+        // Match conversationKey patterns like "app-123", "app-123-xxx"
+        sql`(${sql.join(appKeyPatterns.map(p => sql`messages.conversationKey = ${p} OR messages.conversationKey LIKE ${p + '-%'}`), sql` OR `)})`
+      )
+    ))
     .groupBy(messages.conversationKey, messages.applicationId)
     .orderBy(desc(sql`MAX(messages.createdAt)`));
   return rows;
@@ -1166,9 +1224,24 @@ export async function markMessagesAsRead(conversationKey: string, userId: number
 
 export async function getUnreadMessageCount(userId: number) {
   const db = await getDb(); if (!db) return 0;
+  // Get user's own application IDs to scope unread count
+  const userApps = await db.select({ id: applications.id })
+    .from(applications)
+    .where(eq(applications.applicantId, userId));
+  const userAppIds = userApps.map(a => a.id);
+  if (userAppIds.length === 0) return 0;
+
+  const appKeyPatterns = userAppIds.map(id => `app-${id}`);
   const [result] = await db.select({ count: sql<number>`count(*)` })
     .from(messages)
-    .where(and(eq(messages.receiverId, userId), sql`readAt IS NULL`));
+    .where(and(
+      eq(messages.receiverId, userId),
+      sql`readAt IS NULL`,
+      or(
+        inArray(messages.applicationId, userAppIds),
+        sql`(${sql.join(appKeyPatterns.map(p => sql`messages.conversationKey = ${p} OR messages.conversationKey LIKE ${p + '-%'}`), sql` OR `)})`
+      )
+    ));
   return Number(result?.count || 0);
 }
 

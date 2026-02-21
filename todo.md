@@ -1555,4 +1555,26 @@
 - [x] 3. Handle edge cases: multiple fallback sources for completion date (completedAt → SLA tracking → workflow events → now)
 - [x] 4. Pass submittedAt, completedAt, events from ApplicationDetail → WorkflowProgress → OverallSlaSummary
 - [x] 5. Updated completedAt in database for existing permit_issued applications
-- [ ] 6. Save checkpoint and sync to GitHub
+- [x] 6. Save checkpoint and sync to GitHub
+
+## Phase 178: Fix Messaging/Notification Filtering + Fix Failing Tests
+
+### Fix 1: Messaging & Notification - User-specific filtering
+- [x] 1. Investigate current messaging (ข้อความ) system - check if it filters by user
+- [x] 2. Fix messaging to show only messages between user and officers about their applications
+- [x] 3. Investigate notification (การแจ้งเตือน) system - check if it filters by user
+- [x] 4. Fix notifications to show only notifications related to user's own applications
+- [x] 5. Verify badge counts reflect user-specific messages/notifications only
+
+### Fix 2: Fix 9 failing tests
+- [x] 6. Fix province-access.test.ts - RFD-PROV-PERMIT-RECEIVER isProvincialRole (added Province tier roles)
+- [x] 7. Fix province-access.test.ts - RFD-PROV-PERMIT-APPROVER isProvincialRole
+- [x] 8. Fix province-access.test.ts - RFD-PROV-INSPECTOR isProvincialRole
+- [x] 9. Fix phase154-reverify-audit.test.ts - REVERIFY_ROLES admin/supervisor roles (added missing roles)
+- [x] 10. Fix phase165-reverify-audit.test.ts - REVERIFY_ROLES roles
+- [x] 11. Fix roles-sla.test.ts - updated role count from 20 to 23
+- [ ] 11b. inspection-audit.test.ts - 2 tests still timeout (pre-existing, unrelated to this fix)
+
+### Delivery
+- [x] 12. Run all tests - 798 passed, 2 timeout (pre-existing inspection-audit)
+- [ ] 13. Save checkpoint and sync to GitHub

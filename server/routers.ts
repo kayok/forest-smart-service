@@ -637,10 +637,10 @@ export const appRouter = router({
 
   notification: router({
     list: protectedProcedure.query(async ({ ctx }) => {
-      return getNotificationsByUser(ctx.user.id);
+      return getNotificationsByUser(ctx.user.id, (ctx.user as any).role);
     }),
     unreadCount: protectedProcedure.query(async ({ ctx }) => {
-      return getUnreadNotificationCount(ctx.user.id);
+      return getUnreadNotificationCount(ctx.user.id, (ctx.user as any).role);
     }),
     markRead: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
       await markNotificationRead(input.id);

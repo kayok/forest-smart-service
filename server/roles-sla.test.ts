@@ -31,9 +31,9 @@ import {
 
 // ─── Role Structure Tests ───
 describe("Role Structure (PDF Alignment)", () => {
-  it("should have correct total roles (15 new + 5 legacy = 20)", () => {
-    expect(ALL_ROLE_IDS.length).toBe(20);
-    expect(NEW_ROLE_IDS.length).toBe(15);
+  it("should have correct total roles (18 new + 5 legacy = 23)", () => {
+    expect(ALL_ROLE_IDS.length).toBe(23);
+    expect(NEW_ROLE_IDS.length).toBe(18);
     expect(LEGACY_ROLE_IDS.length).toBe(5);
   });
 

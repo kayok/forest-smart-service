@@ -202,6 +202,50 @@ export const ROLE_CATALOG: Record<string, RoleDefinition> = {
   },
 
   // ═══════════════════════════════════════════════════════════════
+  // TIER 2.5: จังหวัด (Province / ป่าไม้จังหวัด)
+  // เจ้าหน้าที่ระดับจังหวัด ดูแลเฉพาะจังหวัดตนเอง
+  // ═══════════════════════════════════════════════════════════════
+  "RFD-PROV-PERMIT-RECEIVER": {
+    id: "RFD-PROV-PERMIT-RECEIVER",
+    tier: "Province",
+    labelTh: "เจ้าหน้าที่รับเรื่อง (จังหวัด)",
+    labelEn: "Provincial Permit Receiver",
+    descriptionTh: "รับคำขอ ตรวจสอบเอกสารเบื้องต้น มอบหมายงาน (ระดับจังหวัด)",
+    descriptionEn: "Receive applications, initial document review, task assignment (Provincial)",
+    legalBasis: "พ.ร.บ.อำนวยความสะดวก พ.ศ.2558 มาตรา 7-8",
+    color: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900 dark:text-cyan-300",
+    icon: "ClipboardCheck",
+    isOfficer: true,
+    isAdmin: false,
+  },
+  "RFD-PROV-PERMIT-APPROVER": {
+    id: "RFD-PROV-PERMIT-APPROVER",
+    tier: "Province",
+    labelTh: "ผู้อนุมัติ (จังหวัด)",
+    labelEn: "Provincial Permit Approver",
+    descriptionTh: "อนุมัติ/ปฏิเสธคำขอระดับจังหวัด",
+    descriptionEn: "Approve/reject applications at provincial level",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 13(1)",
+    color: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900 dark:text-cyan-300",
+    icon: "CheckSquare",
+    isOfficer: true,
+    isAdmin: false,
+  },
+  "RFD-PROV-INSPECTOR": {
+    id: "RFD-PROV-INSPECTOR",
+    tier: "Province",
+    labelTh: "เจ้าหน้าที่ตรวจป่า (จังหวัด)",
+    labelEn: "Provincial Forest Inspector",
+    descriptionTh: "ตรวจสอบสภาพป่า พื้นที่ภาคสนาม ที่ดิน และ GIS (ระดับจังหวัด)",
+    descriptionEn: "Forest inspection, field survey, land review, and GIS (Provincial)",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 64-67",
+    color: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900 dark:text-cyan-300",
+    icon: "Search",
+    isOfficer: true,
+    isAdmin: false,
+  },
+
+  // ═══════════════════════════════════════════════════════════════
   // TIER 3: ศูนย์ป่าไม้ (FieldCenter / พื้นที่)
   // ═══════════════════════════════════════════════════════════════
   "RFD-FC-HEAD": {
@@ -535,9 +579,10 @@ export const SCHEDULED_REPORT_ROLES = [
 /** Roles that can re-verify documents on locked applications */
 export const REVERIFY_ROLES = [
   "admin", "governor", "committee",
-  "RFD-SYS-ADMIN",
-  "RFD-HQ-PERMIT-APPROVER",
-  "RFD-REG-DIRECTOR",
+  "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
+  "RFD-HQ-PERMIT-APPROVER", "RFD-HQ-AUDITOR",
+  "RFD-REG-DIRECTOR", "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-SUPERVISOR",
+  "RFD-PROV-PERMIT-APPROVER",
 ];
 
 /** External roles that can submit applications */
