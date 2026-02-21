@@ -1389,3 +1389,41 @@
 - [x] 2. Change date format to short format without time (year: '2-digit', month: 'short', day: 'numeric')
 - [x] 3. Test and verify the display (TypeScript no errors)
 - [x] 4. Save checkpoint and update to GitHub
+
+## Phase 169: Align Users & Users Management with PDF Requirements
+- [x] 1. Update shared/roles.ts - add HQ officer types: เจ้าหน้าที่รับเรื่อง, ตรวจป่า, จัดวาระ, การเงิน, ออกใบอนุญาต
+- [x] 2. Update shared/roles.ts - add Regional officer types: เจ้าหน้าที่รับเรื่อง, ตรวจป่า, ออกใบอนุญาต
+- [x] 3. Update shared/roles.ts - add Forest Center (ศูนย์ป่าไม้) tier/role
+- [x] 4. Add division (ฝ่าย) field to users schema for HQ officers (5 divisions)
+- [x] 5. Add สจป. (regional office) reference field for regional officers
+- [x] 6. Update DB helpers for new user fields
+- [x] 7. Update tRPC procedures for user management with new fields
+- [x] 8. Update Admin.tsx - user table to show division/สจป. info
+- [x] 9. Update Admin.tsx - edit dialog with division/สจป. selection
+- [x] 10. Update Admin.tsx - add user dialog with division/สจป. selection
+- [x] 11. Update Admin.tsx - filters for division and สจป.
+- [x] 12. Update Roles & Permissions tab to reflect new structure
+- [x] 13. Write unit tests (36 tests passing)
+- [x] 14. Verify all tests pass and save checkpoint
+
+## Phase 169b: Complete Role Audit & Cleanup per PDF
+- [x] 1. Rewrite shared/roles.ts - 20 roles (15 new + 5 legacy) matching PDF structure
+- [x] 2. Update all 15 permission arrays to use clean roles
+- [x] 3. Update database schema - add division/regionalOffice columns
+- [x] 4. Update backend routers - updateDivision/updateRegionalOffice procedures
+- [x] 5. Update Admin.tsx Users Management - new role dropdowns, division/regional office selectors
+- [x] 6. Update all other components (RoleChangeRequestsPanel, etc.)
+- [x] 7. Write tests and verify (36 tests passing)
+- [x] 8. Save checkpoint and sync to GitHub
+
+## Phase 170: SLA Control & Notification System per Role (from PDF)
+- [x] 1. Create sla_configs + sla_tracking tables with 16 workflow steps
+- [x] 2. Seed SLA rules per role per workflow step from PDF (3-30 days)
+- [x] 3. Create 14 SLA DB helpers: tracking, status, overview, pause/resume
+- [x] 4. Rewrite SLAMonitor page with 3 tabs: alerts, role overview, admin config
+- [x] 5. Implement SLA warning notifications (approaching deadline)
+- [x] 6. Implement SLA escalation notifications (overdue → escalate to supervisor)
+- [x] 7. Auto SLA tracking on status change in updateStatus mutation
+- [x] 8. SLA admin config tab for managing SLA rules per step
+- [x] 9. Write tests and verify (36 tests passing)
+- [x] 10. Update seed-data.mjs with new roles, division, regionalOffice

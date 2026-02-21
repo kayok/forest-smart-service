@@ -1,0 +1,43 @@
+CREATE TABLE `sla_configs` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`workflowStep` varchar(50) NOT NULL,
+	`stepNameTh` varchar(255) NOT NULL,
+	`stepNameEn` varchar(255) NOT NULL,
+	`responsibleRole` varchar(50) NOT NULL,
+	`slaDays` int NOT NULL,
+	`warningDays` int NOT NULL,
+	`criticalDays` int NOT NULL,
+	`serviceType` varchar(50),
+	`escalationRole` varchar(50),
+	`isActive` boolean NOT NULL DEFAULT true,
+	`description` text,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `sla_configs_id` PRIMARY KEY(`id`)
+);
+--> statement-breakpoint
+CREATE TABLE `sla_tracking` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`applicationId` int NOT NULL,
+	`slaConfigId` int NOT NULL,
+	`workflowStep` varchar(50) NOT NULL,
+	`responsibleUserId` int,
+	`responsibleRole` varchar(50) NOT NULL,
+	`startedAt` timestamp NOT NULL,
+	`dueAt` timestamp NOT NULL,
+	`completedAt` timestamp,
+	`status` enum('on_track','warning','overdue','completed','paused') NOT NULL DEFAULT 'on_track',
+	`daysElapsed` int DEFAULT 0,
+	`daysRemaining` int,
+	`pausedAt` timestamp,
+	`pauseReason` text,
+	`notifiedWarning` boolean DEFAULT false,
+	`notifiedOverdue` boolean DEFAULT false,
+	`notifiedEscalation` boolean DEFAULT false,
+	`escalatedAt` timestamp,
+	`escalatedTo` int,
+	`notes` text,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `sla_tracking_id` PRIMARY KEY(`id`)
+);

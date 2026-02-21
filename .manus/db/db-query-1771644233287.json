@@ -1,0 +1,9 @@
+{
+  "query": "UPDATE `users` SET `role` = 'admin' WHERE `role` IN ('RFD-IAM-ADMIN', 'RFD-SEC-ADMIN', 'RFD-OPS-ADMIN', 'RFD-SYS-ADMIN');\nUPDATE `users` SET `role` = 'officer' WHERE `role` IN ('RFD-HQ-PERMIT-POLICY', 'RFD-HQ-LAND-POLICY', 'RFD-HQ-LEGAL', 'RFD-HQ-AUDITOR', 'RFD-REG-PERMIT-SUPERVISOR', 'RFD-REG-INSPECTION-LEAD', 'RFD-REG-FIRE-CONTROL', 'RFD-REG-LAND-REVIEWER', 'RFD-REG-SUPERVISOR', 'RFD-PROV-PERMIT-RECEIVER', 'RFD-PROV-PERMIT-APPROVER', 'RFD-PROV-INSPECTOR', 'RFD-PROV-FIRE-OFFICER', 'RFD-PROV-LAND-REVIEWER', 'RFD-PROV-LEGAL', 'RFD-PROV-FINANCE');\nUPDATE `users` SET `role` = 'citizen' WHERE `role` IN ('EXT-AGENCY-REVIEWER');",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute UPDATE `users` SET `role` = 'admin' WHERE `role` IN ('RFD-IAM-ADMIN', 'RFD-SEC-ADMIN', 'RFD-OPS-ADMIN', 'RFD-SYS-ADMIN');\nUPDATE `users` SET `role` = 'officer' WHERE `role` IN ('RFD-HQ-PERMIT-POLICY', 'RFD-HQ-LAND-POLICY', 'RFD-HQ-LEGAL', 'RFD-HQ-AUDITOR', 'RFD-REG-PERMIT-SUPERVISOR', 'RFD-REG-INSPECTION-LEAD', 'RFD-REG-FIRE-CONTROL', 'RFD-REG-LAND-REVIEWER', 'RFD-REG-SUPERVISOR', 'RFD-PROV-PERMIT-RECEIVER', 'RFD-PROV-PERMIT-APPROVER', 'RFD-PROV-INSPECTOR', 'RFD-PROV-FIRE-OFFICER', 'RFD-PROV-LAND-REVIEWER', 'RFD-PROV-LEGAL', 'RFD-PROV-FINANCE');\nUPDATE `users` SET `role` = 'citizen' WHERE `role` IN ('EXT-AGENCY-REVIEWER');",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 2137
+}

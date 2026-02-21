@@ -9,22 +9,27 @@ export const users = mysqlTable("users", {
   citizenId: varchar("citizenId", { length: 13 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: mysqlEnum("role", [
+    // Legacy roles (backward compatibility)
     "citizen", "officer", "governor", "committee", "admin",
-    "RFD-SYS-ADMIN", "RFD-IAM-ADMIN", "RFD-SEC-ADMIN", "RFD-OPS-ADMIN",
-    "RFD-HQ-PERMIT-POLICY", "RFD-HQ-PERMIT-APPROVER", "RFD-HQ-LAND-POLICY",
-    "RFD-HQ-LEGAL", "RFD-HQ-FINANCE", "RFD-HQ-AUDITOR",
-    "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-INSPECTION-LEAD", "RFD-REG-FIRE-CONTROL",
-    "RFD-REG-LAND-REVIEWER", "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
-    "RFD-PROV-PERMIT-RECEIVER", "RFD-PROV-PERMIT-APPROVER", "RFD-PROV-INSPECTOR",
-    "RFD-PROV-FIRE-OFFICER", "RFD-PROV-LAND-REVIEWER", "RFD-PROV-LEGAL",
-    "RFD-PROV-FINANCE",
-    "EXT-CITIZEN", "EXT-BUSINESS-REP", "EXT-AGENCY-REVIEWER"
+    // HQ (กรมป่าไม้ ส่วนกลาง)
+    "RFD-SYS-ADMIN",
+    "RFD-HQ-RECEIVER", "RFD-HQ-FOREST-INSPECTOR", "RFD-HQ-AGENDA-OFFICER",
+    "RFD-HQ-FINANCE", "RFD-HQ-PERMIT-ISSUER", "RFD-HQ-PERMIT-APPROVER",
+    // Regional (สจป.)
+    "RFD-REG-DIRECTOR",
+    "RFD-REG-RECEIVER", "RFD-REG-FOREST-INSPECTOR", "RFD-REG-PERMIT-ISSUER",
+    // FieldCenter (ศูนย์ป่าไม้)
+    "RFD-FC-HEAD", "RFD-FC-OFFICER",
+    // External (ประชาชน/นิติบุคคล)
+    "EXT-CITIZEN", "EXT-BUSINESS-REP"
   ]).default("citizen").notNull(),
   department: varchar("department", { length: 255 }),
   position: varchar("position", { length: 255 }),
   province: varchar("province", { length: 100 }),
   orgUnitCode: varchar("orgUnitCode", { length: 20 }),
   regionCode: varchar("regionCode", { length: 20 }),
+  division: varchar("division", { length: 50 }),
+  regionalOffice: varchar("regionalOffice", { length: 50 }),
   isCentralOfficer: boolean("isCentralOfficer").default(false).notNull(),
   isActive: boolean("isActive").default(true).notNull(),
   twoFactorEnabled: boolean("twoFactorEnabled").default(false),
@@ -544,3 +549,52 @@ export const documentSignatures = mysqlTable("document_signatures", {
 });
 export type DocumentSignature = typeof documentSignatures.$inferSelect;
 export type InsertDocumentSignature = typeof documentSignatures.$inferInsert;
+
+// =============================================
+// SLA Configuration & Tracking
+// =============================================
+
+export const slaConfigs = mysqlTable("sla_configs", {
+  id: int("id").autoincrement().primaryKey(),
+  workflowStep: varchar("workflowStep", { length: 50 }).notNull(),
+  stepNameTh: varchar("stepNameTh", { length: 255 }).notNull(),
+  stepNameEn: varchar("stepNameEn", { length: 255 }).notNull(),
+  responsibleRole: varchar("responsibleRole", { length: 50 }).notNull(),
+  slaDays: int("slaDays").notNull(),
+  warningDays: int("warningDays").notNull(),
+  criticalDays: int("criticalDays").notNull(),
+  serviceType: varchar("serviceType", { length: 50 }),
+  escalationRole: varchar("escalationRole", { length: 50 }),
+  isActive: boolean("isActive").default(true).notNull(),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const slaTracking = mysqlTable("sla_tracking", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  slaConfigId: int("slaConfigId").notNull(),
+  workflowStep: varchar("workflowStep", { length: 50 }).notNull(),
+  responsibleUserId: int("responsibleUserId"),
+  responsibleRole: varchar("responsibleRole", { length: 50 }).notNull(),
+  startedAt: timestamp("startedAt").notNull(),
+  dueAt: timestamp("dueAt").notNull(),
+  completedAt: timestamp("completedAt"),
+  status: mysqlEnum("status", ["on_track", "warning", "overdue", "completed", "paused"]).default("on_track").notNull(),
+  daysElapsed: int("daysElapsed").default(0),
+  daysRemaining: int("daysRemaining"),
+  pausedAt: timestamp("pausedAt"),
+  pauseReason: text("pauseReason"),
+  notifiedWarning: boolean("notifiedWarning").default(false),
+  notifiedOverdue: boolean("notifiedOverdue").default(false),
+  notifiedEscalation: boolean("notifiedEscalation").default(false),
+  escalatedAt: timestamp("escalatedAt"),
+  escalatedTo: int("escalatedTo"),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type InsertSlaConfig = typeof slaConfigs.$inferInsert;
+export type InsertSlaTracking = typeof slaTracking.$inferInsert;

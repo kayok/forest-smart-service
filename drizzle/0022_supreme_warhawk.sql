@@ -1,0 +1,3 @@
+ALTER TABLE `users` MODIFY COLUMN `role` enum('citizen','officer','governor','committee','admin','RFD-SYS-ADMIN','RFD-HQ-RECEIVER','RFD-HQ-FOREST-INSPECTOR','RFD-HQ-AGENDA-OFFICER','RFD-HQ-FINANCE','RFD-HQ-PERMIT-ISSUER','RFD-HQ-PERMIT-APPROVER','RFD-REG-DIRECTOR','RFD-REG-RECEIVER','RFD-REG-FOREST-INSPECTOR','RFD-REG-PERMIT-ISSUER','RFD-FC-HEAD','RFD-FC-OFFICER','EXT-CITIZEN','EXT-BUSINESS-REP') NOT NULL DEFAULT 'citizen';--> statement-breakpoint
+ALTER TABLE `users` ADD `division` varchar(50);--> statement-breakpoint
+ALTER TABLE `users` ADD `regionalOffice` varchar(50);

@@ -1,17 +1,20 @@
 /**
  * IAM Role Catalog – Forest Smart Service
- * Based on IAM SRS v2.1 (Government Enterprise Architecture)
+ * Based on กรมป่าไม้ organizational structure (PDF: คำถามกรมป่าไม้ 4 ก.พ.)
+ * 
+ * 3-Tier Structure:
+ * 1. กรมป่าไม้ (HQ/ส่วนกลาง) — 5 ฝ่าย, 5 ประเภทเจ้าหน้าที่ + ผู้อนุมัติ + ผู้ดูแลระบบ
+ * 2. สจป. (Regional/สำนักจัดการทรัพยากรป่าไม้) — สจป.1-13 + สาขา, 3 ประเภทเจ้าหน้าที่ + ผอ.
+ * 3. ศูนย์ป่าไม้ (FieldCenter/พื้นที่) — เจ้าหน้าที่ภาคสนาม + หัวหน้า
  * 
  * Legal References:
  * - พ.ร.บ.ป่าไม้ พ.ศ.2484 (Forest Act B.E. 2484)
  * - พ.ร.บ.อำนวยความสะดวก พ.ศ.2558 (Facilitation Act B.E. 2558)
  * - พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ.2562 (PDPA B.E. 2562)
  * - พ.ร.บ.ธุรกรรมทางอิเล็กทรอนิกส์ พ.ศ.2544 (Electronic Transactions Act)
- * - NIST 800-63 (Authentication Assurance Level)
- * - ISO 27001 (Information Security Management)
  */
 
-export type RoleTier = "HQ" | "Regional" | "Province" | "External";
+export type RoleTier = "HQ" | "Regional" | "Province" | "FieldCenter" | "External";
 
 export interface RoleDefinition {
   id: string;
@@ -32,110 +35,64 @@ export interface RoleDefinition {
 }
 
 export const ROLE_CATALOG: Record<string, RoleDefinition> = {
-  // ─── HQ Roles ───
+  // ═══════════════════════════════════════════════════════════════
+  // TIER 1: กรมป่าไม้ (HQ / ส่วนกลาง)
+  // 5 ฝ่าย: บริหารทั่วไป, ภาคเหนือ, ภาคกลาง, ภาคตะวันออกเฉียงเหนือ, ภาคใต้
+  // ═══════════════════════════════════════════════════════════════
+
+  // --- Admin ---
   "RFD-SYS-ADMIN": {
     id: "RFD-SYS-ADMIN",
     tier: "HQ",
-    labelTh: "ผู้ดูแลระบบ (System Admin)",
+    labelTh: "ผู้ดูแลระบบ",
     labelEn: "System Administrator",
-    descriptionTh: "ผู้ดูแลระบบทั้งหมด มีสิทธิ์เข้าถึงทุกฟังก์ชัน",
-    descriptionEn: "Full system administrator with all privileges",
-    legalBasis: "ISO 27001 A.9, NIST 800-63",
+    descriptionTh: "ผู้ดูแลระบบทั้งหมด จัดการผู้ใช้ บทบาท สิทธิ์ ความปลอดภัย และ Audit",
+    descriptionEn: "Full system administrator: users, roles, security, audit, and operations",
+    legalBasis: "ISO 27001, NIST 800-63, PDPA มาตรา 37",
     color: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
     icon: "ShieldAlert",
     legacyRole: "admin",
     isOfficer: true,
     isAdmin: true,
   },
-  "RFD-IAM-ADMIN": {
-    id: "RFD-IAM-ADMIN",
+
+  // --- 5 ประเภทเจ้าหน้าที่กรมป่าไม้ (ตาม PDF หน้า 6) ---
+  "RFD-HQ-RECEIVER": {
+    id: "RFD-HQ-RECEIVER",
     tier: "HQ",
-    labelTh: "ผู้ดูแลระบบ IAM",
-    labelEn: "IAM Administrator",
-    descriptionTh: "จัดการผู้ใช้ บทบาท และสิทธิ์การเข้าถึง",
-    descriptionEn: "Manage users, roles, and access permissions",
-    legalBasis: "ISO 27001 A.9.2, PDPA มาตรา 37",
-    color: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
-    icon: "UserCog",
-    isOfficer: true,
-    isAdmin: true,
-  },
-  "RFD-SEC-ADMIN": {
-    id: "RFD-SEC-ADMIN",
-    tier: "HQ",
-    labelTh: "ผู้ดูแลความปลอดภัย",
-    labelEn: "Security Administrator",
-    descriptionTh: "จัดการ MFA, Key Rotation, IP Allowlist, Audit",
-    descriptionEn: "Manage MFA, key rotation, IP allowlist, and audit",
-    legalBasis: "ISO 27001 A.12, NIST 800-63 AAL2",
-    color: "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300",
-    icon: "Lock",
-    isOfficer: true,
-    isAdmin: true,
-  },
-  "RFD-OPS-ADMIN": {
-    id: "RFD-OPS-ADMIN",
-    tier: "HQ",
-    labelTh: "ผู้ดูแลระบบปฏิบัติการ",
-    labelEn: "Operations Administrator",
-    descriptionTh: "ดูแล Monitoring, Backup, Config ระบบ",
-    descriptionEn: "System monitoring, backup, and configuration",
-    legalBasis: "ISO 27001 A.12.1, A.17",
-    color: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300",
-    icon: "Server",
-    isOfficer: true,
-    isAdmin: true,
-  },
-  "RFD-HQ-PERMIT-POLICY": {
-    id: "RFD-HQ-PERMIT-POLICY",
-    tier: "HQ",
-    labelTh: "เจ้าหน้าที่นโยบายใบอนุญาต (ส่วนกลาง)",
-    labelEn: "HQ Permit Policy Officer",
-    descriptionTh: "กำหนดนโยบายและ SLA สำหรับใบอนุญาต",
-    descriptionEn: "Define permit policies and SLA settings",
-    legalBasis: "พ.ร.บ.อำนวยความสะดวก พ.ศ.2558 มาตรา 7",
-    color: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
-    icon: "FileText",
+    labelTh: "เจ้าหน้าที่รับเรื่อง (ส่วนกลาง)",
+    labelEn: "HQ Receiving Officer",
+    descriptionTh: "รับคำขอ ตรวจสอบเอกสารเบื้องต้น มอบหมายงาน (ส่วนกลาง)",
+    descriptionEn: "Receive applications, initial document review, task assignment (HQ)",
+    legalBasis: "พ.ร.บ.อำนวยความสะดวก พ.ศ.2558 มาตรา 7-8",
+    color: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+    icon: "ClipboardCheck",
     isOfficer: true,
     isAdmin: false,
   },
-  "RFD-HQ-PERMIT-APPROVER": {
-    id: "RFD-HQ-PERMIT-APPROVER",
+  "RFD-HQ-FOREST-INSPECTOR": {
+    id: "RFD-HQ-FOREST-INSPECTOR",
     tier: "HQ",
-    labelTh: "ผู้อนุมัติใบอนุญาต (ส่วนกลาง)",
-    labelEn: "HQ Permit Approver",
-    descriptionTh: "อนุมัติ/ปฏิเสธคำขอ ออกใบอนุญาต และ Verifiable Credentials",
-    descriptionEn: "Approve/reject applications, issue permits and VCs",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 13(1), 16-20",
-    color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300",
-    icon: "CheckSquare",
-    legacyRole: "committee",
+    labelTh: "เจ้าหน้าที่ตรวจป่า (ส่วนกลาง)",
+    labelEn: "HQ Forest Inspector",
+    descriptionTh: "ตรวจสอบสภาพป่า พื้นที่ภาคสนาม ที่ดิน และ GIS (ส่วนกลาง)",
+    descriptionEn: "Forest inspection, field survey, land review, and GIS (HQ)",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 64-67",
+    color: "bg-lime-100 text-lime-700 dark:bg-lime-900 dark:text-lime-300",
+    icon: "Search",
     isOfficer: true,
     isAdmin: false,
   },
-  "RFD-HQ-LAND-POLICY": {
-    id: "RFD-HQ-LAND-POLICY",
+  "RFD-HQ-AGENDA-OFFICER": {
+    id: "RFD-HQ-AGENDA-OFFICER",
     tier: "HQ",
-    labelTh: "เจ้าหน้าที่นโยบายที่ดิน/ป่าสงวน",
-    labelEn: "HQ Land/Reserved Forest Policy",
-    descriptionTh: "กำหนดนโยบายที่ดินและป่าสงวน ตรวจสอบ GIS",
-    descriptionEn: "Land and reserved forest policy, GIS review",
-    legalBasis: "พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ.2507",
-    color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300",
-    icon: "Map",
-    isOfficer: true,
-    isAdmin: false,
-  },
-  "RFD-HQ-LEGAL": {
-    id: "RFD-HQ-LEGAL",
-    tier: "HQ",
-    labelTh: "นิติกร (ส่วนกลาง)",
-    labelEn: "HQ Legal Officer",
-    descriptionTh: "ตรวจสอบเอกสารทางกฎหมาย ให้ความเห็น",
-    descriptionEn: "Legal document review and advisory",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484, พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง พ.ศ.2539",
-    color: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    icon: "Scale",
+    labelTh: "เจ้าหน้าที่จัดวาระ (ส่วนกลาง)",
+    labelEn: "HQ Agenda Officer",
+    descriptionTh: "จัดวาระการประชุมคณะกรรมการพิจารณาอนุมัติ กำหนดนโยบาย SLA",
+    descriptionEn: "Schedule committee meeting agendas, define permit policies and SLA",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 16-20",
+    color: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
+    icon: "CalendarClock",
     isOfficer: true,
     isAdmin: false,
   },
@@ -144,88 +101,57 @@ export const ROLE_CATALOG: Record<string, RoleDefinition> = {
     tier: "HQ",
     labelTh: "เจ้าหน้าที่การเงิน (ส่วนกลาง)",
     labelEn: "HQ Finance Officer",
-    descriptionTh: "จัดการค่าธรรมเนียม การชำระเงิน และรายงานการเงิน",
-    descriptionEn: "Fee management, payment reconciliation, financial reports",
+    descriptionTh: "จัดการค่าธรรมเนียม ค่าภาคหลวง การชำระเงิน และรายงานการเงิน",
+    descriptionEn: "Fee management, royalties, payment reconciliation, financial reports",
     legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 (ค่าภาคหลวง), พ.ร.บ.ธุรกรรมทางอิเล็กทรอนิกส์",
     color: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
     icon: "Banknote",
     isOfficer: true,
     isAdmin: false,
   },
-  "RFD-HQ-AUDITOR": {
-    id: "RFD-HQ-AUDITOR",
+  "RFD-HQ-PERMIT-ISSUER": {
+    id: "RFD-HQ-PERMIT-ISSUER",
     tier: "HQ",
-    labelTh: "ผู้ตรวจสอบภายใน",
-    labelEn: "Internal Auditor",
-    descriptionTh: "ตรวจสอบ Audit Log, รายงาน, PII (masked)",
-    descriptionEn: "Audit log review, reports, masked PII export",
-    legalBasis: "ISO 27001 A.12.4, PDPA มาตรา 37(2)",
-    color: "bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300",
-    icon: "Eye",
+    labelTh: "เจ้าหน้าที่ออกใบอนุญาต (ส่วนกลาง)",
+    labelEn: "HQ Permit Issuing Officer",
+    descriptionTh: "ออกใบอนุญาต เอกสารที่เกี่ยวข้อง และ Verifiable Credentials (ส่วนกลาง)",
+    descriptionEn: "Issue permits, related documents, and Verifiable Credentials (HQ)",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 13(1), 16-20",
+    color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300",
+    icon: "FileCheck",
     isOfficer: true,
     isAdmin: false,
   },
 
-  // ─── Regional Roles ───
-  "RFD-REG-PERMIT-SUPERVISOR": {
-    id: "RFD-REG-PERMIT-SUPERVISOR",
-    tier: "Regional",
-    labelTh: "หัวหน้างานใบอนุญาต (ภูมิภาค)",
-    labelEn: "Regional Permit Supervisor",
-    descriptionTh: "กำกับดูแลงานใบอนุญาตในเขตภูมิภาค",
-    descriptionEn: "Supervise permit operations in regional area",
-    legalBasis: "พ.ร.บ.อำนวยความสะดวก พ.ศ.2558 มาตรา 7",
-    color: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900 dark:text-cyan-300",
-    icon: "ClipboardList",
+  // --- ผู้อนุมัติ/คณะกรรมการ (ส่วนกลาง) ---
+  "RFD-HQ-PERMIT-APPROVER": {
+    id: "RFD-HQ-PERMIT-APPROVER",
+    tier: "HQ",
+    labelTh: "ผู้อนุมัติ/คณะกรรมการ (ส่วนกลาง)",
+    labelEn: "HQ Permit Approver / Committee",
+    descriptionTh: "อนุมัติ/ปฏิเสธคำขอ พิจารณาวาระ ตรวจสอบ Audit Log",
+    descriptionEn: "Approve/reject applications, review agendas, audit log review",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 13(1), 16-20",
+    color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300",
+    icon: "CheckSquare",
+    legacyRole: "committee",
     isOfficer: true,
     isAdmin: false,
   },
-  "RFD-REG-INSPECTION-LEAD": {
-    id: "RFD-REG-INSPECTION-LEAD",
-    tier: "Regional",
-    labelTh: "หัวหน้าตรวจสอบภาคสนาม (ภูมิภาค)",
-    labelEn: "Regional Inspection Lead",
-    descriptionTh: "กำกับดูแลการตรวจสอบภาคสนามในเขตภูมิภาค",
-    descriptionEn: "Lead field inspections in regional area",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 64-67",
-    color: "bg-lime-100 text-lime-700 dark:bg-lime-900 dark:text-lime-300",
-    icon: "Search",
-    isOfficer: true,
-    isAdmin: false,
-  },
-  "RFD-REG-FIRE-CONTROL": {
-    id: "RFD-REG-FIRE-CONTROL",
-    tier: "Regional",
-    labelTh: "หัวหน้าควบคุมไฟป่า (ภูมิภาค)",
-    labelEn: "Regional Fire Control Lead",
-    descriptionTh: "กำกับดูแลการควบคุมไฟป่าในเขตภูมิภาค",
-    descriptionEn: "Lead fire control operations in regional area",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484, พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ.2507",
-    color: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
-    icon: "Flame",
-    isOfficer: true,
-    isAdmin: false,
-  },
-  "RFD-REG-LAND-REVIEWER": {
-    id: "RFD-REG-LAND-REVIEWER",
-    tier: "Regional",
-    labelTh: "ผู้ตรวจสอบที่ดิน (ภูมิภาค)",
-    labelEn: "Regional Land Reviewer",
-    descriptionTh: "ตรวจสอบเอกสารที่ดินและ GIS ในเขตภูมิภาค",
-    descriptionEn: "Land document and GIS review in regional area",
-    legalBasis: "พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ.2507",
-    color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300",
-    icon: "MapPin",
-    isOfficer: true,
-    isAdmin: false,
-  },
+
+  // ═══════════════════════════════════════════════════════════════
+  // TIER 2: สจป. (Regional / สำนักจัดการทรัพยากรป่าไม้)
+  // สจป.1-13 + สาขา 1-10
+  // ═══════════════════════════════════════════════════════════════
+
+  // --- ผอ.สจป. ---
   "RFD-REG-DIRECTOR": {
     id: "RFD-REG-DIRECTOR",
     tier: "Regional",
-    labelTh: "ผู้อำนวยการสำนักจัดการทรัพยากรป่าไม้",
-    labelEn: "Regional Director",
-    descriptionTh: "ผู้อำนวยการสำนักจัดการทรัพยากรป่าไม้ อนุมัติคำขอระดับภูมิภาค",
-    descriptionEn: "Regional Forest Resource Director, approve regional applications",
+    labelTh: "ผู้อำนวยการ สจป.",
+    labelEn: "Regional Director (สจป.)",
+    descriptionTh: "ผู้อำนวยการสำนักจัดการทรัพยากรป่าไม้ อนุมัติคำขอระดับภูมิภาค กำกับดูแลงานทั้งหมด",
+    descriptionEn: "Regional Forest Resource Director, approve regional applications, supervise all operations",
     legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 16-20",
     color: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
     icon: "Building2",
@@ -233,115 +159,81 @@ export const ROLE_CATALOG: Record<string, RoleDefinition> = {
     isOfficer: true,
     isAdmin: false,
   },
-  "RFD-REG-SUPERVISOR": {
-    id: "RFD-REG-SUPERVISOR",
-    tier: "Regional",
-    labelTh: "หัวหน้างาน (ภูมิภาค)",
-    labelEn: "Regional Supervisor",
-    descriptionTh: "กำกับดูแลงานทั่วไปในเขตภูมิภาค",
-    descriptionEn: "General supervision in regional area",
-    legalBasis: "พ.ร.บ.อำนวยความสะดวก พ.ศ.2558",
-    color: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
-    icon: "Users",
-    isOfficer: true,
-    isAdmin: false,
-  },
 
-  // ─── Province Roles ───
-  "RFD-PROV-PERMIT-RECEIVER": {
-    id: "RFD-PROV-PERMIT-RECEIVER",
-    tier: "Province",
-    labelTh: "เจ้าหน้าที่รับคำขอ (จังหวัด)",
-    labelEn: "Provincial Permit Receiver",
-    descriptionTh: "รับคำขอ ตรวจสอบเอกสาร มอบหมายงาน",
-    descriptionEn: "Receive applications, verify documents, assign tasks",
+  // --- 3 ประเภทเจ้าหน้าที่ สจป. (ตาม PDF หน้า 6) ---
+  "RFD-REG-RECEIVER": {
+    id: "RFD-REG-RECEIVER",
+    tier: "Regional",
+    labelTh: "เจ้าหน้าที่รับเรื่อง (สจป.)",
+    labelEn: "Regional Receiving Officer",
+    descriptionTh: "รับคำขอ ตรวจสอบเอกสารเบื้องต้น มอบหมายงาน (สจป.)",
+    descriptionEn: "Receive applications, initial document review, task assignment (Regional)",
     legalBasis: "พ.ร.บ.อำนวยความสะดวก พ.ศ.2558 มาตรา 7-8",
     color: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
     icon: "ClipboardCheck",
-    legacyRole: "officer",
     isOfficer: true,
     isAdmin: false,
   },
-  "RFD-PROV-PERMIT-APPROVER": {
-    id: "RFD-PROV-PERMIT-APPROVER",
-    tier: "Province",
-    labelTh: "ผู้อนุมัติใบอนุญาต (จังหวัด)",
-    labelEn: "Provincial Permit Approver",
-    descriptionTh: "อนุมัติ/ปฏิเสธคำขอ ออกใบอนุญาตระดับจังหวัด",
-    descriptionEn: "Approve/reject applications, issue provincial permits",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 16-20",
-    color: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
-    icon: "CheckCircle",
-    isOfficer: true,
-    isAdmin: false,
-  },
-  "RFD-PROV-INSPECTOR": {
-    id: "RFD-PROV-INSPECTOR",
-    tier: "Province",
-    labelTh: "เจ้าหน้าที่ตรวจสอบภาคสนาม (จังหวัด)",
-    labelEn: "Provincial Inspector",
-    descriptionTh: "ตรวจสอบภาคสนาม บันทึกผล GIS",
-    descriptionEn: "Field inspection, record results, GIS operations",
+  "RFD-REG-FOREST-INSPECTOR": {
+    id: "RFD-REG-FOREST-INSPECTOR",
+    tier: "Regional",
+    labelTh: "เจ้าหน้าที่ตรวจป่า (สจป.)",
+    labelEn: "Regional Forest Inspector",
+    descriptionTh: "ตรวจสอบสภาพป่า พื้นที่ภาคสนาม ที่ดิน และ GIS (สจป.)",
+    descriptionEn: "Forest inspection, field survey, land review, and GIS (Regional)",
     legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 64-67",
     color: "bg-lime-100 text-lime-700 dark:bg-lime-900 dark:text-lime-300",
     icon: "Search",
     isOfficer: true,
     isAdmin: false,
   },
-  "RFD-PROV-FIRE-OFFICER": {
-    id: "RFD-PROV-FIRE-OFFICER",
-    tier: "Province",
-    labelTh: "เจ้าหน้าที่ควบคุมไฟป่า (จังหวัด)",
-    labelEn: "Provincial Fire Officer",
-    descriptionTh: "ควบคุมไฟป่าในพื้นที่จังหวัด",
-    descriptionEn: "Fire control operations in provincial area",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484, พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ.2507",
-    color: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
-    icon: "Flame",
-    isOfficer: true,
-    isAdmin: false,
-  },
-  "RFD-PROV-LAND-REVIEWER": {
-    id: "RFD-PROV-LAND-REVIEWER",
-    tier: "Province",
-    labelTh: "ผู้ตรวจสอบที่ดิน (จังหวัด)",
-    labelEn: "Provincial Land Reviewer",
-    descriptionTh: "ตรวจสอบเอกสารที่ดินและ GIS ในจังหวัด",
-    descriptionEn: "Land document and GIS review in provincial area",
-    legalBasis: "พ.ร.บ.ป่าสงวนแห่งชาติ พ.ศ.2507",
-    color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300",
-    icon: "MapPin",
-    isOfficer: true,
-    isAdmin: false,
-  },
-  "RFD-PROV-LEGAL": {
-    id: "RFD-PROV-LEGAL",
-    tier: "Province",
-    labelTh: "นิติกร (จังหวัด)",
-    labelEn: "Provincial Legal Liaison",
-    descriptionTh: "ตรวจสอบเอกสารทางกฎหมายในจังหวัด",
-    descriptionEn: "Legal document review in provincial area",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484, พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง พ.ศ.2539",
-    color: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    icon: "Scale",
-    isOfficer: true,
-    isAdmin: false,
-  },
-  "RFD-PROV-FINANCE": {
-    id: "RFD-PROV-FINANCE",
-    tier: "Province",
-    labelTh: "เจ้าหน้าที่การเงิน (จังหวัด)",
-    labelEn: "Provincial Finance Officer",
-    descriptionTh: "จัดการค่าธรรมเนียมและการชำระเงินในจังหวัด",
-    descriptionEn: "Fee management and payment processing in provincial area",
-    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 (ค่าภาคหลวง)",
-    color: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
-    icon: "Banknote",
+  "RFD-REG-PERMIT-ISSUER": {
+    id: "RFD-REG-PERMIT-ISSUER",
+    tier: "Regional",
+    labelTh: "เจ้าหน้าที่ออกใบอนุญาต (สจป.)",
+    labelEn: "Regional Permit Issuing Officer",
+    descriptionTh: "ออกใบอนุญาตและเอกสารที่เกี่ยวข้อง (สจป.)",
+    descriptionEn: "Issue permits and related documents (Regional)",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484 มาตรา 4(1), 13(1), 16-20",
+    color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300",
+    icon: "FileCheck",
     isOfficer: true,
     isAdmin: false,
   },
 
-  // ─── External Roles ───
+  // ═══════════════════════════════════════════════════════════════
+  // TIER 3: ศูนย์ป่าไม้ (FieldCenter / พื้นที่)
+  // ═══════════════════════════════════════════════════════════════
+  "RFD-FC-HEAD": {
+    id: "RFD-FC-HEAD",
+    tier: "FieldCenter",
+    labelTh: "หัวหน้าศูนย์ป่าไม้",
+    labelEn: "Forest Center Head",
+    descriptionTh: "หัวหน้าศูนย์ป่าไม้พื้นที่ที่รับผิดชอบ",
+    descriptionEn: "Head of local Forest Center",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484",
+    color: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
+    icon: "TreePine",
+    isOfficer: true,
+    isAdmin: false,
+  },
+  "RFD-FC-OFFICER": {
+    id: "RFD-FC-OFFICER",
+    tier: "FieldCenter",
+    labelTh: "เจ้าหน้าที่ศูนย์ป่าไม้",
+    labelEn: "Forest Center Officer",
+    descriptionTh: "เจ้าหน้าที่ประจำศูนย์ป่าไม้พื้นที่ที่รับผิดชอบ",
+    descriptionEn: "Officer at local Forest Center responsible for field operations",
+    legalBasis: "พ.ร.บ.ป่าไม้ พ.ศ.2484",
+    color: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
+    icon: "TreePine",
+    isOfficer: true,
+    isAdmin: false,
+  },
+
+  // ═══════════════════════════════════════════════════════════════
+  // TIER 4: External (ประชาชน / นิติบุคคล)
+  // ═══════════════════════════════════════════════════════════════
   "EXT-CITIZEN": {
     id: "EXT-CITIZEN",
     tier: "External",
@@ -369,21 +261,10 @@ export const ROLE_CATALOG: Record<string, RoleDefinition> = {
     isOfficer: false,
     isAdmin: false,
   },
-  "EXT-AGENCY-REVIEWER": {
-    id: "EXT-AGENCY-REVIEWER",
-    tier: "External",
-    labelTh: "ผู้ตรวจสอบหน่วยงานภายนอก",
-    labelEn: "External Agency Reviewer",
-    descriptionTh: "ผู้ตรวจสอบจากหน่วยงานภายนอก (เช่น กรมที่ดิน)",
-    descriptionEn: "External agency reviewer (e.g., Department of Lands)",
-    legalBasis: "พ.ร.บ.อำนวยความสะดวก พ.ศ.2558 มาตรา 10",
-    color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-    icon: "ExternalLink",
-    isOfficer: false,
-    isAdmin: false,
-  },
 
-  // ─── Legacy Roles (backward compatibility) ───
+  // ═══════════════════════════════════════════════════════════════
+  // Legacy Roles (backward compatibility only)
+  // ═══════════════════════════════════════════════════════════════
   "citizen": {
     id: "citizen",
     tier: "External",
@@ -451,6 +332,10 @@ export const ROLE_CATALOG: Record<string, RoleDefinition> = {
   },
 };
 
+// ═══════════════════════════════════════════════════════════════
+// Role ID Lists
+// ═══════════════════════════════════════════════════════════════
+
 /** Get all role IDs */
 export const ALL_ROLE_IDS = Object.keys(ROLE_CATALOG);
 
@@ -459,6 +344,10 @@ export const NEW_ROLE_IDS = ALL_ROLE_IDS.filter(id => !["citizen", "officer", "g
 
 /** Get legacy role IDs */
 export const LEGACY_ROLE_IDS = ["citizen", "officer", "governor", "committee", "admin"];
+
+// ═══════════════════════════════════════════════════════════════
+// Helper Functions
+// ═══════════════════════════════════════════════════════════════
 
 /** Check if a role is an officer/internal role */
 export function isOfficerRole(role: string): boolean {
@@ -492,133 +381,9 @@ export function getRoleTier(role: string): RoleTier | undefined {
   return ROLE_CATALOG[role]?.tier;
 }
 
-/** Get roles by tier */
+/** Get roles by tier (excludes legacy roles) */
 export function getRolesByTier(tier: RoleTier): RoleDefinition[] {
   return Object.values(ROLE_CATALOG).filter(r => r.tier === tier && !LEGACY_ROLE_IDS.includes(r.id));
-}
-
-/** Roles that can approve applications */
-export const APPROVER_ROLES = [
-  "admin", "committee", "governor", "officer",
-  "RFD-SYS-ADMIN", "RFD-HQ-PERMIT-APPROVER", "RFD-REG-DIRECTOR",
-  "RFD-PROV-PERMIT-APPROVER",
-];
-
-/** Roles that can view the officer dashboard */
-export const OFFICER_DASHBOARD_ROLES = ALL_ROLE_IDS.filter(id => ROLE_CATALOG[id]?.isOfficer);
-
-/** Roles that can manage users */
-export const USER_MANAGEMENT_ROLES = [
-  "admin", "RFD-SYS-ADMIN", "RFD-IAM-ADMIN",
-];
-
-/** Roles that can view audit logs */
-export const AUDIT_ROLES = [
-  "admin", "RFD-SYS-ADMIN", "RFD-IAM-ADMIN", "RFD-SEC-ADMIN", "RFD-HQ-AUDITOR",
-  "RFD-HQ-LEGAL", "RFD-PROV-LEGAL",
-];
-
-/** Roles that can view reports */
-export const REPORT_ROLES = [
-  "admin", "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
-  "RFD-HQ-PERMIT-POLICY", "RFD-HQ-FINANCE", "RFD-HQ-AUDITOR", "RFD-HQ-LEGAL",
-  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-INSPECTION-LEAD", "RFD-REG-FIRE-CONTROL",
-  "RFD-REG-LAND-REVIEWER", "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
-  "RFD-PROV-FINANCE", "RFD-PROV-LEGAL",
-  "officer", "governor", "committee",
-];
-
-/** Roles that can manage payments */
-export const FINANCE_ROLES = [
-  "admin", "RFD-SYS-ADMIN", "RFD-HQ-FINANCE", "RFD-PROV-FINANCE",
-];
-
-/** Roles that can manage inspections */
-export const INSPECTION_ROLES = [
-  "admin", "RFD-SYS-ADMIN",
-  "RFD-REG-INSPECTION-LEAD", "RFD-PROV-INSPECTOR",
-  "RFD-REG-FIRE-CONTROL", "RFD-PROV-FIRE-OFFICER",
-];
-
-/** Roles that can manage land/area reviews */
-export const LAND_REVIEW_ROLES = [
-  "admin", "RFD-SYS-ADMIN",
-  "RFD-HQ-LAND-POLICY", "RFD-REG-LAND-REVIEWER", "RFD-PROV-LAND-REVIEWER",
-];
-
-/** Roles that can manage fire control */
-export const FIRE_CONTROL_ROLES = [
-  "admin", "RFD-SYS-ADMIN",
-  "RFD-REG-FIRE-CONTROL", "RFD-PROV-FIRE-OFFICER",
-];
-
-/** Roles that can manage permits */
-export const PERMIT_ROLES = [
-  "admin", "officer", "governor", "committee",
-  "RFD-SYS-ADMIN", "RFD-HQ-PERMIT-POLICY", "RFD-HQ-PERMIT-APPROVER",
-  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-DIRECTOR",
-  "RFD-PROV-PERMIT-RECEIVER", "RFD-PROV-PERMIT-APPROVER",
-];
-
-/** Roles that can manage communication (chat, announcements) */
-export const COMMUNICATION_ROLES = [
-  "admin", "officer", "governor", "committee",
-  "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
-  "RFD-HQ-PERMIT-POLICY", "RFD-HQ-PERMIT-APPROVER",
-  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
-  "RFD-PROV-PERMIT-RECEIVER", "RFD-PROV-PERMIT-APPROVER",
-];
-
-/** Roles that can use batch verify */
-export const BATCH_VERIFY_ROLES = [
-  "admin", "officer",
-  "RFD-SYS-ADMIN", "RFD-HQ-PERMIT-APPROVER",
-  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-DIRECTOR",
-  "RFD-PROV-PERMIT-RECEIVER", "RFD-PROV-PERMIT-APPROVER",
-];
-
-/** Roles that can use SLA monitoring */
-export const SLA_MONITOR_ROLES = [
-  "admin", "officer", "governor",
-  "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
-  "RFD-HQ-PERMIT-POLICY", "RFD-HQ-AUDITOR",
-  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
-  "RFD-PROV-PERMIT-RECEIVER", "RFD-PROV-PERMIT-APPROVER",
-];
-
-/** Roles that can use auto-assign */
-export const AUTO_ASSIGN_ROLES = [
-  "admin", "officer",
-  "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
-  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-DIRECTOR",
-  "RFD-PROV-PERMIT-RECEIVER",
-];
-
-/** Roles that can manage scheduled reports */
-export const SCHEDULED_REPORT_ROLES = [
-  "admin", "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
-  "RFD-HQ-PERMIT-POLICY", "RFD-HQ-FINANCE", "RFD-HQ-AUDITOR",
-  "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
-];
-
-/** Roles that can re-verify documents on locked (permit_issued/rejected/cancelled/expired) applications */
-export const REVERIFY_ROLES = [
-  "admin", "governor", "committee",
-  "RFD-SYS-ADMIN", "RFD-OPS-ADMIN",
-  "RFD-HQ-PERMIT-APPROVER", "RFD-HQ-AUDITOR",
-  "RFD-REG-PERMIT-SUPERVISOR", "RFD-REG-DIRECTOR", "RFD-REG-SUPERVISOR",
-  "RFD-PROV-PERMIT-APPROVER",
-];
-
-/** External roles that can submit applications */
-export const APPLICANT_ROLES = [
-  "citizen",
-  "RFD-EXT-CITIZEN", "RFD-EXT-BUSINESS-REP", "RFD-EXT-AGENCY-REVIEWER",
-];
-
-/** Check if a role has access to a specific feature group */
-export function hasFeatureAccess(role: string, featureRoles: string[]): boolean {
-  return featureRoles.includes(role);
 }
 
 /** Check if a role is HQ-level (can access all provinces) */
@@ -639,7 +404,200 @@ export function isProvincialRole(role: string): boolean {
   return tier === "Province";
 }
 
+/** Check if a role is FieldCenter-level */
+export function isFieldCenterRole(role: string): boolean {
+  const tier = ROLE_CATALOG[role]?.tier;
+  return tier === "FieldCenter";
+}
+
 /** Check if a role can access all provinces (HQ or admin or isCentralOfficer flag) */
 export function canAccessAllProvinces(role: string, isCentralOfficer?: boolean): boolean {
   return isHQRole(role) || isRegionalRole(role) || !!isCentralOfficer;
+}
+
+/** Check if a role has access to a specific feature group */
+export function hasFeatureAccess(role: string, featureRoles: string[]): boolean {
+  return featureRoles.includes(role);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Permission Arrays — Role-to-Function Bindings
+// Each array defines which roles can access a specific system function
+// ═══════════════════════════════════════════════════════════════
+
+/** Roles that can approve applications */
+export const APPROVER_ROLES = [
+  "admin", "committee", "governor", "officer",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-PERMIT-APPROVER", "RFD-HQ-PERMIT-ISSUER",
+  "RFD-REG-DIRECTOR", "RFD-REG-PERMIT-ISSUER",
+];
+
+/** Roles that can view the officer dashboard */
+export const OFFICER_DASHBOARD_ROLES = ALL_ROLE_IDS.filter(id => ROLE_CATALOG[id]?.isOfficer);
+
+/** Roles that can manage users */
+export const USER_MANAGEMENT_ROLES = [
+  "admin", "RFD-SYS-ADMIN",
+];
+
+/** Roles that can view audit logs */
+export const AUDIT_ROLES = [
+  "admin", "RFD-SYS-ADMIN",
+  "RFD-HQ-PERMIT-APPROVER",
+];
+
+/** Roles that can view reports */
+export const REPORT_ROLES = [
+  "admin", "officer", "governor", "committee",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-RECEIVER", "RFD-HQ-FOREST-INSPECTOR", "RFD-HQ-AGENDA-OFFICER",
+  "RFD-HQ-FINANCE", "RFD-HQ-PERMIT-ISSUER", "RFD-HQ-PERMIT-APPROVER",
+  "RFD-REG-DIRECTOR", "RFD-REG-RECEIVER", "RFD-REG-FOREST-INSPECTOR", "RFD-REG-PERMIT-ISSUER",
+];
+
+/** Roles that can manage payments / finance */
+export const FINANCE_ROLES = [
+  "admin", "RFD-SYS-ADMIN",
+  "RFD-HQ-FINANCE", "RFD-HQ-PERMIT-ISSUER",
+];
+
+/** Roles that can manage inspections / field surveys */
+export const INSPECTION_ROLES = [
+  "admin", "RFD-SYS-ADMIN",
+  "RFD-HQ-FOREST-INSPECTOR",
+  "RFD-REG-FOREST-INSPECTOR",
+  "RFD-FC-HEAD", "RFD-FC-OFFICER",
+];
+
+/** Roles that can manage land/area reviews */
+export const LAND_REVIEW_ROLES = [
+  "admin", "RFD-SYS-ADMIN",
+  "RFD-HQ-FOREST-INSPECTOR",
+  "RFD-REG-FOREST-INSPECTOR",
+];
+
+/** Roles that can manage fire control */
+export const FIRE_CONTROL_ROLES = [
+  "admin", "RFD-SYS-ADMIN",
+  "RFD-HQ-FOREST-INSPECTOR",
+  "RFD-REG-FOREST-INSPECTOR",
+  "RFD-FC-HEAD", "RFD-FC-OFFICER",
+];
+
+/** Roles that can manage permits (full lifecycle) */
+export const PERMIT_ROLES = [
+  "admin", "officer", "governor", "committee",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-RECEIVER", "RFD-HQ-AGENDA-OFFICER", "RFD-HQ-PERMIT-APPROVER", "RFD-HQ-PERMIT-ISSUER",
+  "RFD-REG-DIRECTOR", "RFD-REG-RECEIVER", "RFD-REG-PERMIT-ISSUER",
+];
+
+/** Roles that can manage communication (chat, announcements) */
+export const COMMUNICATION_ROLES = [
+  "admin", "officer", "governor", "committee",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-RECEIVER", "RFD-HQ-PERMIT-APPROVER",
+  "RFD-REG-DIRECTOR", "RFD-REG-RECEIVER",
+];
+
+/** Roles that can use batch verify */
+export const BATCH_VERIFY_ROLES = [
+  "admin", "officer",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-RECEIVER", "RFD-HQ-PERMIT-APPROVER",
+  "RFD-REG-DIRECTOR", "RFD-REG-RECEIVER",
+];
+
+/** Roles that can use SLA monitoring */
+export const SLA_MONITOR_ROLES = [
+  "admin", "officer", "governor",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-AGENDA-OFFICER", "RFD-HQ-PERMIT-APPROVER",
+  "RFD-REG-DIRECTOR", "RFD-REG-RECEIVER",
+];
+
+/** Roles that can use auto-assign */
+export const AUTO_ASSIGN_ROLES = [
+  "admin", "officer",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-RECEIVER",
+  "RFD-REG-DIRECTOR", "RFD-REG-RECEIVER",
+];
+
+/** Roles that can manage scheduled reports */
+export const SCHEDULED_REPORT_ROLES = [
+  "admin", "RFD-SYS-ADMIN",
+  "RFD-HQ-AGENDA-OFFICER", "RFD-HQ-FINANCE", "RFD-HQ-PERMIT-APPROVER",
+  "RFD-REG-DIRECTOR",
+];
+
+/** Roles that can re-verify documents on locked applications */
+export const REVERIFY_ROLES = [
+  "admin", "governor", "committee",
+  "RFD-SYS-ADMIN",
+  "RFD-HQ-PERMIT-APPROVER",
+  "RFD-REG-DIRECTOR",
+];
+
+/** External roles that can submit applications */
+export const APPLICANT_ROLES = [
+  "citizen",
+  "EXT-CITIZEN", "EXT-BUSINESS-REP",
+];
+
+// ═══════════════════════════════════════════════════════════════
+// สจป. (Regional Office) Mapping — ตาม PDF หน้า 5
+// ═══════════════════════════════════════════════════════════════
+
+export interface RegionalOffice {
+  id: string;
+  nameTh: string;
+  nameEn: string;
+  provinces: string[];
+}
+
+export const REGIONAL_OFFICES: RegionalOffice[] = [
+  { id: "สจป.1", nameTh: "สจป.ที่ 1 (เชียงใหม่)", nameEn: "Regional Office 1 (Chiang Mai)", provinces: ["เชียงใหม่", "ลำพูน", "แม่ฮ่องสอน"] },
+  { id: "สจป.2", nameTh: "สจป.ที่ 2 (เชียงราย)", nameEn: "Regional Office 2 (Chiang Rai)", provinces: ["เชียงราย", "พะเยา"] },
+  { id: "สจป.3", nameTh: "สจป.ที่ 3 (ลำปาง)", nameEn: "Regional Office 3 (Lampang)", provinces: ["ลำปาง", "สุโขทัย", "อุตรดิตถ์", "แพร่", "น่าน", "ลำพูน"] },
+  { id: "สจป.4", nameTh: "สจป.ที่ 4 (ตาก)", nameEn: "Regional Office 4 (Tak)", provinces: ["ตาก", "อุทัยธานี", "กำแพงเพชร", "พิษณุโลก", "พิจิตร", "เพชรบูรณ์", "นครสวรรค์"] },
+  { id: "สจป.5", nameTh: "สจป.ที่ 5 (สระบุรี)", nameEn: "Regional Office 5 (Saraburi)", provinces: ["สระบุรี", "ปราจีนบุรี", "พระนครศรีอยุธยา", "นนทบุรี", "สิงห์บุรี", "ลพบุรี", "นครนายก", "ปทุมธานี"] },
+  { id: "สจป.6", nameTh: "สจป.ที่ 6 (อุดรธานี)", nameEn: "Regional Office 6 (Udon Thani)", provinces: ["อุดรธานี", "เลย", "หนองบัวลำภู", "หนองคาย", "บึงกาฬ", "สกลนคร", "นครพนม"] },
+  { id: "สจป.7", nameTh: "สจป.ที่ 7 (ขอนแก่น)", nameEn: "Regional Office 7 (Khon Kaen)", provinces: ["ขอนแก่น", "มหาสารคาม", "กาฬสินธุ์", "ร้อยเอ็ด", "มุกดาหาร"] },
+  { id: "สจป.8", nameTh: "สจป.ที่ 8 (นครราชสีมา)", nameEn: "Regional Office 8 (Nakhon Ratchasima)", provinces: ["นครราชสีมา", "สุรินทร์", "บุรีรัมย์", "ชัยภูมิ"] },
+  { id: "สจป.9", nameTh: "สจป.ที่ 9 (ชลบุรี)", nameEn: "Regional Office 9 (Chonburi)", provinces: ["ชลบุรี", "ระยอง", "จันทบุรี", "ตราด", "สมุทรปราการ", "ฉะเชิงเทรา"] },
+  { id: "สจป.10", nameTh: "สจป.ที่ 10 (ราชบุรี)", nameEn: "Regional Office 10 (Ratchaburi)", provinces: ["ราชบุรี", "กาญจนบุรี", "นครปฐม", "สุพรรณบุรี", "สมุทรสงคราม", "สมุทรสาคร", "ประจวบคีรีขันธ์", "เพชรบุรี"] },
+  { id: "สจป.11", nameTh: "สจป.ที่ 11 (สุราษฎร์ธานี)", nameEn: "Regional Office 11 (Surat Thani)", provinces: ["สุราษฎร์ธานี", "ชุมพร", "ระนอง"] },
+  { id: "สจป.12", nameTh: "สจป.ที่ 12 (นครศรีธรรมราช)", nameEn: "Regional Office 12 (Nakhon Si Thammarat)", provinces: ["นครศรีธรรมราช", "ตรัง", "พัทลุง", "กระบี่", "พังงา", "ภูเก็ต"] },
+  { id: "สจป.13", nameTh: "สจป.ที่ 13 (สงขลา)", nameEn: "Regional Office 13 (Songkhla)", provinces: ["สงขลา", "ยะลา", "ปัตตานี", "นราธิวาส", "สตูล"] },
+];
+
+/** Get regional office by province */
+export function getRegionalOfficeByProvince(province: string): RegionalOffice | undefined {
+  return REGIONAL_OFFICES.find(ro => ro.provinces.includes(province));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HQ Division Mapping — ตาม PDF หน้า 4-5
+// ═══════════════════════════════════════════════════════════════
+
+export interface HQDivision {
+  id: string;
+  nameTh: string;
+  nameEn: string;
+  responsibleRegionalOffices: string[];
+}
+
+export const HQ_DIVISIONS: HQDivision[] = [
+  { id: "DIV-ADMIN", nameTh: "ฝ่ายบริหารทั่วไป", nameEn: "General Administration Division", responsibleRegionalOffices: [] },
+  { id: "DIV-NORTH", nameTh: "ฝ่ายอนุญาตใช้ประโยชน์พื้นที่ป่าไม้ภาคเหนือ", nameEn: "Northern Region Permit Division", responsibleRegionalOffices: ["สจป.1", "สจป.2", "สจป.3", "สจป.4"] },
+  { id: "DIV-CENTRAL", nameTh: "ฝ่ายอนุญาตใช้ประโยชน์พื้นที่ป่าไม้ภาคกลาง", nameEn: "Central Region Permit Division", responsibleRegionalOffices: ["สจป.5", "สจป.9", "สจป.10"] },
+  { id: "DIV-NORTHEAST", nameTh: "ฝ่ายอนุญาตใช้ประโยชน์พื้นที่ป่าไม้ภาคตะวันออกเฉียงเหนือ", nameEn: "Northeastern Region Permit Division", responsibleRegionalOffices: ["สจป.6", "สจป.7", "สจป.8"] },
+  { id: "DIV-SOUTH", nameTh: "ฝ่ายอนุญาตใช้ประโยชน์พื้นที่ป่าไม้ภาคใต้", nameEn: "Southern Region Permit Division", responsibleRegionalOffices: ["สจป.11", "สจป.12", "สจป.13"] },
+];
+
+/** Get HQ division by regional office ID */
+export function getHQDivisionByRegionalOffice(regionalOfficeId: string): HQDivision | undefined {
+  return HQ_DIVISIONS.find(d => d.responsibleRegionalOffices.includes(regionalOfficeId));
 }

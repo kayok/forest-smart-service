@@ -1,0 +1,9 @@
+{
+  "query": "ALTER TABLE `users` MODIFY COLUMN `role` enum('citizen','officer','governor','committee','admin','RFD-SYS-ADMIN','RFD-HQ-RECEIVER','RFD-HQ-FOREST-INSPECTOR','RFD-HQ-AGENDA-OFFICER','RFD-HQ-FINANCE','RFD-HQ-PERMIT-ISSUER','RFD-HQ-PERMIT-APPROVER','RFD-REG-DIRECTOR','RFD-REG-RECEIVER','RFD-REG-FOREST-INSPECTOR','RFD-REG-PERMIT-ISSUER','RFD-FC-HEAD','RFD-FC-OFFICER','EXT-CITIZEN','EXT-BUSINESS-REP') NOT NULL DEFAULT 'citizen';",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute ALTER TABLE `users` MODIFY COLUMN `role` enum('citizen','officer','governor','committee','admin','RFD-SYS-ADMIN','RFD-HQ-RECEIVER','RFD-HQ-FOREST-INSPECTOR','RFD-HQ-AGENDA-OFFICER','RFD-HQ-FINANCE','RFD-HQ-PERMIT-ISSUER','RFD-HQ-PERMIT-APPROVER','RFD-REG-DIRECTOR','RFD-REG-RECEIVER','RFD-REG-FOREST-INSPECTOR','RFD-REG-PERMIT-ISSUER','RFD-FC-HEAD','RFD-FC-OFFICER','EXT-CITIZEN','EXT-BUSINESS-REP') NOT NULL DEFAULT 'citizen';",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 2256
+}

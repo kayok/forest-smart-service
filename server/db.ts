@@ -6,10 +6,10 @@ import {
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
   faqCategories, faqEntries, chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
-  documentComments, documentSignatures,
+  documentComments, documentSignatures, slaConfigs, slaTracking,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
-  type InsertDocumentSignature,
+  type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -324,6 +324,8 @@ export async function createUser(data: {
   province?: string;
   orgUnitCode?: string;
   regionCode?: string;
+  division?: string;
+  regionalOffice?: string;
   isCentralOfficer?: boolean;
 }) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
@@ -340,6 +342,8 @@ export async function createUser(data: {
     province: data.province || null,
     orgUnitCode: data.orgUnitCode || null,
     regionCode: data.regionCode || null,
+    division: data.division || null,
+    regionalOffice: data.regionalOffice || null,
     isCentralOfficer: data.isCentralOfficer || false,
     isActive: true,
     lastSignedIn: new Date(),
@@ -714,6 +718,16 @@ export async function updateUserCentralOfficer(userId: number, isCentralOfficer:
 export async function updateUserProvince(userId: number, province: string | null) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
   await db.update(users).set({ province }).where(eq(users.id, userId));
+}
+
+export async function updateUserDivision(userId: number, division: string | null) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(users).set({ division }).where(eq(users.id, userId));
+}
+
+export async function updateUserRegionalOffice(userId: number, regionalOffice: string | null) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(users).set({ regionalOffice }).where(eq(users.id, userId));
 }
 
 export async function getDashboardStatsFiltered(province?: string | null, isCentralOfficer?: boolean) {
@@ -2293,4 +2307,154 @@ export async function getDocumentSignatureHistory(applicationId: number) {
   return db.select().from(documentSignatures)
     .where(eq(documentSignatures.applicationId, applicationId))
     .orderBy(desc(documentSignatures.createdAt));
+}
+
+// =============================================
+// SLA Configuration & Tracking Helpers
+// =============================================
+
+export async function getAllSlaConfigs() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(slaConfigs).where(eq(slaConfigs.isActive, true));
+}
+
+export async function getSlaConfigByStep(workflowStep: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(slaConfigs)
+    .where(and(eq(slaConfigs.workflowStep, workflowStep), eq(slaConfigs.isActive, true)))
+    .limit(1);
+  return rows[0] || null;
+}
+
+export async function updateSlaConfig(id: number, data: Partial<InsertSlaConfig>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(slaConfigs).set(data).where(eq(slaConfigs.id, id));
+}
+
+export async function createSlaTracking(data: InsertSlaTracking) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.insert(slaTracking).values(data);
+  return result[0].insertId;
+}
+
+export async function getSlaTrackingByApplication(applicationId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(slaTracking)
+    .where(eq(slaTracking.applicationId, applicationId))
+    .orderBy(desc(slaTracking.startedAt));
+}
+
+export async function getActiveSlaByApplication(applicationId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(slaTracking)
+    .where(and(
+      eq(slaTracking.applicationId, applicationId),
+      sql`${slaTracking.status} IN ('on_track', 'warning', 'overdue')`
+    ))
+    .orderBy(desc(slaTracking.startedAt))
+    .limit(1);
+  return rows[0] || null;
+}
+
+export async function completeSlaTracking(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  const now = new Date();
+  await db.update(slaTracking).set({
+    completedAt: now,
+    status: "completed",
+  }).where(eq(slaTracking.id, id));
+}
+
+export async function updateSlaTrackingStatus(id: number, status: "on_track" | "warning" | "overdue" | "completed" | "paused", extra?: Partial<InsertSlaTracking>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(slaTracking).set({ status, ...extra }).where(eq(slaTracking.id, id));
+}
+
+export async function getOverdueSlaItems() {
+  const db = await getDb();
+  if (!db) return [];
+  const now = new Date();
+  return db.select().from(slaTracking)
+    .where(and(
+      sql`${slaTracking.status} IN ('on_track', 'warning')`,
+      sql`${slaTracking.dueAt} < ${now}`
+    ));
+}
+
+export async function getWarningSlaItems() {
+  const db = await getDb();
+  if (!db) return [];
+  const now = new Date();
+  return db.select({
+    tracking: slaTracking,
+    config: slaConfigs,
+  }).from(slaTracking)
+    .innerJoin(slaConfigs, eq(slaTracking.slaConfigId, slaConfigs.id))
+    .where(and(
+      sql`${slaTracking.status} IN ('on_track', 'warning')`,
+      sql`${slaTracking.completedAt} IS NULL`
+    ));
+}
+
+export async function getSlaStatsByRole(role: string) {
+  const db = await getDb();
+  if (!db) return { total: 0, onTrack: 0, warning: 0, overdue: 0, completed: 0 };
+  const rows = await db.select({
+    status: slaTracking.status,
+    count: sql<number>`COUNT(*)`,
+  }).from(slaTracking)
+    .where(eq(slaTracking.responsibleRole, role))
+    .groupBy(slaTracking.status);
+  
+  const stats = { total: 0, onTrack: 0, warning: 0, overdue: 0, completed: 0 };
+  for (const row of rows) {
+    const c = Number(row.count);
+    stats.total += c;
+    if (row.status === "on_track") stats.onTrack = c;
+    else if (row.status === "warning") stats.warning = c;
+    else if (row.status === "overdue") stats.overdue = c;
+    else if (row.status === "completed") stats.completed = c;
+  }
+  return stats;
+}
+
+export async function getSlaOverview() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    workflowStep: slaTracking.workflowStep,
+    responsibleRole: slaTracking.responsibleRole,
+    status: slaTracking.status,
+    count: sql<number>`COUNT(*)`,
+    avgDaysElapsed: sql<number>`AVG(DATEDIFF(COALESCE(${slaTracking.completedAt}, NOW()), ${slaTracking.startedAt}))`,
+  }).from(slaTracking)
+    .groupBy(slaTracking.workflowStep, slaTracking.responsibleRole, slaTracking.status);
+}
+
+export async function pauseSlaTracking(id: number, reason: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(slaTracking).set({
+    status: "paused",
+    pausedAt: new Date(),
+    pauseReason: reason,
+  }).where(eq(slaTracking.id, id));
+}
+
+export async function resumeSlaTracking(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(slaTracking).set({
+    status: "on_track",
+    pausedAt: null,
+    pauseReason: null,
+  }).where(eq(slaTracking.id, id));
 }

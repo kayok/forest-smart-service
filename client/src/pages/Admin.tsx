@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useState, useMemo, useCallback } from "react";
 import { toast } from "sonner";
-import { ROLE_CATALOG, getRoleLabel, getRoleColor, getRolesByTier, isOfficerRole, isAdminRole, ALL_ROLE_IDS, LEGACY_ROLE_IDS, type RoleTier } from "@shared/roles";
+import { ROLE_CATALOG, getRoleLabel, getRoleColor, getRolesByTier, isOfficerRole, isAdminRole, ALL_ROLE_IDS, LEGACY_ROLE_IDS, REGIONAL_OFFICES, HQ_DIVISIONS, type RoleTier } from "@shared/roles";
 import { RoleChangeRequestsPanel } from "@/components/RoleChangeRequestsPanel";
 
 const PROVINCES = [
@@ -40,10 +40,11 @@ const PROVINCES = [
 ];
 
 const TIER_LABELS: Record<RoleTier, { th: string; en: string; color: string }> = {
-  HQ: { th: "ส่วนกลาง", en: "Headquarters", color: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" },
-  Regional: { th: "ภูมิภาค", en: "Regional", color: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300" },
+  HQ: { th: "กรมป่าไม้ (ส่วนกลาง)", en: "Royal Forest Dept. (HQ)", color: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" },
+  Regional: { th: "สจป. (ภูมิภาค)", en: "Regional Office (สจป.)", color: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300" },
   Province: { th: "จังหวัด", en: "Province", color: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" },
-  External: { th: "ภายนอก", en: "External", color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" },
+  FieldCenter: { th: "ศูนย์ป่าไม้", en: "Forest Center", color: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" },
+  External: { th: "ประชาชน/นิติบุคคล", en: "Citizen/Business", color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" },
 };
 
 /** Build role options from ROLE_CATALOG */
@@ -53,7 +54,7 @@ const ROLE_OPTIONS = ALL_ROLE_IDS.map(id => {
 });
 
 /** Group roles by tier for the select dropdown */
-const ROLE_GROUPS = (["HQ", "Regional", "Province", "External"] as RoleTier[]).map(tier => ({
+const ROLE_GROUPS = (["HQ", "Regional", "FieldCenter", "External"] as RoleTier[]).map(tier => ({
   tier,
   roles: ROLE_OPTIONS.filter(r => r.tier === tier && !LEGACY_ROLE_IDS.includes(r.value)),
 }));
@@ -76,8 +77,8 @@ export default function Admin() {
   const [sortField, setSortField] = useState<string>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [addUserDialog, setAddUserDialog] = useState(false);
-  const [newUser, setNewUser] = useState({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false });
-  const resetNewUser = () => setNewUser({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false });
+  const [newUser, setNewUser] = useState({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false, division: "", regionalOffice: "" });
+  const resetNewUser = () => setNewUser({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false, division: "", regionalOffice: "" });
 
   // ─── Data ───
   const { data: users, isLoading: usersLoading, refetch: refetchUsers } = trpc.admin.users.useQuery();
@@ -112,6 +113,14 @@ export default function Admin() {
   });
   const updateOrgUnit = trpc.admin.updateUserOrgUnit.useMutation({
     onSuccess: () => { toast.success(isTh ? "อัปเดตหน่วยงานสำเร็จ" : "Org unit updated"); refetchUsers(); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const updateDivision = trpc.admin.updateDivision.useMutation({
+    onSuccess: () => { toast.success(isTh ? "อัปเดตฝ่ายสำเร็จ" : "Division updated"); refetchUsers(); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const updateRegionalOffice = trpc.admin.updateRegionalOffice.useMutation({
+    onSuccess: () => { toast.success(isTh ? "อัปเดตสจป.สำเร็จ" : "Regional office updated"); refetchUsers(); },
     onError: (e: any) => toast.error(e.message),
   });
   const createUserMut = trpc.admin.createUser.useMutation({
@@ -164,7 +173,7 @@ export default function Admin() {
   }, [users, search, roleFilter, tierFilter, provinceFilter, statusFilter, sortField, sortDir]);
 
   const stats = useMemo(() => {
-    if (!users) return { total: 0, active: 0, officers: 0, admins: 0, hq: 0, regional: 0, province: 0, external: 0 };
+    if (!users) return { total: 0, active: 0, officers: 0, admins: 0, hq: 0, regional: 0, fieldCenter: 0, province: 0, external: 0 };
     return {
       total: users.length,
       active: users.filter((u: any) => u.isActive !== false).length,
@@ -172,6 +181,7 @@ export default function Admin() {
       admins: users.filter((u: any) => isAdminRole(u.role)).length,
       hq: users.filter((u: any) => ROLE_CATALOG[u.role]?.tier === "HQ").length,
       regional: users.filter((u: any) => ROLE_CATALOG[u.role]?.tier === "Regional").length,
+      fieldCenter: users.filter((u: any) => ROLE_CATALOG[u.role]?.tier === "FieldCenter").length,
       province: users.filter((u: any) => ROLE_CATALOG[u.role]?.tier === "Province").length,
       external: users.filter((u: any) => ROLE_CATALOG[u.role]?.tier === "External").length,
     };
@@ -189,12 +199,13 @@ export default function Admin() {
   const handleExportUsers = useCallback(() => {
     if (!filteredUsers.length) return;
     const headers = isTh
-      ? ["ชื่อ", "อีเมล", "โทรศัพท์", "บทบาท", "ระดับ", "จังหวัด", "หน่วยงาน", "สถานะ", "เข้าสู่ระบบล่าสุด"]
-      : ["Name", "Email", "Phone", "Role", "Tier", "Province", "Org Unit", "Status", "Last Login"];
+      ? ["ชื่อ", "อีเมล", "โทรศัพท์", "บทบาท", "ระดับ", "ฝ่าย", "สจป.", "จังหวัด", "หน่วยงาน", "สถานะ", "เข้าสู่ระบบล่าสุด"]
+      : ["Name", "Email", "Phone", "Role", "Tier", "Division", "Regional Office", "Province", "Org Unit", "Status", "Last Login"];
     const rows = filteredUsers.map((u: any) => [
       u.name || "", u.email || "", u.phone || "",
       getRoleLabel(u.role, isTh ? "th" : "en"),
       ROLE_CATALOG[u.role]?.tier || "",
+      u.division || "", u.regionalOffice || "",
       u.province || "", u.orgUnitCode || "",
       u.isActive !== false ? (isTh ? "ใช้งาน" : "Active") : (isTh ? "ปิดใช้งาน" : "Inactive"),
       u.lastSignedIn ? new Date(u.lastSignedIn).toLocaleString(isTh ? "th-TH" : "en-US") : "",
@@ -242,6 +253,14 @@ export default function Admin() {
         regionCode: editDialog.newRegion || null,
       }));
     }
+    // Division
+    if ((editDialog.newDivision || "") !== (editDialog.division || "")) {
+      promises.push(updateDivision.mutateAsync({ userId: editDialog.id, division: editDialog.newDivision || null }));
+    }
+    // Regional Office
+    if ((editDialog.newRegionalOffice || "") !== (editDialog.regionalOffice || "")) {
+      promises.push(updateRegionalOffice.mutateAsync({ userId: editDialog.id, regionalOffice: editDialog.newRegionalOffice || null }));
+    }
     if (promises.length === 0) { setEditDialog(null); return; }
     try {
       await Promise.all(promises);
@@ -251,7 +270,7 @@ export default function Admin() {
     } catch { /* individual mutation error handlers show toast */ }
   };
 
-  const isSaving = updateRole.isPending || updateProvince.isPending || updateCentral.isPending || updateStatus.isPending || updateProfile.isPending || updateOrgUnit.isPending;
+  const isSaving = updateRole.isPending || updateProvince.isPending || updateCentral.isPending || updateStatus.isPending || updateProfile.isPending || updateOrgUnit.isPending || updateDivision.isPending || updateRegionalOffice.isPending;
 
   return (
     <div className="space-y-6">
@@ -270,7 +289,7 @@ export default function Admin() {
       </div>
 
       {/* ─── Stats Cards ─── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-3">
         {[
           { icon: Users, label: isTh ? "ผู้ใช้ทั้งหมด" : "Total", value: stats.total, color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-950/30" },
           { icon: CheckCircle2, label: isTh ? "ใช้งานอยู่" : "Active", value: stats.active, color: "text-green-600", bg: "bg-green-50 dark:bg-green-950/30" },
@@ -278,6 +297,7 @@ export default function Admin() {
           { icon: Key, label: isTh ? "ผู้ดูแลระบบ" : "Admins", value: stats.admins, color: "text-red-600", bg: "bg-red-50 dark:bg-red-950/30" },
           { icon: Building2, label: isTh ? "ส่วนกลาง" : "HQ", value: stats.hq, color: "text-red-600", bg: "bg-red-50 dark:bg-red-950/30" },
           { icon: Layers, label: isTh ? "ภูมิภาค" : "Regional", value: stats.regional, color: "text-purple-600", bg: "bg-purple-50 dark:bg-purple-950/30" },
+          { icon: Building, label: isTh ? "ศูนย์ป่าไม้" : "Field Center", value: stats.fieldCenter, color: "text-teal-600", bg: "bg-teal-50 dark:bg-teal-950/30" },
           { icon: MapPin, label: isTh ? "จังหวัด" : "Province", value: stats.province, color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-950/30" },
           { icon: Globe, label: isTh ? "ภายนอก" : "External", value: stats.external, color: "text-gray-600", bg: "bg-gray-50 dark:bg-gray-950/30" },
         ].map((s, i) => (
@@ -354,7 +374,7 @@ export default function Admin() {
                       <SelectTrigger className="h-9 bg-background"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">{isTh ? "ทุกระดับ" : "All Tiers"}</SelectItem>
-                        {(["HQ", "Regional", "Province", "External"] as RoleTier[]).map(t => (
+                        {(["HQ", "Regional", "FieldCenter", "Province", "External"] as RoleTier[]).map(t => (
                           <SelectItem key={t} value={t}>{isTh ? TIER_LABELS[t].th : TIER_LABELS[t].en}</SelectItem>
                         ))}
                       </SelectContent>
@@ -483,6 +503,18 @@ export default function Admin() {
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-col gap-0.5">
+                                {u.division && (
+                                  <span className="text-xs flex items-center gap-1">
+                                    <Building2 className="h-3 w-3 text-red-500 shrink-0" />
+                                    <span className="truncate max-w-[120px]">{u.division}</span>
+                                  </span>
+                                )}
+                                {u.regionalOffice && (
+                                  <span className="text-xs flex items-center gap-1">
+                                    <Layers className="h-3 w-3 text-purple-500 shrink-0" />
+                                    <span className="truncate max-w-[120px]">{u.regionalOffice}</span>
+                                  </span>
+                                )}
                                 {u.province && (
                                   <span className="text-xs flex items-center gap-1">
                                     <MapPin className="h-3 w-3 text-muted-foreground shrink-0" />
@@ -495,7 +527,7 @@ export default function Admin() {
                                     {u.orgUnitCode}
                                   </span>
                                 )}
-                                {!u.province && !u.orgUnitCode && <span className="text-muted-foreground text-sm">—</span>}
+                                {!u.province && !u.orgUnitCode && !u.division && !u.regionalOffice && <span className="text-muted-foreground text-sm">—</span>}
                               </div>
                             </TableCell>
                             <TableCell className="text-center">
@@ -525,14 +557,16 @@ export default function Admin() {
                                           newProvince: u.province || "",
                                           newIsCentral: u.isCentralOfficer || false,
                                           newIsActive: u.isActive !== false,
-                                          newName: u.name || "",
-                                          newEmail: u.email || "",
-                                          newPhone: u.phone || "",
-                                          newDepartment: u.department || "",
-                                          newPosition: u.position || "",
-                                          newOrgUnit: u.orgUnitCode || "",
-                                          newRegion: u.regionCode || "",
-                                        })}>
+                          newName: u.name || "",
+                          newEmail: u.email || "",
+                          newPhone: u.phone || "",
+                          newDepartment: u.department || "",
+                          newPosition: u.position || "",
+                          newOrgUnit: u.orgUnitCode || "",
+                          newRegion: u.regionCode || "",
+                          newDivision: u.division || "",
+                          newRegionalOffice: u.regionalOffice || "",
+                        })}>
                                         <Pencil className="h-3.5 w-3.5" />
                                       </Button>
                                     </TooltipTrigger>
@@ -575,7 +609,7 @@ export default function Admin() {
 
         {/* ═══ Roles & Permissions Tab ═══ */}
         <TabsContent value="roles" className="space-y-4 mt-4">
-          {(["HQ", "Regional", "Province", "External"] as RoleTier[]).map(tier => {
+          {(["HQ", "Regional", "FieldCenter", "Province", "External"] as RoleTier[]).map(tier => {
             const tierRoles = getRolesByTier(tier);
             const tierLabel = TIER_LABELS[tier];
             return (
@@ -816,6 +850,40 @@ export default function Admin() {
                   </div>
                 )}
               </div>
+
+              {/* Division (HQ) */}
+              {ROLE_CATALOG[editDialog.newRole]?.tier === "HQ" && (
+                <div>
+                  <label className="text-sm font-medium mb-2 flex items-center gap-1.5">
+                    <Building2 className="h-4 w-4 text-red-600" />
+                    {isTh ? "ฝ่าย (ส่วนกลาง)" : "Division (HQ)"}
+                  </label>
+                  <Select value={editDialog.newDivision || "none"} onValueChange={(v) => setEditDialog({ ...editDialog, newDivision: v === "none" ? "" : v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{isTh ? "ไม่ระบุ" : "Not assigned"}</SelectItem>
+                      {HQ_DIVISIONS.map(d => <SelectItem key={d.id} value={d.id}>{isTh ? d.nameTh : d.nameEn}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Regional Office (สจป.) */}
+              {(ROLE_CATALOG[editDialog.newRole]?.tier === "Regional" || ROLE_CATALOG[editDialog.newRole]?.tier === "FieldCenter") && (
+                <div>
+                  <label className="text-sm font-medium mb-2 flex items-center gap-1.5">
+                    <Layers className="h-4 w-4 text-purple-600" />
+                    {isTh ? "สำนักจัดการทรัพยากรป่าไม้ (สจป.)" : "Regional Office (สจป.)"}
+                  </label>
+                  <Select value={editDialog.newRegionalOffice || "none"} onValueChange={(v) => setEditDialog({ ...editDialog, newRegionalOffice: v === "none" ? "" : v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{isTh ? "ไม่ระบุ" : "Not assigned"}</SelectItem>
+                      {REGIONAL_OFFICES.map(r => <SelectItem key={r.id} value={r.id}>{isTh ? r.nameTh : r.nameEn}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               {/* Province */}
               <div>
@@ -1078,7 +1146,7 @@ export default function Admin() {
                   <Select value={newUser.role} onValueChange={(v) => setNewUser({ ...newUser, role: v })}>
                     <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {(["HQ", "Regional", "Province", "External"] as RoleTier[]).map(tier => (
+                      {(["HQ", "Regional", "FieldCenter", "Province", "External"] as RoleTier[]).map(tier => (
                         <div key={tier}>
                           <div className="px-2 py-1 text-xs font-bold text-muted-foreground bg-muted/50">{TIER_LABELS[tier][isTh ? "th" : "en"]}</div>
                           {getRolesByTier(tier).map(r => (
@@ -1094,6 +1162,32 @@ export default function Admin() {
                     </SelectContent>
                   </Select>
                 </div>
+                {/* Division (HQ roles) */}
+                {ROLE_CATALOG[newUser.role]?.tier === "HQ" && (
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ฝ่าย (ส่วนกลาง)" : "Division (HQ)"}</label>
+                    <Select value={newUser.division || "none"} onValueChange={(v) => setNewUser({ ...newUser, division: v === "none" ? "" : v })}>
+                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{isTh ? "-- ไม่ระบุ --" : "-- None --"}</SelectItem>
+                        {HQ_DIVISIONS.map(d => <SelectItem key={d.id} value={d.id}>{isTh ? d.nameTh : d.nameEn}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {/* Regional Office (สจป.) */}
+                {(ROLE_CATALOG[newUser.role]?.tier === "Regional" || ROLE_CATALOG[newUser.role]?.tier === "FieldCenter") && (
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "สำนักจัดการทรัพยากรป่าไม้ (สจป.)" : "Regional Office (สจป.)"}</label>
+                    <Select value={newUser.regionalOffice || "none"} onValueChange={(v) => setNewUser({ ...newUser, regionalOffice: v === "none" ? "" : v })}>
+                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{isTh ? "-- ไม่ระบุ --" : "-- None --"}</SelectItem>
+                        {REGIONAL_OFFICES.map(r => <SelectItem key={r.id} value={r.id}>{isTh ? r.nameTh : r.nameEn}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "หน่วยงาน" : "Department"}</label>
                   <Input value={newUser.department} onChange={(e) => setNewUser({ ...newUser, department: e.target.value })} className="h-9" />
@@ -1143,6 +1237,8 @@ export default function Admin() {
                 province: newUser.province || undefined,
                 orgUnitCode: newUser.orgUnitCode || undefined,
                 regionCode: newUser.regionCode || undefined,
+                division: newUser.division || undefined,
+                regionalOffice: newUser.regionalOffice || undefined,
                 isCentralOfficer: newUser.isCentralOfficer,
               })}
               disabled={!newUser.name || createUserMut.isPending}

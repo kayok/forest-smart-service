@@ -27,8 +27,8 @@ const requireUser = t.middleware(async opts => {
 
 export const protectedProcedure = t.procedure.use(requireUser);
 
-/** Admin roles that can access admin procedures (IAM SRS v2.1) */
-const ADMIN_ROLES = ['admin', 'RFD-SYS-ADMIN', 'RFD-IAM-ADMIN', 'RFD-SEC-ADMIN', 'RFD-OPS-ADMIN'];
+/** Admin roles that can access admin procedures */
+const ADMIN_ROLES = ['admin', 'RFD-SYS-ADMIN'];
 
 export const adminProcedure = t.procedure.use(
   t.middleware(async opts => {

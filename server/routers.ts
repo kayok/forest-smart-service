@@ -23,7 +23,7 @@ import {
   getExecutiveKPIs, getTopOfficers, getYearlyComparison, getSLACompliance,
   getUserProfile, updateUserProfile, getUserLoginHistory, getUserActivityStats,
   getAllApplicationsFiltered, getDistinctProvinces,
-  updateUserCentralOfficer, updateUserProvince, getDashboardStatsFiltered,
+  updateUserCentralOfficer, updateUserProvince, updateUserDivision, updateUserRegionalOffice, getDashboardStatsFiltered,
   getApplicationsByServiceTypeFiltered, getMonthlyTrendFiltered,
   getReportsByStatusFiltered, getReportsByProvinceFiltered, getServiceByProvinceFiltered,
   getNotificationPreferences, upsertNotificationPreferences,
@@ -63,6 +63,10 @@ import {
   getUnresolvedComments, getUnresolvedCommentStats,
   createDocumentSignature, getDocumentSignatureByApplication, getDocumentSignatureByVerificationCode,
   revokeDocumentSignature, getDocumentSignatureHistory,
+  getAllSlaConfigs, getSlaConfigByStep, updateSlaConfig,
+  createSlaTracking, getSlaTrackingByApplication, getActiveSlaByApplication,
+  completeSlaTracking, updateSlaTrackingStatus, getOverdueSlaItems, getWarningSlaItems,
+  getSlaStatsByRole, getSlaOverview, pauseSlaTracking, resumeSlaTracking,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -290,6 +294,31 @@ export const appRouter = router({
         action: "update_status", resource: "application", resourceId: input.id.toString(),
         details: { newStatus: input.status, comments: input.comments },
       });
+
+      // ─── Auto SLA Tracking ───
+      try {
+        // Complete any active SLA for this application
+        const activeSla = await getActiveSlaByApplication(input.id);
+        if (activeSla) {
+          await completeSlaTracking(activeSla.id);
+        }
+        // Start new SLA tracking for the new status
+        const slaConfig = await getSlaConfigByStep(input.status);
+        if (slaConfig) {
+          const now = new Date();
+          const dueAt = new Date(now.getTime() + slaConfig.slaDays * 24 * 60 * 60 * 1000);
+          await createSlaTracking({
+            applicationId: input.id,
+            workflowStep: input.status,
+            responsibleRole: slaConfig.responsibleRole,
+            startedAt: now,
+            dueAt,
+            status: "on_track",
+            slaConfigId: slaConfig.id,
+          });
+        }
+      } catch (e) { console.warn("[SLA Auto-Track] Failed:", e); }
+
       return result;
     }),
 
@@ -1044,6 +1073,8 @@ export const appRouter = router({
       province: z.string().optional(),
       orgUnitCode: z.string().optional(),
       regionCode: z.string().optional(),
+      division: z.string().optional(),
+      regionalOffice: z.string().optional(),
       isCentralOfficer: z.boolean().optional(),
     })).mutation(async ({ ctx, input }) => {
       const newUser = await createUser(input);
@@ -1095,6 +1126,28 @@ export const appRouter = router({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
         action: "update_province", resource: "user", resourceId: input.userId.toString(),
         details: { province: input.province },
+      });
+      return { success: true };
+    }),
+    updateDivision: adminProcedure.input(z.object({
+      userId: z.number(), division: z.string().nullable(),
+    })).mutation(async ({ ctx, input }) => {
+      await updateUserDivision(input.userId, input.division);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_division", resource: "user", resourceId: input.userId.toString(),
+        details: { division: input.division },
+      });
+      return { success: true };
+    }),
+    updateRegionalOffice: adminProcedure.input(z.object({
+      userId: z.number(), regionalOffice: z.string().nullable(),
+    })).mutation(async ({ ctx, input }) => {
+      await updateUserRegionalOffice(input.userId, input.regionalOffice);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_regional_office", resource: "user", resourceId: input.userId.toString(),
+        details: { regionalOffice: input.regionalOffice },
       });
       return { success: true };
     }),
@@ -2817,6 +2870,226 @@ export const appRouter = router({
       });
 
       return { url, fileName: `${app.applicationNumber}-report.pdf` };
+    }),
+  }),
+
+  // =============================================
+  // SLA Configuration & Tracking Router
+  // =============================================
+  sla: router({
+    // Get all SLA configurations
+    getConfigs: protectedProcedure.query(async () => {
+      return getAllSlaConfigs();
+    }),
+
+    // Get SLA config for a specific workflow step
+    getConfigByStep: protectedProcedure
+      .input(z.object({ workflowStep: z.string() }))
+      .query(async ({ input }) => {
+        return getSlaConfigByStep(input.workflowStep);
+      }),
+
+    // Update SLA config (admin only)
+    updateConfig: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        slaDays: z.number().min(1).optional(),
+        warningDays: z.number().min(1).optional(),
+        criticalDays: z.number().min(1).optional(),
+        escalationRole: z.string().optional(),
+        isActive: z.boolean().optional(),
+        description: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { id, ...data } = input;
+        await updateSlaConfig(id, data);
+        await createAuditLog({
+          action: "sla_config_updated",
+          resource: "sla_config",
+          resourceId: id.toString(),
+          userId: ctx.user.id,
+          userName: ctx.user.name || "Unknown",
+          details: JSON.stringify(data),
+        });
+        return { success: true };
+      }),
+
+    // Start SLA tracking for an application step
+    startTracking: protectedProcedure
+      .input(z.object({
+        applicationId: z.number(),
+        workflowStep: z.string(),
+        responsibleUserId: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const config = await getSlaConfigByStep(input.workflowStep);
+        if (!config) throw new TRPCError({ code: "NOT_FOUND", message: "SLA config not found for step" });
+
+        // Complete any existing active SLA for this application
+        const activeSla = await getActiveSlaByApplication(input.applicationId);
+        if (activeSla) {
+          await completeSlaTracking(activeSla.id);
+        }
+
+        const now = new Date();
+        const dueAt = new Date(now.getTime() + config.slaDays * 24 * 60 * 60 * 1000);
+
+        const id = await createSlaTracking({
+          applicationId: input.applicationId,
+          slaConfigId: config.id,
+          workflowStep: input.workflowStep,
+          responsibleUserId: input.responsibleUserId || null,
+          responsibleRole: config.responsibleRole,
+          startedAt: now,
+          dueAt,
+          status: "on_track",
+          daysRemaining: config.slaDays,
+        });
+
+        return { id, dueAt, slaDays: config.slaDays };
+      }),
+
+    // Complete SLA tracking for an application
+    completeTracking: protectedProcedure
+      .input(z.object({ applicationId: z.number() }))
+      .mutation(async ({ input }) => {
+        const activeSla = await getActiveSlaByApplication(input.applicationId);
+        if (activeSla) {
+          await completeSlaTracking(activeSla.id);
+        }
+        return { success: true };
+      }),
+
+    // Get SLA tracking history for an application
+    getByApplication: protectedProcedure
+      .input(z.object({ applicationId: z.number() }))
+      .query(async ({ input }) => {
+        return getSlaTrackingByApplication(input.applicationId);
+      }),
+
+    // Get active SLA for an application
+    getActive: protectedProcedure
+      .input(z.object({ applicationId: z.number() }))
+      .query(async ({ input }) => {
+        return getActiveSlaByApplication(input.applicationId);
+      }),
+
+    // Get SLA overview dashboard data
+    getOverview: protectedProcedure.query(async () => {
+      return getSlaOverview();
+    }),
+
+    // Get SLA stats by role
+    getStatsByRole: protectedProcedure
+      .input(z.object({ role: z.string() }))
+      .query(async ({ input }) => {
+        return getSlaStatsByRole(input.role);
+      }),
+
+    // Get items needing attention (warning + overdue)
+    getAlerts: protectedProcedure.query(async () => {
+      const items = await getWarningSlaItems();
+      const now = new Date();
+      return items.map(item => {
+        const daysElapsed = Math.floor((now.getTime() - new Date(item.tracking.startedAt).getTime()) / (1000 * 60 * 60 * 24));
+        const daysRemaining = Math.floor((new Date(item.tracking.dueAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        const warningThreshold = item.config.slaDays - item.config.warningDays;
+        let computedStatus: "on_track" | "warning" | "overdue" = "on_track";
+        if (daysRemaining < 0) computedStatus = "overdue";
+        else if (daysElapsed >= warningThreshold) computedStatus = "warning";
+        return {
+          ...item.tracking,
+          config: item.config,
+          daysElapsed,
+          daysRemaining,
+          computedStatus,
+        };
+      });
+    }),
+
+    // Pause SLA tracking
+    pause: adminProcedure
+      .input(z.object({ id: z.number(), reason: z.string() }))
+      .mutation(async ({ input, ctx }) => {
+        await pauseSlaTracking(input.id, input.reason);
+        await createAuditLog({
+          action: "sla_paused",
+          resource: "sla_tracking",
+          resourceId: input.id.toString(),
+          userId: ctx.user.id,
+          userName: ctx.user.name || "Unknown",
+          details: JSON.stringify({ reason: input.reason }),
+        });
+        return { success: true };
+      }),
+
+    // Resume SLA tracking
+    resume: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input, ctx }) => {
+        await resumeSlaTracking(input.id);
+        await createAuditLog({
+          action: "sla_resumed",
+          resource: "sla_tracking",
+          resourceId: input.id.toString(),
+          userId: ctx.user.id,
+          userName: ctx.user.name || "Unknown",
+        });
+        return { success: true };
+      }),
+
+    // Check and update SLA statuses (called periodically or on demand)
+    refreshStatuses: protectedProcedure.mutation(async () => {
+      const items = await getWarningSlaItems();
+      const now = new Date();
+      let updated = 0;
+      const notifications: Array<{ trackingId: number; type: string; applicationId: number; role: string }> = [];
+
+      for (const item of items) {
+        const daysElapsed = Math.floor((now.getTime() - new Date(item.tracking.startedAt).getTime()) / (1000 * 60 * 60 * 24));
+        const daysRemaining = Math.floor((new Date(item.tracking.dueAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        const warningThreshold = item.config.slaDays - item.config.warningDays;
+        const criticalThreshold = item.config.slaDays - item.config.criticalDays;
+
+        let newStatus: "on_track" | "warning" | "overdue" = "on_track";
+        if (daysRemaining < 0) newStatus = "overdue";
+        else if (daysElapsed >= criticalThreshold) newStatus = "warning";
+
+        if (newStatus !== item.tracking.status) {
+          await updateSlaTrackingStatus(item.tracking.id, newStatus, {
+            daysElapsed,
+            daysRemaining: Math.max(0, daysRemaining),
+          });
+          updated++;
+
+          if (newStatus === "warning" && !item.tracking.notifiedWarning) {
+            notifications.push({ trackingId: item.tracking.id, type: "warning", applicationId: item.tracking.applicationId, role: item.tracking.responsibleRole });
+            await updateSlaTrackingStatus(item.tracking.id, newStatus, { notifiedWarning: true });
+          }
+          if (newStatus === "overdue" && !item.tracking.notifiedOverdue) {
+            notifications.push({ trackingId: item.tracking.id, type: "overdue", applicationId: item.tracking.applicationId, role: item.tracking.responsibleRole });
+            await updateSlaTrackingStatus(item.tracking.id, newStatus, { notifiedOverdue: true });
+          }
+        }
+      }
+
+      // Send notifications for SLA alerts
+      for (const n of notifications) {
+        const admins = await getAdminAndSupervisorIds();
+        for (const admin of admins) {
+          await createNotification({
+            userId: admin.id,
+            titleTh: n.type === "overdue" ? "SLA เกินกำหนด" : "SLA ใกล้ครบกำหนด",
+            titleEn: n.type === "overdue" ? "SLA Overdue" : "SLA Warning",
+            messageTh: `คำขอ #${n.applicationId} ขั้นตอน ${n.role} ${n.type === "overdue" ? "เกินกำหนด SLA แล้ว" : "ใกล้ครบกำหนด SLA"}`,
+            messageEn: `Application #${n.applicationId} step ${n.role} is ${n.type === "overdue" ? "overdue" : "approaching deadline"}`,
+            type: n.type === "overdue" ? "sla_overdue" : "sla_warning",
+            relatedApplicationId: n.applicationId,
+          });
+        }
+      }
+
+      return { updated, notificationsSent: notifications.length };
     }),
   }),
 });

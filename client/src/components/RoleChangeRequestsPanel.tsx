@@ -14,8 +14,9 @@ import { getRoleLabel, getRoleColor, ROLE_CATALOG, getRolesByTier, type RoleTier
 
 const TIER_LABELS: Record<RoleTier, { th: string; en: string }> = {
   HQ: { th: "ส่วนกลาง", en: "Headquarters" },
-  Regional: { th: "ภูมิภาค", en: "Regional" },
+  Regional: { th: "ภูมิภาค (สจป.)", en: "Regional (สจป.)" },
   Province: { th: "จังหวัด", en: "Province" },
+  FieldCenter: { th: "ศูนย์ป่าไม้", en: "Forest Center" },
   External: { th: "ภายนอก", en: "External" },
 };
 
@@ -245,7 +246,7 @@ export function RoleChangeRequestsPanel({ isTh }: { isTh: boolean }) {
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none" disabled>{isTh ? "-- เลือก --" : "-- Select --"}</SelectItem>
-                  {(["HQ", "Regional", "Province", "External"] as RoleTier[]).map(tier => (
+                  {(["HQ", "Regional", "Province", "FieldCenter", "External"] as RoleTier[]).map(tier => (
                     <div key={tier}>
                       <div className="px-2 py-1 text-xs font-bold text-muted-foreground bg-muted/50">{TIER_LABELS[tier][isTh ? "th" : "en"]}</div>
                       {getRolesByTier(tier).map(r => (

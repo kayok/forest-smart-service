@@ -155,6 +155,20 @@
       "when": 1771597644635,
       "tag": "0021_fast_blink",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "5",
+      "when": 1771644207657,
+      "tag": "0022_supreme_warhawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1771645748428,
+      "tag": "0023_spotty_spitfire",
+      "breakpoints": true
     }
   ]
 }

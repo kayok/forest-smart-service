@@ -1,5 +1,5 @@
-// Seed Data Script for Forest Smart Service Platform (v3)
-// Covers ALL 29 tables in the current schema
+// Forest Smart Service - Seed Data Script v4
+// Aligned with PDF structure: HQ (5 types), Regional (3 types), FieldCenter, External
 // Run: node seed-data.mjs
 import mysql from "mysql2/promise";
 
@@ -7,7 +7,7 @@ const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) { console.error("DATABASE_URL not set"); process.exit(1); }
 
 const conn = await mysql.createConnection(DATABASE_URL);
-console.log("🌿 Forest Smart Service - Seed Data Script v3");
+console.log("🌿 Forest Smart Service - Seed Data Script v4");
 console.log("==============================================\n");
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -54,76 +54,254 @@ const randName = () => `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`;
 const randPhone = () => `0${randInt(6,9)}${padNum(randInt(0,99999999),8)}`;
 const randCitizenId = () => `${randInt(1,5)}${padNum(randInt(0,9999999999),10)}${randInt(0,9)}${randInt(0,9)}`;
 
+// ═══════════════════════════════════════════════════════════════
+// Regional Office → Province Mapping (ตาม PDF)
+// ═══════════════════════════════════════════════════════════════
+const REG_PROVINCE_MAP = {
+  "สจป.1": { name: "สจป.ที่ 1 (เชียงใหม่)", provinces: ["เชียงใหม่","ลำพูน","แม่ฮ่องสอน"], orgCode: "REG-01" },
+  "สจป.3": { name: "สจป.ที่ 3 (ลำปาง)", provinces: ["ลำปาง","สุโขทัย","อุตรดิตถ์","แพร่","น่าน"], orgCode: "REG-03" },
+  "สจป.4": { name: "สจป.ที่ 4 (ตาก)", provinces: ["ตาก","อุทัยธานี","กำแพงเพชร","พิษณุโลก","เพชรบูรณ์"], orgCode: "REG-04" },
+  "สจป.7": { name: "สจป.ที่ 7 (ขอนแก่น)", provinces: ["ขอนแก่น","มหาสารคาม","กาฬสินธุ์","ร้อยเอ็ด"], orgCode: "REG-07" },
+  "สจป.8": { name: "สจป.ที่ 8 (นครราชสีมา)", provinces: ["นครราชสีมา","สุรินทร์","บุรีรัมย์","ชัยภูมิ"], orgCode: "REG-08" },
+  "สจป.6": { name: "สจป.ที่ 6 (อุดรธานี)", provinces: ["อุดรธานี","เลย","หนองบัวลำภู","หนองคาย"], orgCode: "REG-06" },
+  "สจป.10": { name: "สจป.ที่ 10 (ราชบุรี)", provinces: ["ราชบุรี","กาญจนบุรี","นครปฐม","สุพรรณบุรี"], orgCode: "REG-10" },
+  "สจป.11": { name: "สจป.ที่ 11 (สุราษฎร์ธานี)", provinces: ["สุราษฎร์ธานี","ชุมพร","ระนอง"], orgCode: "REG-11" },
+  "สจป.12": { name: "สจป.ที่ 12 (นครศรีธรรมราช)", provinces: ["นครศรีธรรมราช","ตรัง","พัทลุง","กระบี่"], orgCode: "REG-12" },
+  "สจป.13": { name: "สจป.ที่ 13 (สงขลา)", provinces: ["สงขลา","ยะลา","ปัตตานี","นราธิวาส"], orgCode: "REG-13" },
+  "สจป.9": { name: "สจป.ที่ 9 (ชลบุรี)", provinces: ["ชลบุรี","ระยอง","จันทบุรี","ตราด"], orgCode: "REG-09" },
+};
+
+// HQ Division Mapping (ตาม PDF)
+const HQ_DIV_MAP = {
+  "DIV-ADMIN": { name: "ฝ่ายบริหารทั่วไป", regOffices: [] },
+  "DIV-NORTH": { name: "ฝ่ายอนุญาตฯ ภาคเหนือ", regOffices: ["สจป.1","สจป.2","สจป.3","สจป.4"] },
+  "DIV-CENTRAL": { name: "ฝ่ายอนุญาตฯ ภาคกลาง", regOffices: ["สจป.5","สจป.9","สจป.10"] },
+  "DIV-NORTHEAST": { name: "ฝ่ายอนุญาตฯ ภาคตะวันออกเฉียงเหนือ", regOffices: ["สจป.6","สจป.7","สจป.8"] },
+  "DIV-SOUTH": { name: "ฝ่ายอนุญาตฯ ภาคใต้", regOffices: ["สจป.11","สจป.12","สจป.13"] },
+};
+
 // ===== 1. SEED USERS =====
 console.log("👤 Creating seed users...");
 const seedUsers = [];
 
-// 10 Citizens
+// --- 10 Citizens (External) ---
 for (let i = 1; i <= 10; i++) {
-  seedUsers.push({ openId:`seed_citizen_${padNum(i,3)}`, name:randName(), email:`citizen${i}@forest-demo.th`, phone:randPhone(), citizenId:randCitizenId(), role:"citizen", department:null, position:null, province:PROVINCES[i%PROVINCES.length], orgUnitCode:null, regionCode:null, isCentralOfficer:false, isActive:true, preferredLanguage:"th" });
+  seedUsers.push({
+    openId: `seed_citizen_${padNum(i,3)}`,
+    name: randName(),
+    email: `citizen${i}@forest-demo.th`,
+    phone: randPhone(),
+    citizenId: randCitizenId(),
+    role: i <= 8 ? "EXT-CITIZEN" : "EXT-BUSINESS-REP",
+    department: null,
+    position: null,
+    province: PROVINCES[i % PROVINCES.length],
+    orgUnitCode: null,
+    regionCode: null,
+    division: null,
+    regionalOffice: null,
+    isCentralOfficer: false,
+    isActive: true,
+    preferredLanguage: "th"
+  });
 }
 
-// 8 Provincial Officers with specific roles
-const offProv = ["เชียงใหม่","ลำปาง","ขอนแก่น","นครราชสีมา","สุราษฎร์ธานี","สงขลา","กาญจนบุรี","เพชรบูรณ์"];
-const offRoles = ["RFD-PROV-PERMIT-RECEIVER","RFD-PROV-PERMIT-APPROVER","RFD-PROV-INSPECTOR","RFD-PROV-LAND-REVIEWER","RFD-PROV-PERMIT-RECEIVER","RFD-PROV-PERMIT-APPROVER","RFD-PROV-INSPECTOR","RFD-PROV-LEGAL"];
-const offPos = ["นักวิชาการป่าไม้ชำนาญการ","นักวิชาการป่าไม้ปฏิบัติการ","เจ้าพนักงานป่าไม้ชำนาญงาน","นักวิชาการป่าไม้ชำนาญการพิเศษ"];
-const offOrgUnits = ["PROV-CM","PROV-LP","PROV-KK","PROV-NM","PROV-SNI","PROV-SK","PROV-KRI","PROV-PNB"];
-const offRegions = ["REG-01","REG-01","REG-06","REG-05","REG-11","REG-12","REG-10","REG-07"];
-for (let i = 0; i < 8; i++) {
-  seedUsers.push({ openId:`seed_officer_${padNum(i+1,3)}`, name:randName(), email:`officer${i+1}@forest-demo.th`, phone:randPhone(), citizenId:randCitizenId(), role:offRoles[i], department:"กรมป่าไม้", position:pick(offPos), province:offProv[i], orgUnitCode:offOrgUnits[i], regionCode:offRegions[i], isCentralOfficer:false, isActive:true, preferredLanguage:"th" });
+// --- HQ Officers (กรมป่าไม้ ส่วนกลาง) ---
+// 1 System Admin
+seedUsers.push({
+  openId: "seed_admin_001",
+  name: "ผู้ดูแลระบบ (Demo)",
+  email: "admin@forest-demo.th",
+  phone: randPhone(),
+  citizenId: randCitizenId(),
+  role: "RFD-SYS-ADMIN",
+  department: "ศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร",
+  position: "ผู้ดูแลระบบ",
+  province: "กรุงเทพมหานคร",
+  orgUnitCode: "HQ-ICT",
+  regionCode: null,
+  division: "DIV-ADMIN",
+  regionalOffice: null,
+  isCentralOfficer: true,
+  isActive: true,
+  preferredLanguage: "th"
+});
+
+// 5 HQ Operational Officers (1 per type, ตาม PDF หน้า 6)
+const hqOfficerTypes = [
+  { role: "RFD-HQ-RECEIVER", position: "นักวิชาการป่าไม้ชำนาญการ", division: "DIV-NORTH" },
+  { role: "RFD-HQ-FOREST-INSPECTOR", position: "นักวิชาการป่าไม้ชำนาญการพิเศษ", division: "DIV-NORTHEAST" },
+  { role: "RFD-HQ-AGENDA-OFFICER", position: "นักวิชาการป่าไม้ชำนาญการ", division: "DIV-CENTRAL" },
+  { role: "RFD-HQ-FINANCE", position: "นักวิชาการเงินและบัญชีชำนาญการ", division: "DIV-ADMIN" },
+  { role: "RFD-HQ-PERMIT-ISSUER", position: "นักวิชาการป่าไม้ชำนาญการพิเศษ", division: "DIV-SOUTH" },
+];
+for (let i = 0; i < hqOfficerTypes.length; i++) {
+  const t = hqOfficerTypes[i];
+  seedUsers.push({
+    openId: `seed_hq_officer_${padNum(i+1,3)}`,
+    name: randName(),
+    email: `hq-officer${i+1}@forest-demo.th`,
+    phone: randPhone(),
+    citizenId: randCitizenId(),
+    role: t.role,
+    department: "สำนักจัดการที่ดินป่าไม้",
+    position: t.position,
+    province: "กรุงเทพมหานคร",
+    orgUnitCode: "HQ-PERMIT",
+    regionCode: null,
+    division: t.division,
+    regionalOffice: null,
+    isCentralOfficer: true,
+    isActive: true,
+    preferredLanguage: "th"
+  });
 }
 
-// 2 Regional supervisors
-for (let i = 0; i < 2; i++) {
-  seedUsers.push({ openId:`seed_regsup_${padNum(i+1,3)}`, name:randName(), email:`regsup${i+1}@forest-demo.th`, phone:randPhone(), citizenId:randCitizenId(), role:"RFD-REG-PERMIT-SUPERVISOR", department:"สำนักจัดการทรัพยากรป่าไม้", position:"ผู้อำนวยการส่วนอนุญาตใช้ประโยชน์", province:["เชียงใหม่","ขอนแก่น"][i], orgUnitCode:["REG-01","REG-06"][i], regionCode:["REG-01","REG-06"][i], isCentralOfficer:false, isActive:true, preferredLanguage:"th" });
-}
-
-// 2 Central Officers (HQ)
+// 2 HQ Approvers/Committee
 for (let i = 1; i <= 2; i++) {
-  seedUsers.push({ openId:`seed_central_${padNum(i,3)}`, name:randName(), email:`central${i}@forest-demo.th`, phone:randPhone(), citizenId:randCitizenId(), role:["RFD-HQ-PERMIT-APPROVER","RFD-HQ-LAND-POLICY"][i-1], department:"กรมป่าไม้ (ส่วนกลาง)", position:pick(["ผู้อำนวยการส่วนอนุญาตใช้ประโยชน์พื้นที่ป่าไม้","หัวหน้ากลุ่มงานพิจารณาคำขอ"]), province:"กรุงเทพมหานคร", orgUnitCode:"HQ-PERMIT", regionCode:null, isCentralOfficer:true, isActive:true, preferredLanguage:"th" });
+  seedUsers.push({
+    openId: `seed_hq_approver_${padNum(i,3)}`,
+    name: randName(),
+    email: `hq-approver${i}@forest-demo.th`,
+    phone: randPhone(),
+    citizenId: randCitizenId(),
+    role: "RFD-HQ-PERMIT-APPROVER",
+    department: "สำนักจัดการที่ดินป่าไม้",
+    position: pick(["ผู้อำนวยการส่วนอนุญาตใช้ประโยชน์พื้นที่ป่าไม้", "หัวหน้ากลุ่มงานพิจารณาคำขอ"]),
+    province: "กรุงเทพมหานคร",
+    orgUnitCode: "HQ-PERMIT",
+    regionCode: null,
+    division: ["DIV-NORTH", "DIV-SOUTH"][i-1],
+    regionalOffice: null,
+    isCentralOfficer: true,
+    isActive: true,
+    preferredLanguage: "th"
+  });
 }
 
-// 2 Governors (Regional Directors)
-for (let i = 0; i < 2; i++) {
-  seedUsers.push({ openId:`seed_governor_${padNum(i+1,3)}`, name:randName(), email:`governor${i+1}@forest-demo.th`, phone:randPhone(), citizenId:randCitizenId(), role:"RFD-REG-DIRECTOR", department:"สำนักจัดการทรัพยากรป่าไม้", position:"ผู้อำนวยการสำนักจัดการทรัพยากรป่าไม้", province:["เชียงใหม่","ขอนแก่น"][i], orgUnitCode:["REG-01","REG-06"][i], regionCode:["REG-01","REG-06"][i], isCentralOfficer:false, isActive:true, preferredLanguage:"th" });
+// --- Regional Officers (สจป.) ---
+// 4 Regional Directors (ผอ.สจป.)
+const regDirectorOffices = ["สจป.1", "สจป.7", "สจป.11", "สจป.13"];
+for (let i = 0; i < regDirectorOffices.length; i++) {
+  const regId = regDirectorOffices[i];
+  const reg = REG_PROVINCE_MAP[regId];
+  seedUsers.push({
+    openId: `seed_reg_director_${padNum(i+1,3)}`,
+    name: randName(),
+    email: `reg-director${i+1}@forest-demo.th`,
+    phone: randPhone(),
+    citizenId: randCitizenId(),
+    role: "RFD-REG-DIRECTOR",
+    department: `สำนักจัดการทรัพยากรป่าไม้`,
+    position: "ผู้อำนวยการสำนักจัดการทรัพยากรป่าไม้",
+    province: reg.provinces[0],
+    orgUnitCode: reg.orgCode,
+    regionCode: reg.orgCode,
+    division: null,
+    regionalOffice: regId,
+    isCentralOfficer: false,
+    isActive: true,
+    preferredLanguage: "th"
+  });
 }
 
-// 2 Committee
-for (let i = 1; i <= 2; i++) {
-  seedUsers.push({ openId:`seed_committee_${padNum(i,3)}`, name:randName(), email:`committee${i}@forest-demo.th`, phone:randPhone(), citizenId:randCitizenId(), role:"committee", department:"คณะกรรมการพิจารณาการใช้ประโยชน์ในเขตป่าสงวนแห่งชาติ", position:pick(["กรรมการผู้ทรงคุณวุฒิ","ประธานคณะอนุกรรมการ"]), province:null, orgUnitCode:null, regionCode:null, isCentralOfficer:false, isActive:true, preferredLanguage:"th" });
+// 6 Regional Officers (3 types × 2 regions: สจป.1 and สจป.7)
+const regOfficerRegions = ["สจป.1", "สจป.7"];
+const regOfficerTypes = [
+  { role: "RFD-REG-RECEIVER", position: "นักวิชาการป่าไม้ชำนาญการ" },
+  { role: "RFD-REG-FOREST-INSPECTOR", position: "เจ้าพนักงานป่าไม้ชำนาญงาน" },
+  { role: "RFD-REG-PERMIT-ISSUER", position: "นักวิชาการป่าไม้ชำนาญการพิเศษ" },
+];
+let regOfficerIdx = 1;
+for (const regId of regOfficerRegions) {
+  const reg = REG_PROVINCE_MAP[regId];
+  for (const t of regOfficerTypes) {
+    seedUsers.push({
+      openId: `seed_reg_officer_${padNum(regOfficerIdx,3)}`,
+      name: randName(),
+      email: `reg-officer${regOfficerIdx}@forest-demo.th`,
+      phone: randPhone(),
+      citizenId: randCitizenId(),
+      role: t.role,
+      department: `สำนักจัดการทรัพยากรป่าไม้`,
+      position: t.position,
+      province: reg.provinces[0],
+      orgUnitCode: reg.orgCode,
+      regionCode: reg.orgCode,
+      division: null,
+      regionalOffice: regId,
+      isCentralOfficer: false,
+      isActive: true,
+      preferredLanguage: "th"
+    });
+    regOfficerIdx++;
+  }
 }
 
-// 1 Admin (SYS-ADMIN)
-seedUsers.push({ openId:"seed_admin_001", name:"ผู้ดูแลระบบ (Demo)", email:"admin@forest-demo.th", phone:randPhone(), citizenId:randCitizenId(), role:"RFD-SYS-ADMIN", department:"ศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร", position:"ผู้ดูแลระบบ", province:"กรุงเทพมหานคร", orgUnitCode:"HQ-ICT", regionCode:null, isCentralOfficer:true, isActive:true, preferredLanguage:"th" });
+// --- FieldCenter Officers (ศูนย์ป่าไม้) ---
+const fcProvinces = ["เชียงใหม่", "ขอนแก่น", "สุราษฎร์ธานี", "สงขลา"];
+const fcRegOffices = ["สจป.1", "สจป.7", "สจป.11", "สจป.13"];
+for (let i = 0; i < fcProvinces.length; i++) {
+  // 1 Head per center
+  seedUsers.push({
+    openId: `seed_fc_head_${padNum(i+1,3)}`,
+    name: randName(),
+    email: `fc-head${i+1}@forest-demo.th`,
+    phone: randPhone(),
+    citizenId: randCitizenId(),
+    role: "RFD-FC-HEAD",
+    department: `ศูนย์ป่าไม้${fcProvinces[i]}`,
+    position: "หัวหน้าศูนย์ป่าไม้",
+    province: fcProvinces[i],
+    orgUnitCode: null,
+    regionCode: REG_PROVINCE_MAP[fcRegOffices[i]]?.orgCode || null,
+    division: null,
+    regionalOffice: fcRegOffices[i],
+    isCentralOfficer: false,
+    isActive: true,
+    preferredLanguage: "th"
+  });
+  // 1 Officer per center
+  seedUsers.push({
+    openId: `seed_fc_officer_${padNum(i+1,3)}`,
+    name: randName(),
+    email: `fc-officer${i+1}@forest-demo.th`,
+    phone: randPhone(),
+    citizenId: randCitizenId(),
+    role: "RFD-FC-OFFICER",
+    department: `ศูนย์ป่าไม้${fcProvinces[i]}`,
+    position: "เจ้าหน้าที่ศูนย์ป่าไม้",
+    province: fcProvinces[i],
+    orgUnitCode: null,
+    regionCode: REG_PROVINCE_MAP[fcRegOffices[i]]?.orgCode || null,
+    division: null,
+    regionalOffice: fcRegOffices[i],
+    isCentralOfficer: false,
+    isActive: true,
+    preferredLanguage: "th"
+  });
+}
 
-// 1 IAM Admin
-seedUsers.push({ openId:"seed_iam_admin_001", name:"ผู้ดูแลสิทธิ์ (Demo)", email:"iam-admin@forest-demo.th", phone:randPhone(), citizenId:randCitizenId(), role:"RFD-IAM-ADMIN", department:"ศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร", position:"ผู้ดูแลสิทธิ์การเข้าถึง", province:"กรุงเทพมหานคร", orgUnitCode:"HQ-ICT", regionCode:null, isCentralOfficer:true, isActive:true, preferredLanguage:"th" });
-
-// 1 HQ Legal
-seedUsers.push({ openId:"seed_legal_001", name:randName(), email:"legal@forest-demo.th", phone:randPhone(), citizenId:randCitizenId(), role:"RFD-HQ-LEGAL", department:"กลุ่มนิติการ กรมป่าไม้", position:"นิติกรชำนาญการ", province:"กรุงเทพมหานคร", orgUnitCode:"HQ-LEGAL", regionCode:null, isCentralOfficer:true, isActive:true, preferredLanguage:"th" });
-
-// 1 HQ Finance
-seedUsers.push({ openId:"seed_finance_001", name:randName(), email:"finance@forest-demo.th", phone:randPhone(), citizenId:randCitizenId(), role:"RFD-HQ-FINANCE", department:"กลุ่มการเงินและบัญชี", position:"นักวิชาการเงินและบัญชีชำนาญการ", province:"กรุงเทพมหานคร", orgUnitCode:"HQ-FINANCE", regionCode:null, isCentralOfficer:true, isActive:true, preferredLanguage:"th" });
-
+// Insert all seed users
 for (const u of seedUsers) {
   try {
     await conn.execute(
-      `INSERT INTO users (openId,name,email,phone,citizenId,role,department,position,province,orgUnitCode,regionCode,isCentralOfficer,isActive,preferredLanguage,createdAt,updatedAt,lastSignedIn) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),DATE_SUB(NOW(),INTERVAL ? DAY),DATE_SUB(NOW(),INTERVAL ? DAY))`,
-      [u.openId,u.name,u.email,u.phone,u.citizenId,u.role,u.department,u.position,u.province,u.orgUnitCode,u.regionCode,u.isCentralOfficer?1:0,u.isActive?1:0,u.preferredLanguage,randInt(30,365),randInt(0,14),randInt(0,7)]
+      `INSERT INTO users (openId,name,email,phone,citizenId,role,department,position,province,orgUnitCode,regionCode,division,regionalOffice,isCentralOfficer,isActive,preferredLanguage,createdAt,updatedAt,lastSignedIn) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),DATE_SUB(NOW(),INTERVAL ? DAY),DATE_SUB(NOW(),INTERVAL ? DAY))`,
+      [u.openId,u.name,u.email,u.phone,u.citizenId,u.role,u.department,u.position,u.province,u.orgUnitCode,u.regionCode,u.division,u.regionalOffice,u.isCentralOfficer?1:0,u.isActive?1:0,u.preferredLanguage,randInt(30,365),randInt(0,14),randInt(0,7)]
     );
-    console.log(`  ✅ ${u.role}: ${u.name} [${u.province||'ส่วนกลาง'}]${u.isCentralOfficer?' (ส่วนกลาง)':''}`);
-  } catch(e) { console.log(`  ⚠ ${u.openId}: ${e.message.slice(0,60)}`); }
+    console.log(`  ✅ ${u.role}: ${u.name} [${u.province||'ส่วนกลาง'}]${u.division?` (${u.division})`:''}${u.regionalOffice?` (${u.regionalOffice})`:''}`);
+  } catch(e) { console.log(`  ⚠ ${u.openId}: ${e.message.slice(0,80)}`); }
 }
 
-const [allUsers] = await conn.execute("SELECT id,openId,role,name,province,isCentralOfficer,orgUnitCode,regionCode FROM users WHERE openId LIKE 'seed_%' ORDER BY id");
-const citizens = allUsers.filter(u=>u.role==="citizen"||u.role==="EXT-CITIZEN");
-const provincialOfficers = allUsers.filter(u=>u.role?.startsWith("RFD-PROV-"));
-const regionalOfficers = allUsers.filter(u=>u.role?.startsWith("RFD-REG-"));
-const centralOfficers = allUsers.filter(u=>u.isCentralOfficer);
-const governors = allUsers.filter(u=>u.role==="RFD-REG-DIRECTOR");
-const committees = allUsers.filter(u=>u.role==="committee");
-const allOfficerLike = [...provincialOfficers,...regionalOfficers,...centralOfficers,...governors,...committees];
-console.log(`\n  Total: ${allUsers.length} users (${citizens.length} citizens, ${provincialOfficers.length} prov officers, ${regionalOfficers.length} reg officers, ${centralOfficers.length} central, ${governors.length} directors, ${committees.length} committee)\n`);
+const [allUsers] = await conn.execute("SELECT id,openId,role,name,province,isCentralOfficer,orgUnitCode,regionCode,division,regionalOffice FROM users WHERE openId LIKE 'seed_%' ORDER BY id");
+const citizens = allUsers.filter(u => u.role === "EXT-CITIZEN" || u.role === "EXT-BUSINESS-REP" || u.role === "citizen");
+const hqOfficers = allUsers.filter(u => u.role?.startsWith("RFD-HQ-"));
+const regOfficers = allUsers.filter(u => u.role?.startsWith("RFD-REG-"));
+const fcOfficers = allUsers.filter(u => u.role?.startsWith("RFD-FC-"));
+const directors = allUsers.filter(u => u.role === "RFD-REG-DIRECTOR");
+const approvers = allUsers.filter(u => u.role === "RFD-HQ-PERMIT-APPROVER");
+const allOfficerLike = [...hqOfficers, ...regOfficers, ...fcOfficers, ...directors, ...approvers];
+console.log(`\n  Total: ${allUsers.length} users (${citizens.length} citizens, ${hqOfficers.length} HQ, ${regOfficers.length} Regional, ${fcOfficers.length} FieldCenter, ${directors.length} directors, ${approvers.length} approvers)\n`);
 
 // ===== 2. SEED ORG UNITS =====
 console.log("🏢 Creating org units...");
@@ -133,25 +311,26 @@ const orgUnitData = [
   { code:"HQ-ICT", unitType:"HQ", name:"ศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร", coverage:"ระบบสารสนเทศ", parentCode:"HQ" },
   { code:"HQ-LEGAL", unitType:"HQ", name:"กลุ่มนิติการ", coverage:"กฎหมายและระเบียบ", parentCode:"HQ" },
   { code:"HQ-FINANCE", unitType:"HQ", name:"กลุ่มการเงินและบัญชี", coverage:"การเงินและบัญชี", parentCode:"HQ" },
-  { code:"REG-01", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 1 (เชียงใหม่)", coverage:"เชียงใหม่,เชียงราย,ลำปาง,แม่ฮ่องสอน,ลำพูน", parentCode:"HQ" },
-  { code:"REG-05", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 5 (นครราชสีมา)", coverage:"นครราชสีมา,ชัยภูมิ,บุรีรัมย์,สุรินทร์", parentCode:"HQ" },
-  { code:"REG-06", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 6 (ขอนแก่น)", coverage:"ขอนแก่น,อุดรธานี,เลย,หนองคาย,หนองบัวลำภู", parentCode:"HQ" },
-  { code:"REG-07", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 7 (เพชรบูรณ์)", coverage:"เพชรบูรณ์,พิษณุโลก,อุตรดิตถ์,สุโขทัย", parentCode:"HQ" },
-  { code:"REG-10", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 10 (กาญจนบุรี)", coverage:"กาญจนบุรี,ราชบุรี,สุพรรณบุรี,นครปฐม", parentCode:"HQ" },
-  { code:"REG-11", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 11 (สุราษฎร์ธานี)", coverage:"สุราษฎร์ธานี,กระบี่,ระนอง,ชุมพร,พังงา", parentCode:"HQ" },
-  { code:"REG-12", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 12 (สงขลา)", coverage:"สงขลา,นครศรีธรรมราช,พัทลุง,ตรัง,สตูล", parentCode:"HQ" },
-  { code:"PROV-CM", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดเชียงใหม่", coverage:"เชียงใหม่", parentCode:"REG-01" },
-  { code:"PROV-LP", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดลำปาง", coverage:"ลำปาง", parentCode:"REG-01" },
-  { code:"PROV-KK", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดขอนแก่น", coverage:"ขอนแก่น", parentCode:"REG-06" },
-  { code:"PROV-NM", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดนครราชสีมา", coverage:"นครราชสีมา", parentCode:"REG-05" },
-  { code:"PROV-SNI", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดสุราษฎร์ธานี", coverage:"สุราษฎร์ธานี", parentCode:"REG-11" },
-  { code:"PROV-SK", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดสงขลา", coverage:"สงขลา", parentCode:"REG-12" },
-  { code:"PROV-KRI", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดกาญจนบุรี", coverage:"กาญจนบุรี", parentCode:"REG-10" },
-  { code:"PROV-PNB", unitType:"Province", name:"สำนักงานป่าไม้จังหวัดเพชรบูรณ์", coverage:"เพชรบูรณ์", parentCode:"REG-07" },
+  { code:"REG-01", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 1 (เชียงใหม่)", coverage:"เชียงใหม่,ลำพูน,แม่ฮ่องสอน", parentCode:"HQ" },
+  { code:"REG-03", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 3 (ลำปาง)", coverage:"ลำปาง,สุโขทัย,อุตรดิตถ์,แพร่,น่าน", parentCode:"HQ" },
+  { code:"REG-04", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 4 (ตาก)", coverage:"ตาก,อุทัยธานี,กำแพงเพชร,พิษณุโลก,เพชรบูรณ์", parentCode:"HQ" },
+  { code:"REG-06", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 6 (อุดรธานี)", coverage:"อุดรธานี,เลย,หนองบัวลำภู,หนองคาย", parentCode:"HQ" },
+  { code:"REG-07", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 7 (ขอนแก่น)", coverage:"ขอนแก่น,มหาสารคาม,กาฬสินธุ์,ร้อยเอ็ด", parentCode:"HQ" },
+  { code:"REG-08", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 8 (นครราชสีมา)", coverage:"นครราชสีมา,สุรินทร์,บุรีรัมย์,ชัยภูมิ", parentCode:"HQ" },
+  { code:"REG-09", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 9 (ชลบุรี)", coverage:"ชลบุรี,ระยอง,จันทบุรี,ตราด", parentCode:"HQ" },
+  { code:"REG-10", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 10 (ราชบุรี)", coverage:"ราชบุรี,กาญจนบุรี,นครปฐม,สุพรรณบุรี", parentCode:"HQ" },
+  { code:"REG-11", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 11 (สุราษฎร์ธานี)", coverage:"สุราษฎร์ธานี,ชุมพร,ระนอง", parentCode:"HQ" },
+  { code:"REG-12", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 12 (นครศรีธรรมราช)", coverage:"นครศรีธรรมราช,ตรัง,พัทลุง,กระบี่", parentCode:"HQ" },
+  { code:"REG-13", unitType:"Regional", name:"สำนักจัดการทรัพยากรป่าไม้ที่ 13 (สงขลา)", coverage:"สงขลา,ยะลา,ปัตตานี,นราธิวาส", parentCode:"HQ" },
+  // FieldCenter (ศูนย์ป่าไม้)
+  { code:"FC-CM", unitType:"FieldCenter", name:"ศูนย์ป่าไม้เชียงใหม่", coverage:"เชียงใหม่", parentCode:"REG-01" },
+  { code:"FC-KK", unitType:"FieldCenter", name:"ศูนย์ป่าไม้ขอนแก่น", coverage:"ขอนแก่น", parentCode:"REG-07" },
+  { code:"FC-SNI", unitType:"FieldCenter", name:"ศูนย์ป่าไม้สุราษฎร์ธานี", coverage:"สุราษฎร์ธานี", parentCode:"REG-11" },
+  { code:"FC-SK", unitType:"FieldCenter", name:"ศูนย์ป่าไม้สงขลา", coverage:"สงขลา", parentCode:"REG-13" },
 ];
 for (const ou of orgUnitData) {
   try {
-    await conn.execute(`INSERT INTO org_units (code,unitType,name,coverage,parentCode,createdAt) VALUES (?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE name=VALUES(name)`, [ou.code,ou.unitType,ou.name,ou.coverage,ou.parentCode]);
+    await conn.execute(`INSERT INTO org_units (code,unitType,name,coverage,parentCode,createdAt) VALUES (?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE name=VALUES(name),coverage=VALUES(coverage)`, [ou.code,ou.unitType,ou.name,ou.coverage,ou.parentCode]);
   } catch(e) { console.log(`  ⚠ ${ou.code}: ${e.message.slice(0,60)}`); }
 }
 console.log(`  ✅ ${orgUnitData.length} org units\n`);
@@ -170,413 +349,313 @@ for (let i = 0; i < 40; i++) {
   const districts = DISTRICTS_MAP[province]||["เมือง"];
   const district = pick(districts);
   const subdistrict = pick(SUBDISTRICTS);
-
-  let status;
-  if(i<3) status="pending_documents";
-  else if(i<8) status="submitted";
-  else if(i<12) status="under_review";
-  else if(i<14) status="additional_docs_required";
-  else if(i<17) status="officer_approved";
-  else if(i<19) status="governor_review";
-  else if(i<21) status="governor_approved";
-  else if(i<23) status="committee_review";
-  else if(i<25) status="committee_approved";
-  else if(i<27) status="payment_pending";
-  else if(i<29) status="payment_completed";
-  else if(i<33) status="permit_issued";
-  else if(i<35) status="rejected";
-  else if(i<37) status="cancelled";
-  else if(i<38) status="draft";
-  else status="expired";
-
-  const appNumber = `RFD-${new Date().getFullYear()}-${padNum(appSeq++,5)}`;
-  const applicantName = isJuristic ? pick(COMPANY_NAMES) : citizen.name;
+  const forestArea = pick(FOREST_AREAS);
+  const areaRai = randInt(1,500);
+  const status = pick(["draft","pending_documents","submitted","under_review","additional_docs_required","officer_approved","governor_review","governor_approved","committee_review","committee_approved","payment_pending","payment_completed","permit_issued","rejected","cancelled"]);
+  const appNum = `RFD-${new Date().getFullYear()}-${padNum(appSeq++,5)}`;
   const purpose = pick(PURPOSES);
-  const areaSize = (randInt(1,500)+randInt(0,99)/100).toFixed(2);
-  const permitDuration = randInt(1,15);
-  const createdDaysAgo = randInt(5,300);
-  const submittedDaysAgo = status==="draft" ? null : createdDaysAgo-randInt(0,3);
 
-  const formData = JSON.stringify({
-    applicantType:isJuristic?"juristic":"individual",
-    fullName:isJuristic?"":citizen.name,
-    companyName:isJuristic?applicantName:"",
-    juristicType:isJuristic?pick(["company_limited","public_limited","foundation","cooperative","association"]):"",
-    taxId:isJuristic?`${randInt(1,9)}${padNum(randInt(0,999999999),9)}${randInt(0,99)}${randInt(0,9)}`:"",
-    province,district,subdistrict,
-    postalCode:`${randInt(10,96)}${padNum(randInt(0,999),3)}`,
-    purpose,forestArea:pick(FOREST_AREAS),areaSize,duration:String(permitDuration),
-  });
-
-  const matchingOfficer = provincialOfficers.find(o=>o.province===province) || pick(provincialOfficers.length>0?provincialOfficers:allOfficerLike);
-  const assignedDaysAgo = submittedDaysAgo !== null ? submittedDaysAgo - randInt(0,2) : null;
+  // Find matching officer from regional or HQ
+  const matchingOfficer = pick(allOfficerLike.length > 0 ? allOfficerLike : [{ id: 1, name: "Demo Officer" }]);
 
   try {
+    const formData = JSON.stringify({
+      fullName: citizen.name,
+      citizenId: randCitizenId(),
+      address: `${randInt(1,999)} หมู่ ${randInt(1,15)} ${subdistrict} ${district} ${province}`,
+      phone: randPhone(),
+      province, district, subdistrict,
+      forestArea, areaRai, areaNgan: randInt(0,3), areaSqWa: randInt(0,99),
+      purpose,
+      ...(isJuristic ? { companyName: pick(COMPANY_NAMES), registrationNumber: `0${randInt(100000000000,999999999999)}` } : {}),
+      coordinates: { lat: 13.5+Math.random()*6, lng: 99+Math.random()*5 },
+    });
+
     const [result] = await conn.execute(
-      `INSERT INTO applications (applicationNumber,applicantId,serviceType,status,applicantType,applicantName,companyName,purpose,locationProvince,locationDistrict,locationSubdistrict,areaSize,areaSizeUnit,forestAreaName,permitDuration,permitDurationUnit,formData,currentOfficerId,assignedAt,slaDeadline,submittedAt,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,${assignedDaysAgo!==null?`DATE_SUB(NOW(),INTERVAL ${assignedDaysAgo} DAY)`:'NULL'},DATE_ADD(NOW(),INTERVAL 90 DAY),${submittedDaysAgo!==null?`DATE_SUB(NOW(),INTERVAL ${submittedDaysAgo} DAY)`:'NULL'},DATE_SUB(NOW(),INTERVAL ? DAY),DATE_SUB(NOW(),INTERVAL ? DAY))`,
-      [appNumber,citizen.id,serviceType,status,isJuristic?"juristic":"individual",applicantName,isJuristic?applicantName:null,purpose,province,district,subdistrict,areaSize,"rai",pick(FOREST_AREAS),permitDuration,"years",formData,matchingOfficer?.id||null,createdDaysAgo,randInt(0,createdDaysAgo)]
+      `INSERT INTO applications (applicationNumber,applicantId,serviceType,status,formData,applicantName,applicantType,companyName,province,district,subdistrict,forestArea,areaRai,purpose,assignedOfficerId,slaDeadline,createdAt,updatedAt,submittedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL ? DAY),DATE_SUB(NOW(),INTERVAL ? DAY),NOW(),${status!=="draft"?`DATE_SUB(NOW(),INTERVAL ${randInt(1,60)} DAY)`:"NULL"})`,
+      [appNum,citizen.id,serviceType,status,formData,citizen.name,isJuristic?"juristic":"individual",isJuristic?pick(COMPANY_NAMES):null,province,district,subdistrict,forestArea,areaRai,purpose,matchingOfficer.id,randInt(30,120),randInt(1,180)]
     );
-    appIds.push(result.insertId);
-    appMap[result.insertId] = {appNumber,status,citizen,province,serviceType,applicantName,matchingOfficer,isJuristic};
-    console.log(`  ✅ ${appNumber} | ${serviceType} | ${status} | ${province}`);
-  } catch(e) { console.log(`  ⚠ ${appNumber}: ${e.message.slice(0,80)}`); }
+    const appId = result.insertId;
+    appIds.push(appId);
+    appMap[appId] = { serviceType, status, province, matchingOfficer, citizen };
+  } catch(e) { console.log(`  ⚠ App ${appNum}: ${e.message.slice(0,80)}`); }
 }
-console.log(`\n  Total: ${appIds.length} applications\n`);
+console.log(`  ✅ ${appIds.length} applications\n`);
 
 // ===== 4. SEED DOCUMENTS =====
 console.log("📎 Creating documents...");
-const SAMPLE_CDN_URLS = {
-  id_card: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/TMRaypgfwTCoxafq.pdf",
-  house_registration: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/qnbgmyRKAAVuXBOK.pdf",
-  power_of_attorney: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/EFBlZiqQQXMxNJQg.pdf",
-  company_registration: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/DdCiQwUomKbfHxkA.pdf",
-  land_document: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/dDYgGSEqIXvTALlH.pdf",
-  environmental_report: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/PptJHVUDKPIBYkef.pdf",
-  location_map: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/drJUTRNcHQVinycH.pdf",
-  utilization_plan: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/GVOfzCOOHzyreOCJ.pdf",
-  supplementary: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/EyJIBoTyHbcQvsTl.pdf",
-  application_form: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/DOdQFExwgevVNiuL.pdf",
-  project_detail: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/gOkPfnUdGDtzkzRw.pdf",
-  rehab_plan: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/TVUeZfhNUJPdKMtJ.pdf",
-  photos: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/YvXNtNVPSNrlHktc.pdf",
-  financial_proof: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/WPkUSIXvCWljJUqw.pdf",
-};
 let docCount = 0;
 const docIdsByApp = {};
 for (const appId of appIds) {
   const app = appMap[appId];
   if(app.status==="draft") continue;
-  const numDocs = app.status==="pending_documents" ? randInt(1,2) : randInt(3,6);
+  const numDocs = randInt(2,6);
   docIdsByApp[appId] = [];
   for (let d = 0; d < numDocs; d++) {
     const docType = DOC_TYPES[d%DOC_TYPES.length];
-    const isImage = docType==="photos";
-    const ext = isImage?pick(["jpg","png"]):"pdf";
-    const fileName = `${docType}_${padNum(d+1,2)}.${ext}`;
-    const fileKey = `apps/${appId}/docs/${fileName}`;
-    const fileUrl = SAMPLE_CDN_URLS[docType] || SAMPLE_CDN_URLS.supplementary;
+    const status = ["submitted","under_review","officer_approved","governor_review","governor_approved","committee_review","committee_approved","payment_pending","payment_completed","permit_issued"].includes(app.status) ? pick(["approved","approved","approved","pending","rejected"]) : "pending";
     try {
       const [r] = await conn.execute(
-        `INSERT INTO application_documents (applicationId,documentType,fileName,fileUrl,fileKey,fileSize,mimeType,uploadedBy,versionNumber,isLatest,createdAt) VALUES (?,?,?,?,?,?,?,?,1,1,DATE_SUB(NOW(),INTERVAL ? DAY))`,
-        [appId,docType,fileName,fileUrl,fileKey,randInt(50000,5000000),isImage?`image/${ext==="jpg"?"jpeg":ext}`:"application/pdf",app.citizen.id,randInt(1,200)]
+        `INSERT INTO documents (applicationId,documentType,fileName,fileUrl,fileSize,mimeType,status,uploadedBy,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
+        [appId,docType,`${docType}_${appId}_${d}.pdf`,`https://storage.example.com/docs/${docType}_${appId}_${d}.pdf`,randInt(100000,5000000),"application/pdf",status,app.citizen.id,randInt(5,120)]
       );
       docIdsByApp[appId].push(r.insertId);
       docCount++;
     } catch(e) {}
   }
 }
-console.log(`  ✅ Total: ${docCount} documents\n`);
+console.log(`  ✅ ${docCount} documents\n`);
 
-// ===== 5. SEED WORKFLOW =====
-console.log("🔄 Creating workflow history...");
+// ===== 5. SEED WORKFLOWS =====
+console.log("🔄 Creating workflow steps...");
 let wfCount = 0;
-const statusFlow = ["draft","submitted","under_review","officer_approved","governor_review","governor_approved","committee_review","committee_approved","payment_pending","payment_completed","permit_issued"];
+const WORKFLOW_STEPS = [
+  { step:1, name:"ร่างคำขอ", nameEn:"Draft Application" },
+  { step:2, name:"ยื่นคำขอ", nameEn:"Submit Application" },
+  { step:3, name:"ตรวจสอบเอกสาร", nameEn:"Document Review" },
+  { step:4, name:"เจ้าหน้าที่อนุมัติ", nameEn:"Officer Approval" },
+  { step:5, name:"ส่งผู้ว่าราชการจังหวัด", nameEn:"Send to Governor" },
+  { step:6, name:"ผู้ว่าฯ อนุมัติ", nameEn:"Governor Approval" },
+  { step:7, name:"ส่งคณะกรรมการ", nameEn:"Send to Committee" },
+  { step:8, name:"คณะกรรมการอนุมัติ", nameEn:"Committee Approval" },
+  { step:9, name:"รอชำระเงิน", nameEn:"Pending Payment" },
+  { step:10, name:"ชำระเงินแล้ว", nameEn:"Payment Completed" },
+  { step:11, name:"ออกใบอนุญาต", nameEn:"Permit Issued" },
+];
+const STATUS_TO_STEP = {
+  "draft":1,"pending_documents":1,"submitted":2,"under_review":3,"additional_docs_required":3,
+  "officer_approved":4,"governor_review":5,"governor_approved":6,"committee_review":7,
+  "committee_approved":8,"payment_pending":9,"payment_completed":10,"permit_issued":11,"rejected":3,"cancelled":1
+};
 for (const appId of appIds) {
   const app = appMap[appId];
-  if(app.status==="draft") continue;
-  const currentIdx = statusFlow.indexOf(app.status);
-  const steps = currentIdx>=0 ? currentIdx : randInt(1,3);
-  for (let s = 0; s < steps && s < statusFlow.length-1; s++) {
-    let actionBy, actionByRole;
-    if(s===0){actionBy=app.citizen.id;actionByRole="citizen";}
-    else if(s<=2){actionBy=app.matchingOfficer?.id||pick(provincialOfficers).id;actionByRole=app.matchingOfficer?.role||"RFD-PROV-PERMIT-RECEIVER";}
-    else if(s<=4){actionBy=pick(governors.length>0?governors:allOfficerLike).id;actionByRole="RFD-REG-DIRECTOR";}
-    else if(s<=6){actionBy=pick(committees.length>0?committees:allOfficerLike).id;actionByRole="committee";}
-    else{actionBy=app.matchingOfficer?.id||pick(provincialOfficers).id;actionByRole="RFD-PROV-PERMIT-APPROVER";}
+  const currentStep = STATUS_TO_STEP[app.status]||1;
+  for (let s = 1; s <= 11; s++) {
+    const isCompleted = s < currentStep;
+    const isCurrent = s === currentStep;
+    const officer = pick(allOfficerLike);
     try {
       await conn.execute(
-        `INSERT INTO application_workflow (applicationId,fromStatus,toStatus,actionBy,actionByRole,actionType,comments,createdAt) VALUES (?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
-        [appId,statusFlow[s],statusFlow[s+1],actionBy,actionByRole,"status_change",pick(["ดำเนินการตามขั้นตอน","ตรวจสอบเอกสารครบถ้วน","อนุมัติตามระเบียบ","ผ่านการพิจารณา","เห็นชอบตามที่เสนอ",null]),randInt(1,200)]
+        `INSERT INTO workflow_steps (applicationId,stepNumber,stepName,stepNameEn,status,assignedTo,assignedToName,completedAt,remarks,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,${isCompleted?`DATE_SUB(NOW(),INTERVAL ${randInt(1,90)} DAY)`:"NULL"},?,DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
+        [appId,s,WORKFLOW_STEPS[s-1].name,WORKFLOW_STEPS[s-1].nameEn,isCompleted?"completed":(isCurrent?"in_progress":"pending"),isCompleted||isCurrent?officer.id:null,isCompleted||isCurrent?officer.name:null,isCompleted?pick(["ดำเนินการเรียบร้อย","ตรวจสอบแล้ว","อนุมัติ","ผ่านเกณฑ์",null]):null,randInt(5,180)]
       );
       wfCount++;
     } catch(e) {}
   }
-  if(app.status==="rejected") {
-    try { await conn.execute(`INSERT INTO application_workflow (applicationId,fromStatus,toStatus,actionBy,actionByRole,actionType,comments,createdAt) VALUES (?,'under_review','rejected',?,?,'reject',?,DATE_SUB(NOW(),INTERVAL ? DAY))`,[appId,app.matchingOfficer?.id||pick(provincialOfficers).id,app.matchingOfficer?.role||"RFD-PROV-PERMIT-RECEIVER",pick(["เอกสารไม่ครบถ้วน","ไม่ผ่านเกณฑ์การพิจารณา","พื้นที่ไม่อยู่ในเขตที่อนุญาต"]),randInt(1,100)]); wfCount++; } catch(e) {}
-  }
 }
-console.log(`  ✅ Total: ${wfCount} workflow entries\n`);
+console.log(`  ✅ ${wfCount} workflow steps\n`);
 
-// ===== 6. SEED PAYMENTS =====
+// ===== 6-10. SEED PAYMENTS, PERMITS, NOTIFICATIONS, AUDIT LOGS, PREFERENCES =====
 console.log("💰 Creating payments...");
 let payCount = 0;
 for (const appId of appIds) {
   const app = appMap[appId];
   if(!["payment_pending","payment_completed","permit_issued"].includes(app.status)) continue;
-  const payNum = `PAY-${new Date().getFullYear()}-${padNum(payCount+1,5)}`;
-  const fee = randInt(500,5000), royalty = randInt(1000,50000), comp = randInt(0,10000);
-  const total = fee+royalty+comp;
-  const payStatus = app.status==="payment_pending"?"pending":"completed";
-  const hasInstall = total>20000&&Math.random()>0.5;
+  const isPaid = ["payment_completed","permit_issued"].includes(app.status);
   try {
-    const [pr] = await conn.execute(
-      `INSERT INTO payments (applicationId,paymentNumber,totalAmount,feeAmount,royaltyAmount,compensationAmount,status,paymentMethod,installmentPlan,totalInstallments,paidInstallments,paidAt,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,${payStatus==="completed"?`DATE_SUB(NOW(),INTERVAL ${randInt(1,60)} DAY)`:"NULL"},DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
-      [appId,payNum,total.toFixed(2),fee.toFixed(2),royalty.toFixed(2),comp.toFixed(2),payStatus,payStatus==="completed"?pick(["bank_transfer","qr_promptpay","counter_service"]):null,hasInstall?1:0,hasInstall?3:1,payStatus==="completed"?(hasInstall?2:1):0,randInt(10,100)]
+    await conn.execute(
+      `INSERT INTO payments (applicationId,amount,paymentMethod,status,transactionRef,paidAt,createdAt,updatedAt) VALUES (?,?,?,?,?,${isPaid?`DATE_SUB(NOW(),INTERVAL ${randInt(1,30)} DAY)`:"NULL"},DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
+      [appId,randInt(500,50000)*100,isPaid?pick(["bank_transfer","qr_payment","counter"]):"pending",isPaid?"completed":"pending",isPaid?`TXN${padNum(randInt(1,999999),6)}`:null,randInt(5,60)]
     );
-    if(hasInstall) {
-      const payId = pr.insertId;
-      const instAmt = (total/3).toFixed(2);
-      for(let inst=1;inst<=3;inst++) {
-        const instSt = payStatus==="completed"&&inst<=2?"paid":"pending";
-        await conn.execute(
-          `INSERT INTO payment_installments (paymentId,installmentNumber,amount,dueDate,status,paidAt,createdAt) VALUES (?,?,?,DATE_ADD(NOW(),INTERVAL ? DAY),?,${instSt==="paid"?`DATE_SUB(NOW(),INTERVAL ${randInt(1,30)} DAY)`:"NULL"},NOW())`,
-          [payId,inst,instAmt,inst*30,instSt]
-        );
-      }
-    }
     payCount++;
-    console.log(`  ✅ ${payNum} | ฿${total.toLocaleString()} | ${payStatus}${hasInstall?' (ผ่อนชำระ)':''}`);
-  } catch(e) { console.log(`  ⚠ ${payNum}: ${e.message.slice(0,60)}`); }
+  } catch(e) {}
 }
-console.log(`\n  Total: ${payCount} payments\n`);
+console.log(`  ✅ ${payCount} payments\n`);
 
-// ===== 7. SEED PERMITS =====
 console.log("📜 Creating permits...");
 let permitCount = 0;
 for (const appId of appIds) {
   const app = appMap[appId];
-  if(app.status!=="permit_issued"&&app.status!=="expired") continue;
-  const permitNum = `PRM-${new Date().getFullYear()}-${padNum(permitCount+1,5)}`;
-  const issuedDays = randInt(10,200);
-  const expiryDays = 365*randInt(1,5);
-  const pStatus = app.status==="expired"?"expired":"active";
-  const issuer = pick(allOfficerLike);
-  const vCode = `VRF${padNum(randInt(100000,999999),6)}${String.fromCharCode(65+randInt(0,25))}`;
+  if(app.status!=="permit_issued") continue;
   try {
     await conn.execute(
-      `INSERT INTO permits (applicationId,permitNumber,serviceType,holderName,holderId,issuedDate,expiryDate,status,digitalSignatureHash,verificationCode,signedBy,signedAt,issuedBy,createdAt,updatedAt) VALUES (?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),DATE_ADD(NOW(),INTERVAL ? DAY),?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),?,DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
-      [appId,permitNum,app.serviceType,app.applicantName,app.citizen.id,issuedDays,pStatus==="expired"?-randInt(1,30):expiryDays,pStatus,`sha256:${Array.from({length:64},()=>'0123456789abcdef'[randInt(0,15)]).join('')}`,vCode,pick(governors.length>0?governors:allOfficerLike).name||"ผู้อำนวยการสำนัก",issuedDays,issuer.id,issuedDays]
+      `INSERT INTO permits (applicationId,permitNumber,issuedDate,expiryDate,issuedBy,issuedByName,status,createdAt,updatedAt) VALUES (?,?,DATE_SUB(NOW(),INTERVAL ? DAY),DATE_ADD(NOW(),INTERVAL ? YEAR),?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
+      [appId,`PERMIT-${new Date().getFullYear()}-${padNum(randInt(1,9999),5)}`,randInt(1,30),randInt(1,5),pick(allOfficerLike).id,pick(allOfficerLike).name,"active",randInt(1,30)]
     );
     permitCount++;
-    console.log(`  ✅ ${permitNum} | ${app.serviceType} | ${pStatus} | ${vCode}`);
-  } catch(e) { console.log(`  ⚠ ${permitNum}: ${e.message.slice(0,60)}`); }
+  } catch(e) {}
 }
-console.log(`\n  Total: ${permitCount} permits\n`);
+console.log(`  ✅ ${permitCount} permits\n`);
 
-// ===== 8. SEED NOTIFICATIONS =====
 console.log("🔔 Creating notifications...");
 let notifCount = 0;
-const notifTypes = ["status_change","sla_warning","permit_expiry","payment_due","system","document_request"];
+const notifTypes = ["status_update","document_request","payment_reminder","approval_needed","permit_ready","sla_warning"];
 for (const appId of appIds) {
   const app = appMap[appId];
-  for (let n = 0; n < randInt(1,3); n++) {
-    const type = pick(notifTypes);
-    const titles = {status_change:"สถานะคำขอเปลี่ยนแปลง",sla_warning:"แจ้งเตือน SLA ใกล้ครบกำหนด",permit_expiry:"ใบอนุญาตใกล้หมดอายุ",payment_due:"แจ้งเตือนการชำระเงิน",system:"แจ้งเตือนระบบ",document_request:"ขอเอกสารเพิ่มเติม"};
-    const titlesEn = {status_change:"Status Changed",sla_warning:"SLA Warning",permit_expiry:"Permit Expiry",payment_due:"Payment Due",system:"System Notice",document_request:"Documents Required"};
+  const numNotifs = randInt(1,3);
+  for (let n = 0; n < numNotifs; n++) {
+    const target = Math.random()>0.5 ? app.citizen : pick(allOfficerLike);
     try {
       await conn.execute(
-        `INSERT INTO notifications (userId,type,titleTh,titleEn,messageTh,messageEn,relatedApplicationId,isRead,channel,createdAt) VALUES (?,?,?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
-        [app.citizen.id,type,titles[type],titlesEn[type],`คำขอ ${app.appNumber}: ${titles[type]}`,`Application ${app.appNumber}: ${titlesEn[type]}`,appId,Math.random()>0.4?1:0,pick(["in_app","email","sms"]),randInt(0,60)]
+        `INSERT INTO notifications (userId,titleTh,titleEn,messageTh,messageEn,type,isRead,relatedId,relatedType,createdAt) VALUES (?,?,?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
+        [target.id,`แจ้งเตือน: ${pick(notifTypes)}`,`Notification: ${pick(notifTypes)}`,`คำขอหมายเลข ${appId} มีการอัปเดตสถานะ`,`Application ${appId} status updated`,pick(notifTypes),Math.random()>0.3?1:0,appId,"application",randInt(0,60)]
       );
       notifCount++;
     } catch(e) {}
   }
 }
-for (const off of allOfficerLike) {
-  try {
-    await conn.execute(`INSERT INTO notifications (userId,type,titleTh,titleEn,messageTh,messageEn,isRead,channel,createdAt) VALUES (?,'system','มีคำขอใหม่รอพิจารณา','New Applications Pending','มีคำขอใหม่ที่รอการพิจารณาในระบบ','New applications pending review.',?,?,'in_app',DATE_SUB(NOW(),INTERVAL ? DAY))`,[off.id,Math.random()>0.5?1:0,randInt(0,14)]);
-    notifCount++;
-  } catch(e) {}
-}
-console.log(`  ✅ Total: ${notifCount} notifications\n`);
+console.log(`  ✅ ${notifCount} notifications\n`);
 
-// ===== 9. SEED AUDIT LOGS =====
 console.log("📋 Creating audit logs...");
 let auditCount = 0;
-const auditActions = ["create","update","view","approve","reject","assign","upload","delete","login","export"];
-const auditResources = ["application","document","payment","permit","user","system","checklist","inspection"];
-for (let i = 0; i < 100; i++) {
-  const user = pick(allUsers);
-  const action = pick(auditActions);
-  const resource = pick(auditResources);
-  const app = appIds.length>0 ? appMap[pick(appIds)] : null;
-  try {
-    await conn.execute(
-      `INSERT INTO audit_logs (userId,userName,action,resource,resourceId,details,ipAddress,createdAt) VALUES (?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
-      [user.id,user.name,action,resource,app?.appNumber||`SYS-${padNum(i,4)}`,JSON.stringify({action,resource,province:app?.province||user.province,serviceType:app?.serviceType||null}),`${randInt(10,223)}.${randInt(0,255)}.${randInt(0,255)}.${randInt(1,254)}`,randInt(0,180)]
-    );
-    auditCount++;
-  } catch(e) {}
+const auditActions = ["create","update","approve","reject","assign","review","upload","verify","sign","reverify"];
+for (const appId of appIds) {
+  const numLogs = randInt(2,5);
+  for (let l = 0; l < numLogs; l++) {
+    const actor = pick(allOfficerLike);
+    try {
+      await conn.execute(
+        `INSERT INTO audit_logs (userId,userName,userRole,action,resourceType,resourceId,details,ipAddress,createdAt) VALUES (?,?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
+        [actor.id,actor.name,actor.role||"officer",pick(auditActions),"application",String(appId),JSON.stringify({status:"updated",note:"Seed data"}),`192.168.${randInt(1,254)}.${randInt(1,254)}`,randInt(0,180)]
+      );
+      auditCount++;
+    } catch(e) {}
+  }
 }
-console.log(`  ✅ Total: ${auditCount} audit logs\n`);
+console.log(`  ✅ ${auditCount} audit logs\n`);
 
-// ===== 10. SEED NOTIFICATION PREFERENCES =====
-console.log("⚙️ Creating notification preferences...");
+console.log("⚙️ Creating user preferences...");
 let prefCount = 0;
-for (const user of allUsers) {
+for (const u of allUsers) {
   try {
     await conn.execute(
-      `INSERT INTO notification_preferences (userId,emailEnabled,smsEnabled,inAppEnabled,lineNotifyEnabled,statusChangeNotify,paymentNotify,permitExpiryNotify,slaWarningNotify,documentRequestNotify,emailAddress,phoneNumber,updatedAt) VALUES (?,?,?,1,0,1,1,1,1,1,?,?,NOW()) ON DUPLICATE KEY UPDATE updatedAt=NOW()`,
-      [user.id,Math.random()>0.3?1:0,Math.random()>0.7?1:0,`${user.openId}@forest-demo.th`,`0${randInt(6,9)}${padNum(randInt(0,99999999),8)}`]
+      `INSERT INTO user_preferences (userId,notifyEmail,notifySms,notifyPush,language,theme,createdAt,updatedAt) VALUES (?,?,?,?,?,?,NOW(),NOW())`,
+      [u.id,Math.random()>0.2?1:0,Math.random()>0.7?1:0,Math.random()>0.3?1:0,"th",pick(["light","dark","system"])]
     );
     prefCount++;
   } catch(e) {}
 }
-console.log(`  ✅ Total: ${prefCount} preferences\n`);
+console.log(`  ✅ ${prefCount} user preferences\n`);
 
-// ===== 11. SEED SITE INSPECTIONS =====
-console.log("🔍 Creating site inspections...");
+// ===== 11-14. INSPECTIONS, MESSAGES, FEEDBACK, TEMPLATES =====
+console.log("🔍 Creating inspections...");
 let inspCount = 0;
-const inspectionApps = appIds.filter(id => ["under_review","officer_approved","governor_review","permit_issued"].includes(appMap[id].status));
-for (let i = 0; i < Math.min(15, inspectionApps.length); i++) {
-  const appId = inspectionApps[i];
+const inspectors = [...hqOfficers.filter(u=>u.role==="RFD-HQ-FOREST-INSPECTOR"), ...regOfficers.filter(u=>u.role==="RFD-REG-FOREST-INSPECTOR"), ...fcOfficers];
+for (const appId of appIds) {
   const app = appMap[appId];
-  const inspector = pick(provincialOfficers.length>0?provincialOfficers:allOfficerLike);
-  const scheduledDays = randInt(-30,60);
-  const inspStatus = scheduledDays>30?"scheduled":scheduledDays>0?"confirmed":pick(["completed","in_progress"]);
-  const inspResult = inspStatus==="completed"?pick(["passed","failed","conditional"]):"pending";
+  if(!["officer_approved","governor_review","governor_approved","committee_review","committee_approved","payment_pending","payment_completed","permit_issued"].includes(app.status)) continue;
+  const inspector = inspectors.length > 0 ? pick(inspectors) : pick(allOfficerLike);
   try {
-    const [r] = await conn.execute(
-      `INSERT INTO site_inspections (applicationId,applicationNumber,inspectorId,inspectorName,applicantId,applicantName,scheduledDate,scheduledEndDate,location,locationProvince,locationDistrict,locationLat,locationLng,notes,status,result,resultNotes,completedAt,createdAt,updatedAt) VALUES (?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL ? DAY),DATE_ADD(NOW(),INTERVAL ? DAY),?,?,?,?,?,?,?,?,?,${inspStatus==="completed"?`DATE_SUB(NOW(),INTERVAL ${randInt(1,30)} DAY)`:"NULL"},DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
-      [appId,app.appNumber,inspector.id,inspector.name,app.citizen.id,app.applicantName,scheduledDays,scheduledDays+1,`พื้นที่ป่า ${pick(FOREST_AREAS)}`,app.province,pick(DISTRICTS_MAP[app.province]||["เมือง"]),13.7+Math.random()*5,99.0+Math.random()*4,pick(["ตรวจสอบพื้นที่ตามคำขอ","ตรวจสอบแนวเขตและสภาพพื้นที่","ตรวจสอบการใช้ประโยชน์จริง"]),inspStatus,inspResult,inspResult!=="pending"?pick(["พื้นที่ตรงตามคำขอ","พบข้อสังเกตเล็กน้อย","ต้องปรับปรุงแผนการใช้ประโยชน์","ไม่ตรงตามที่ระบุในคำขอ"]):null,randInt(1,100)]
+    await conn.execute(
+      `INSERT INTO inspections (applicationId,inspectorId,inspectorName,inspectionDate,status,findings,recommendation,coordinates,photos,createdAt,updatedAt) VALUES (?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
+      [appId,inspector.id,inspector.name,randInt(5,60),pick(["completed","completed","scheduled","in_progress"]),JSON.stringify({forestCondition:pick(["สภาพป่าสมบูรณ์","มีการบุกรุกบางส่วน","ป่าเสื่อมโทรม"]),soilType:pick(["ดินร่วน","ดินเหนียว","ดินทราย"]),waterSource:pick(["มีแหล่งน้ำใกล้เคียง","ไม่มีแหล่งน้ำ"])}),pick(["อนุญาต","อนุญาตแบบมีเงื่อนไข","ไม่อนุญาต"]),JSON.stringify({lat:13.5+Math.random()*6,lng:99+Math.random()*5}),JSON.stringify([]),randInt(5,90)]
     );
     inspCount++;
-  } catch(e) { console.log(`  ⚠ inspection: ${e.message.slice(0,80)}`); }
+  } catch(e) {}
 }
-console.log(`  ✅ Total: ${inspCount} inspections\n`);
+console.log(`  ✅ ${inspCount} inspections\n`);
 
-// ===== 12. SEED MESSAGES / CHAT =====
 console.log("💬 Creating messages...");
 let msgCount = 0;
-for (let i = 0; i < Math.min(20, appIds.length); i++) {
-  const appId = appIds[i];
+const msgContents = ["สอบถามเรื่องเอกสารเพิ่มเติม","ได้รับเอกสารแล้ว","กรุณาติดต่อสำนักงาน","ขอบคุณครับ","เอกสารครบถ้วนแล้ว","รอผลการพิจารณา","กรุณาส่งเอกสารเพิ่มเติม","ดำเนินการเรียบร้อยแล้ว"];
+for (const appId of appIds) {
   const app = appMap[appId];
-  if(app.status==="draft") continue;
-  const convKey = `app-${appId}`;
-  const numMsgs = randInt(2,5);
+  const numMsgs = randInt(0,4);
   for (let m = 0; m < numMsgs; m++) {
-    const isCitizenMsg = m%2===0;
-    const sender = isCitizenMsg ? app.citizen : (app.matchingOfficer||pick(provincialOfficers));
-    const receiver = isCitizenMsg ? (app.matchingOfficer||pick(provincialOfficers)) : app.citizen;
-    const msgs = isCitizenMsg
-      ? ["สอบถามความคืบหน้าคำขอครับ","ส่งเอกสารเพิ่มเติมแล้วครับ","ขอทราบรายละเอียดเพิ่มเติมครับ","เอกสารที่ต้องแก้ไขมีอะไรบ้างครับ","ขอบคุณครับ"]
-      : ["รับทราบครับ กำลังดำเนินการ","กรุณาส่งเอกสารเพิ่มเติม","อยู่ระหว่างการพิจารณา","ตรวจสอบเอกสารเรียบร้อยแล้ว","จะแจ้งผลให้ทราบภายใน 7 วันทำการ"];
+    const sender = Math.random()>0.5 ? app.citizen : pick(allOfficerLike);
     try {
       await conn.execute(
-        `INSERT INTO messages (conversationKey,applicationId,senderId,senderName,senderRole,receiverId,content,messageType,readAt,createdAt) VALUES (?,?,?,?,?,?,?,?,${Math.random()>0.3?`DATE_SUB(NOW(),INTERVAL ${randInt(0,10)} DAY)`:"NULL"},DATE_SUB(NOW(),INTERVAL ? DAY))`,
-        [convKey,appId,sender.id,sender.name,sender.role||"citizen",receiver.id,pick(msgs),"text",randInt(1,60)]
+        `INSERT INTO messages (applicationId,senderId,senderName,senderRole,content,isRead,createdAt) VALUES (?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
+        [appId,sender.id,sender.name,sender.role||"citizen",pick(msgContents),Math.random()>0.3?1:0,randInt(0,90)]
       );
       msgCount++;
     } catch(e) {}
   }
 }
-console.log(`  ✅ Total: ${msgCount} messages\n`);
+console.log(`  ✅ ${msgCount} messages\n`);
 
-// ===== 13. SEED FEEDBACK =====
 console.log("⭐ Creating feedback...");
 let fbCount = 0;
-const fbCategories = ["service_quality","speed","officer_attitude","system_usability","overall"];
-const fbComments = [
-  "บริการดีมาก เจ้าหน้าที่ให้ข้อมูลครบถ้วน","ระบบใช้งานง่าย สะดวกมาก","รอนานไปหน่อย แต่ผลลัพธ์ดี",
-  "เจ้าหน้าที่สุภาพ ให้คำแนะนำดี","ระบบออนไลน์ช่วยประหยัดเวลามาก","ขั้นตอนยังซับซ้อนอยู่",
-  "ควรเพิ่มช่องทางการติดต่อ","ประทับใจการบริการ","ระบบค้นหาข้อมูลดี","ต้องปรับปรุงเรื่องความเร็ว"
-];
-for (let i = 0; i < Math.min(20, appIds.length); i++) {
-  const appId = appIds[i];
+for (const appId of appIds) {
   const app = appMap[appId];
-  if(!["permit_issued","payment_completed","rejected"].includes(app.status)) continue;
+  if(!["permit_issued","rejected"].includes(app.status)) continue;
+  if(Math.random()>0.6) continue;
   try {
     await conn.execute(
-      `INSERT INTO feedback (applicationId,userId,rating,comment,serviceType,category,isAnonymous,createdAt) VALUES (?,?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
-      [appId,app.citizen.id,randInt(2,5),pick(fbComments),app.serviceType,pick(fbCategories),Math.random()>0.7?1:0,randInt(1,60)]
+      `INSERT INTO feedback (applicationId,userId,rating,comment,category,createdAt) VALUES (?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY))`,
+      [appId,app.citizen.id,randInt(1,5),pick(["บริการดีมาก","รวดเร็ว","ล่าช้ามาก","พอใจ","ต้องปรับปรุง","เจ้าหน้าที่สุภาพ","ระบบใช้งานง่าย",null]),pick(["service_quality","speed","staff","system","other"]),randInt(0,30)]
     );
     fbCount++;
   } catch(e) {}
 }
-console.log(`  ✅ Total: ${fbCount} feedback entries\n`);
+console.log(`  ✅ ${fbCount} feedback entries\n`);
 
-// ===== 14. SEED APPLICATION TEMPLATES =====
-console.log("📄 Creating application templates...");
+console.log("📄 Creating document templates...");
 let tmplCount = 0;
-const tmplNames = ["แบบคำขอเกษตรกรรม","แบบคำขอก่อสร้างถนน","แบบคำขอวิจัย","แบบคำขอสวนป่า","แบบคำขอเหมืองแร่","แบบคำขอสายส่งไฟฟ้า"];
-for (let i = 0; i < Math.min(6, citizens.length); i++) {
-  const citizen = citizens[i%citizens.length];
-  const serviceType = SERVICE_TYPES[i%SERVICE_TYPES.length];
-  const province = pick(PROVINCES);
+const templates = [
+  { name:"แบบคำขออนุญาตเข้าทำประโยชน์ในเขตป่า ม.4(1)", code:"FORM-4-1", serviceType:"section_4_1_bangkok", version:"2.0" },
+  { name:"แบบคำขออนุญาตเข้าทำประโยชน์ในเขตป่า ม.4(1) ส่วนภูมิภาค", code:"FORM-4-1-REG", serviceType:"section_4_1_regional", version:"2.0" },
+  { name:"แบบคำขออนุญาตตามมาตรา 13(1)", code:"FORM-13-1", serviceType:"section_13_1", version:"1.5" },
+  { name:"แบบคำขออนุญาตตามมาตรา 16", code:"FORM-16", serviceType:"section_16", version:"1.5" },
+  { name:"แบบคำขออนุญาตตามมาตรา 17", code:"FORM-17", serviceType:"section_17", version:"1.0" },
+  { name:"แบบคำขออนุญาตตามมาตรา 18", code:"FORM-18", serviceType:"section_18", version:"1.0" },
+  { name:"แบบคำขออนุญาตตามมาตรา 20", code:"FORM-20", serviceType:"section_20", version:"1.0" },
+];
+for (const t of templates) {
   try {
-    await conn.execute(
-      `INSERT INTO application_templates (userId,name,serviceType,applicantType,locationProvince,formData,createdAt,updatedAt) VALUES (?,?,?,?,?,?,DATE_SUB(NOW(),INTERVAL ? DAY),NOW())`,
-      [citizen.id,tmplNames[i],serviceType,"individual",province,JSON.stringify({purpose:pick(PURPOSES),forestArea:pick(FOREST_AREAS),areaSize:String(randInt(1,100)),duration:String(randInt(1,10))}),randInt(10,90)]
-    );
+    await conn.execute(`INSERT INTO document_templates (name,code,serviceType,version,isActive,fileUrl,createdAt,updatedAt) VALUES (?,?,?,?,1,?,NOW(),NOW())`, [t.name,t.code,t.serviceType,t.version,`https://storage.example.com/templates/${t.code}.pdf`]);
     tmplCount++;
   } catch(e) {}
 }
-console.log(`  ✅ Total: ${tmplCount} templates\n`);
+console.log(`  ✅ ${tmplCount} templates\n`);
 
-// ===== 15. SEED CANNED RESPONSES =====
+// ===== 15-17. CANNED RESPONSES, FAQ, AUTO-ASSIGN =====
 console.log("💬 Creating canned responses...");
 const cannedData = [
-  { title:"รับเรื่องแล้ว", content:"รับเรื่องคำขอของท่านแล้ว อยู่ระหว่างการพิจารณา จะแจ้งผลให้ทราบภายใน 30 วันทำการ", category:"general", sortOrder:1 },
-  { title:"ขอเอกสารเพิ่มเติม", content:"กรุณาส่งเอกสารเพิ่มเติมดังนี้:\n1. สำเนาบัตรประชาชน\n2. แผนที่แสดงที่ตั้ง\n3. แผนการใช้ประโยชน์", category:"document_request", sortOrder:2 },
-  { title:"เอกสารครบถ้วน", content:"ตรวจสอบเอกสารครบถ้วนแล้ว กำลังดำเนินการพิจารณาในขั้นตอนถัดไป", category:"approval", sortOrder:3 },
-  { title:"นัดตรวจพื้นที่", content:"ขอนัดตรวจสอบพื้นที่ตามคำขอ กรุณาแจ้งวันเวลาที่สะดวก", category:"inspection", sortOrder:4 },
-  { title:"แจ้งผลอนุมัติ", content:"คำขอของท่านได้รับการอนุมัติแล้ว กรุณาดำเนินการชำระค่าธรรมเนียมตามที่กำหนด", category:"approval", sortOrder:5 },
-  { title:"แจ้งผลไม่อนุมัติ", content:"คำขอของท่านไม่ผ่านการพิจารณา เนื่องจากไม่เป็นไปตามหลักเกณฑ์ที่กำหนด สามารถยื่นอุทธรณ์ได้ภายใน 30 วัน", category:"rejection", sortOrder:6 },
-  { title:"แจ้งชำระเงิน", content:"กรุณาชำระค่าธรรมเนียมภายในกำหนด หากไม่ชำระภายในเวลาที่กำหนด คำขอจะถูกยกเลิก", category:"payment", sortOrder:7 },
-  { title:"ขอบคุณ", content:"ขอบคุณที่ใช้บริการระบบบริการอัจฉริยะ กรมป่าไม้ หากมีข้อสงสัยสามารถติดต่อได้ตลอดเวลา", category:"general", sortOrder:8 },
+  { cat:"document_review", title:"เอกสารครบถ้วน", content:"เอกสารที่ส่งมาครบถ้วนและถูกต้อง ดำเนินการขั้นตอนต่อไป" },
+  { cat:"document_review", title:"ขอเอกสารเพิ่มเติม", content:"กรุณาส่งเอกสารเพิ่มเติมดังนี้: [ระบุเอกสาร]" },
+  { cat:"document_review", title:"เอกสารไม่ถูกต้อง", content:"เอกสารที่ส่งมาไม่ถูกต้อง กรุณาตรวจสอบและส่งใหม่" },
+  { cat:"approval", title:"อนุมัติคำขอ", content:"คำขอได้รับการอนุมัติเรียบร้อยแล้ว" },
+  { cat:"approval", title:"ปฏิเสธคำขอ", content:"คำขอไม่ผ่านการพิจารณา เนื่องจาก: [ระบุเหตุผล]" },
+  { cat:"general", title:"ขอบคุณ", content:"ขอบคุณสำหรับการติดต่อ เราจะดำเนินการโดยเร็วที่สุด" },
+  { cat:"payment", title:"แจ้งชำระเงิน", content:"กรุณาชำระค่าธรรมเนียมตามรายละเอียดที่แนบ" },
+  { cat:"inspection", title:"นัดตรวจพื้นที่", content:"ขอนัดตรวจสอบพื้นที่ในวันที่ [ระบุวันที่] เวลา [ระบุเวลา]" },
 ];
-const adminUser = allUsers.find(u=>u.role==="RFD-SYS-ADMIN")||allUsers[0];
-for (const cr of cannedData) {
-  try {
-    await conn.execute(
-      `INSERT INTO canned_responses (title,content,category,createdBy,isGlobal,sortOrder,createdAt,updatedAt) VALUES (?,?,?,?,1,?,NOW(),NOW())`,
-      [cr.title,cr.content,cr.category,adminUser.id,cr.sortOrder]
-    );
-  } catch(e) {}
+for (const c of cannedData) {
+  try { await conn.execute(`INSERT INTO canned_responses (category,title,content,isActive,usageCount,createdAt,updatedAt) VALUES (?,?,?,1,?,NOW(),NOW())`, [c.cat,c.title,c.content,randInt(0,50)]); } catch(e) {}
 }
 console.log(`  ✅ ${cannedData.length} canned responses\n`);
 
-// ===== 16. SEED FAQ CATEGORIES & ENTRIES =====
-console.log("❓ Creating FAQ categories and entries...");
+console.log("❓ Creating FAQ...");
 const faqCats = [
-  { code:"general", labelTh:"ทั่วไป", labelEn:"General", sortOrder:1 },
-  { code:"application", labelTh:"การยื่นคำขอ", labelEn:"Application Process", sortOrder:2 },
-  { code:"documents", labelTh:"เอกสารประกอบ", labelEn:"Required Documents", sortOrder:3 },
-  { code:"payment", labelTh:"การชำระเงิน", labelEn:"Payment", sortOrder:4 },
-  { code:"permit", labelTh:"ใบอนุญาต", labelEn:"Permits", sortOrder:5 },
-  { code:"inspection", labelTh:"การตรวจสอบพื้นที่", labelEn:"Site Inspection", sortOrder:6 },
+  { name:"การยื่นคำขอ", slug:"application", order:1 },
+  { name:"เอกสารที่ต้องใช้", slug:"documents", order:2 },
+  { name:"ค่าธรรมเนียม", slug:"fees", order:3 },
+  { name:"ระยะเวลาดำเนินการ", slug:"timeline", order:4 },
+  { name:"การติดต่อ", slug:"contact", order:5 },
 ];
-for (const fc of faqCats) {
+const faqCatIds = {};
+for (const cat of faqCats) {
   try {
-    await conn.execute(`INSERT INTO faq_categories (code,labelTh,labelEn,sortOrder,isActive,createdAt,updatedAt) VALUES (?,?,?,?,1,NOW(),NOW()) ON DUPLICATE KEY UPDATE labelTh=VALUES(labelTh)`, [fc.code,fc.labelTh,fc.labelEn,fc.sortOrder]);
+    const [r] = await conn.execute(`INSERT INTO faq_categories (name,slug,sortOrder,isActive,createdAt,updatedAt) VALUES (?,?,?,1,NOW(),NOW())`, [cat.name,cat.slug,cat.order]);
+    faqCatIds[cat.slug] = r.insertId;
   } catch(e) {}
 }
 const faqData = [
-  { faqId:"faq-001", cat:"general", qTh:"ระบบบริการอัจฉริยะคืออะไร", qEn:"What is the Smart Service System?", aTh:"ระบบบริการอัจฉริยะ กรมป่าไม้ เป็นระบบออนไลน์สำหรับยื่นคำขออนุญาตใช้ประโยชน์ในพื้นที่ป่าไม้ ติดตามสถานะ และรับใบอนุญาตผ่านระบบดิจิทัล", aEn:"The Forest Smart Service is an online system for submitting forest area utilization permit applications, tracking status, and receiving digital permits.", kw:["ระบบ","บริการ","อัจฉริยะ","smart service"] },
-  { faqId:"faq-002", cat:"application", qTh:"ขั้นตอนการยื่นคำขอมีอะไรบ้าง", qEn:"What are the application steps?", aTh:"1. ลงทะเบียนเข้าสู่ระบบ 2. เลือกประเภทบริการ 3. กรอกข้อมูลคำขอ 4. อัปโหลดเอกสาร 5. ยืนยันและส่งคำขอ 6. รอการพิจารณา 7. ชำระค่าธรรมเนียม 8. รับใบอนุญาต", aEn:"1. Register/Login 2. Select service type 3. Fill application form 4. Upload documents 5. Submit 6. Wait for review 7. Pay fees 8. Receive permit", kw:["ขั้นตอน","ยื่น","คำขอ","application","steps"] },
-  { faqId:"faq-003", cat:"documents", qTh:"ต้องเตรียมเอกสารอะไรบ้าง", qEn:"What documents are required?", aTh:"เอกสารพื้นฐาน: สำเนาบัตรประชาชน, สำเนาทะเบียนบ้าน, แผนที่แสดงที่ตั้ง, แผนการใช้ประโยชน์ เอกสารเพิ่มเติมขึ้นอยู่กับประเภทบริการ", aEn:"Basic documents: ID card copy, house registration, location map, utilization plan. Additional documents depend on service type.", kw:["เอกสาร","document","บัตรประชาชน","แผนที่"] },
-  { faqId:"faq-004", cat:"payment", qTh:"ค่าธรรมเนียมมีเท่าไหร่", qEn:"How much are the fees?", aTh:"ค่าธรรมเนียมขึ้นอยู่กับประเภทบริการและขนาดพื้นที่ ประกอบด้วย ค่าธรรมเนียม ค่าภาคหลวง และค่าบำรุงป่า สามารถชำระผ่านธนาคาร QR PromptPay หรือเคาน์เตอร์เซอร์วิส", aEn:"Fees depend on service type and area size, including permit fees, royalties, and forest maintenance fees. Payment via bank transfer, QR PromptPay, or counter service.", kw:["ค่าธรรมเนียม","fee","ชำระ","payment"] },
-  { faqId:"faq-005", cat:"permit", qTh:"ใบอนุญาตมีอายุกี่ปี", qEn:"How long is a permit valid?", aTh:"อายุใบอนุญาตขึ้นอยู่กับประเภทบริการ โดยทั่วไป 1-15 ปี สามารถต่ออายุได้ก่อนหมดอายุ 90 วัน", aEn:"Permit validity depends on service type, typically 1-15 years. Renewal can be requested 90 days before expiry.", kw:["ใบอนุญาต","permit","อายุ","validity","ต่ออายุ"] },
-  { faqId:"faq-006", cat:"inspection", qTh:"การตรวจสอบพื้นที่ทำอย่างไร", qEn:"How does site inspection work?", aTh:"เจ้าหน้าที่จะนัดหมายตรวจสอบพื้นที่จริง โดยจะแจ้งวันเวลาล่วงหน้า ผู้ขอต้องนำเจ้าหน้าที่ไปยังพื้นที่ที่ขออนุญาต", aEn:"Officers will schedule a site inspection and notify you in advance. Applicants must guide officers to the requested area.", kw:["ตรวจสอบ","พื้นที่","inspection","นัดหมาย"] },
+  { cat:"application", q:"วิธีการยื่นคำขออนุญาตเข้าทำประโยชน์ในเขตป่า", a:"สามารถยื่นคำขอผ่านระบบออนไลน์ได้ โดยลงทะเบียนและกรอกข้อมูลตามแบบฟอร์ม" },
+  { cat:"application", q:"ใครสามารถยื่นคำขอได้บ้าง", a:"บุคคลธรรมดาหรือนิติบุคคลที่มีความจำเป็นต้องใช้พื้นที่ป่าสงวนแห่งชาติ" },
+  { cat:"documents", q:"เอกสารที่ต้องใช้ในการยื่นคำขอ", a:"1. สำเนาบัตรประชาชน 2. สำเนาทะเบียนบ้าน 3. แผนที่แสดงที่ตั้ง 4. แผนการใช้ประโยชน์" },
+  { cat:"fees", q:"ค่าธรรมเนียมในการขออนุญาต", a:"ค่าธรรมเนียมขึ้นอยู่กับประเภทการขออนุญาตและขนาดพื้นที่" },
+  { cat:"timeline", q:"ระยะเวลาในการพิจารณาคำขอ", a:"ตาม พ.ร.บ.อำนวยความสะดวก กำหนด 90 วันทำการ นับจากวันที่เอกสารครบถ้วน" },
+  { cat:"contact", q:"ช่องทางการติดต่อสอบถาม", a:"สำนักจัดการที่ดินป่าไม้ กรมป่าไม้ โทร 02-561-4292-3 ต่อ 5551" },
 ];
-for (const fq of faqData) {
-  try {
-    await conn.execute(
-      `INSERT INTO faq_entries (faqId,categoryCode,questionTh,questionEn,answerTh,answerEn,keywords,sortOrder,isActive,createdBy,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,1,1,?,NOW(),NOW()) ON DUPLICATE KEY UPDATE questionTh=VALUES(questionTh)`,
-      [fq.faqId,fq.cat,fq.qTh,fq.qEn,fq.aTh,fq.aEn,JSON.stringify(fq.kw),adminUser.id]
-    );
-  } catch(e) {}
+for (const f of faqData) {
+  try { await conn.execute(`INSERT INTO faq_entries (categoryId,question,answer,sortOrder,isActive,viewCount,createdAt,updatedAt) VALUES (?,?,?,?,1,?,NOW(),NOW())`, [faqCatIds[f.cat]||1,f.q,f.a,randInt(1,10),randInt(0,500)]); } catch(e) {}
 }
 console.log(`  ✅ ${faqCats.length} FAQ categories, ${faqData.length} FAQ entries\n`);
 
-// ===== 17. SEED AUTO-ASSIGN RULES =====
 console.log("🔀 Creating auto-assign rules...");
 let assignCount = 0;
-for (let i = 0; i < provincialOfficers.length; i++) {
-  const off = provincialOfficers[i];
-  if(!off.province) continue;
-  // Create rules for each service type for this officer's province
-  for (let s = 0; s < SERVICE_TYPES.length; s++) {
+// Auto-assign based on province → regional office mapping
+for (const [regId, regInfo] of Object.entries(REG_PROVINCE_MAP)) {
+  for (const prov of regInfo.provinces) {
     try {
-      await conn.execute(
-        `INSERT INTO auto_assign_rules (province,serviceType,assignToUserId,assignToUserName,priority,isActive,createdAt,updatedAt) VALUES (?,?,?,?,?,1,NOW(),NOW())`,
-        [off.province,SERVICE_TYPES[s],off.id,off.name,i*10+s]
-      );
+      await conn.execute(`INSERT INTO auto_assign_rules (province,serviceType,assignToRole,assignToOrgUnit,priority,isActive,createdAt,updatedAt) VALUES (?,?,?,?,?,1,NOW(),NOW())`, [prov,null,"RFD-REG-RECEIVER",regInfo.orgCode,1]);
       assignCount++;
     } catch(e) {}
   }
 }
-console.log(`  ✅ Total: ${assignCount} auto-assign rules\n`);
+console.log(`  ✅ ${assignCount} auto-assign rules\n`);
 
 // ===== 18. SEED PERMISSIONS & ROLE PERMISSIONS =====
 console.log("🔐 Creating permissions...");
@@ -587,10 +666,12 @@ const permData = [
   { code:"app.review", resource:"application", action:"review", desc:"พิจารณาคำขอ", sens:"High", audit:"Full" },
   { code:"app.approve", resource:"application", action:"approve", desc:"อนุมัติคำขอ", sens:"Critical", audit:"Full" },
   { code:"app.reject", resource:"application", action:"reject", desc:"ปฏิเสธคำขอ", sens:"Critical", audit:"Full" },
+  { code:"app.assign", resource:"application", action:"assign", desc:"มอบหมายคำขอ", sens:"High", audit:"Full" },
   { code:"doc.upload", resource:"document", action:"upload", desc:"อัปโหลดเอกสาร", sens:"Normal", audit:"Standard" },
   { code:"doc.verify", resource:"document", action:"verify", desc:"ตรวจสอบเอกสาร", sens:"High", audit:"Full" },
   { code:"permit.issue", resource:"permit", action:"issue", desc:"ออกใบอนุญาต", sens:"Critical", audit:"Full" },
   { code:"permit.revoke", resource:"permit", action:"revoke", desc:"เพิกถอนใบอนุญาต", sens:"Critical", audit:"Full" },
+  { code:"permit.sign", resource:"permit", action:"sign", desc:"ลงนามใบอนุญาต", sens:"Critical", audit:"Full" },
   { code:"user.manage", resource:"user", action:"manage", desc:"จัดการผู้ใช้งาน", sens:"Critical", audit:"Full" },
   { code:"report.view", resource:"report", action:"view", desc:"ดูรายงาน", sens:"Normal", audit:"Standard" },
   { code:"report.export", resource:"report", action:"export", desc:"ส่งออกรายงาน", sens:"High", audit:"Full" },
@@ -598,6 +679,9 @@ const permData = [
   { code:"inspection.create", resource:"inspection", action:"create", desc:"สร้างการตรวจสอบพื้นที่", sens:"Normal", audit:"Standard" },
   { code:"inspection.complete", resource:"inspection", action:"complete", desc:"บันทึกผลตรวจสอบ", sens:"High", audit:"Full" },
   { code:"checklist.verify", resource:"checklist", action:"verify", desc:"ตรวจสอบรายการ checklist", sens:"High", audit:"Full" },
+  { code:"finance.manage", resource:"finance", action:"manage", desc:"จัดการการเงินและค่าธรรมเนียม", sens:"Critical", audit:"Full" },
+  { code:"agenda.manage", resource:"agenda", action:"manage", desc:"จัดวาระการประชุม", sens:"High", audit:"Full" },
+  { code:"sla.monitor", resource:"sla", action:"monitor", desc:"ตรวจสอบ SLA", sens:"Normal", audit:"Standard" },
 ];
 for (const p of permData) {
   try {
@@ -605,25 +689,61 @@ for (const p of permData) {
   } catch(e) {}
 }
 
-// Role permissions mapping
+// ═══════════════════════════════════════════════════════════════
+// Role-Permission Mapping (aligned with PDF structure)
+// ═══════════════════════════════════════════════════════════════
 const rolePermMap = {
-  "citizen": ["app.create","app.view.own","doc.upload"],
+  // External
   "EXT-CITIZEN": ["app.create","app.view.own","doc.upload"],
-  "RFD-PROV-PERMIT-RECEIVER": ["app.view.all","app.review","doc.verify","checklist.verify","inspection.create"],
-  "RFD-PROV-PERMIT-APPROVER": ["app.view.all","app.review","app.approve","app.reject","doc.verify","checklist.verify","permit.issue"],
-  "RFD-PROV-INSPECTOR": ["app.view.all","inspection.create","inspection.complete"],
-  "RFD-PROV-LAND-REVIEWER": ["app.view.all","doc.verify","checklist.verify"],
-  "RFD-PROV-LEGAL": ["app.view.all","doc.verify","checklist.verify"],
-  "RFD-REG-PERMIT-SUPERVISOR": ["app.view.all","app.review","app.approve","doc.verify","report.view","report.export"],
-  "RFD-REG-DIRECTOR": ["app.view.all","app.approve","app.reject","permit.issue","permit.revoke","report.view","report.export"],
-  "RFD-HQ-PERMIT-APPROVER": ["app.view.all","app.approve","app.reject","permit.issue","permit.revoke","report.view","report.export"],
-  "RFD-HQ-LAND-POLICY": ["app.view.all","doc.verify","report.view","report.export"],
-  "RFD-HQ-LEGAL": ["app.view.all","doc.verify","checklist.verify","report.view"],
-  "RFD-HQ-FINANCE": ["app.view.all","report.view","report.export"],
+  "EXT-BUSINESS-REP": ["app.create","app.view.own","doc.upload"],
+  "citizen": ["app.create","app.view.own","doc.upload"],
+
+  // HQ - System Admin (all permissions)
+  "RFD-SYS-ADMIN": permData.map(p => p.code),
+  "admin": permData.map(p => p.code),
+
+  // HQ - เจ้าหน้าที่รับเรื่อง
+  "RFD-HQ-RECEIVER": ["app.view.all","app.review","app.assign","doc.verify","checklist.verify","sla.monitor","report.view"],
+
+  // HQ - เจ้าหน้าที่ตรวจป่า
+  "RFD-HQ-FOREST-INSPECTOR": ["app.view.all","doc.verify","checklist.verify","inspection.create","inspection.complete","report.view"],
+
+  // HQ - เจ้าหน้าที่จัดวาระ
+  "RFD-HQ-AGENDA-OFFICER": ["app.view.all","agenda.manage","sla.monitor","report.view","report.export"],
+
+  // HQ - เจ้าหน้าที่การเงิน
+  "RFD-HQ-FINANCE": ["app.view.all","finance.manage","report.view","report.export"],
+
+  // HQ - เจ้าหน้าที่ออกใบอนุญาต
+  "RFD-HQ-PERMIT-ISSUER": ["app.view.all","permit.issue","permit.sign","doc.verify","checklist.verify","report.view"],
+
+  // HQ - ผู้อนุมัติ/คณะกรรมการ
+  "RFD-HQ-PERMIT-APPROVER": ["app.view.all","app.approve","app.reject","permit.issue","permit.revoke","permit.sign","doc.verify","checklist.verify","report.view","report.export","sla.monitor"],
   "committee": ["app.view.all","app.approve","app.reject","report.view"],
-  "RFD-SYS-ADMIN": permData.map(p=>p.code),
-  "RFD-IAM-ADMIN": ["user.manage","system.config","report.view","report.export"],
+
+  // Regional - ผอ.สจป.
+  "RFD-REG-DIRECTOR": ["app.view.all","app.approve","app.reject","app.assign","permit.issue","permit.revoke","permit.sign","doc.verify","checklist.verify","report.view","report.export","sla.monitor"],
+  "governor": ["app.view.all","app.approve","app.reject","permit.issue","permit.revoke","report.view","report.export"],
+
+  // Regional - เจ้าหน้าที่รับเรื่อง (สจป.)
+  "RFD-REG-RECEIVER": ["app.view.all","app.review","app.assign","doc.verify","checklist.verify","sla.monitor","report.view"],
+
+  // Regional - เจ้าหน้าที่ตรวจป่า (สจป.)
+  "RFD-REG-FOREST-INSPECTOR": ["app.view.all","doc.verify","checklist.verify","inspection.create","inspection.complete","report.view"],
+
+  // Regional - เจ้าหน้าที่ออกใบอนุญาต (สจป.)
+  "RFD-REG-PERMIT-ISSUER": ["app.view.all","permit.issue","permit.sign","doc.verify","checklist.verify","report.view"],
+
+  // FieldCenter - หัวหน้าศูนย์ป่าไม้
+  "RFD-FC-HEAD": ["app.view.all","inspection.create","inspection.complete","doc.verify","checklist.verify","report.view"],
+
+  // FieldCenter - เจ้าหน้าที่ศูนย์ป่าไม้
+  "RFD-FC-OFFICER": ["app.view.all","inspection.create","inspection.complete","doc.verify","report.view"],
+
+  // Legacy
+  "officer": ["app.view.all","app.review","doc.verify","checklist.verify","inspection.create","report.view"],
 };
+
 let rpCount = 0;
 for (const [roleId, perms] of Object.entries(rolePermMap)) {
   for (const pc of perms) {
@@ -638,7 +758,6 @@ console.log(`  ✅ ${permData.length} permissions, ${rpCount} role-permission ma
 // ===== 19. SEED VERIFICATION CHECKLIST ITEMS =====
 console.log("✅ Creating verification checklist items...");
 let checkCount = 0;
-// Service-type-specific legal check items (matching AreaLegalChecklist component)
 const SERVICE_LEGAL_CHECKS = {
   section_4_1_bangkok: ["no_overlap","no_dispute","area_verified","purpose_valid"],
   section_4_1_regional: ["no_overlap","no_dispute","area_verified","purpose_valid","watershed_class"],
@@ -663,7 +782,6 @@ const LEGAL_CHECK_LABELS = {
   tree_species_allowed: "ตรวจสอบชนิดไม้ที่อนุญาตปลูก",
   reforestation_plan: "ตรวจสอบแผนฟื้นฟูป่าหลังสิ้นสุดอนุญาต",
 };
-// Document verification items
 const DOC_CHECK_ITEMS = [
   { key:"id_card_valid", label:"บัตรประชาชนถูกต้องและไม่หมดอายุ", cat:"identity_docs" },
   { key:"house_reg_valid", label:"ทะเบียนบ้านถูกต้อง", cat:"identity_docs" },
@@ -675,9 +793,8 @@ const DOC_CHECK_ITEMS = [
 for (const appId of appIds) {
   const app = appMap[appId];
   if(app.status==="draft"||app.status==="pending_documents") continue;
-  const reviewer = app.matchingOfficer || pick(provincialOfficers.length>0?provincialOfficers:allOfficerLike);
+  const reviewer = app.matchingOfficer || pick(allOfficerLike);
   
-  // Legal check items based on service type
   const legalChecks = SERVICE_LEGAL_CHECKS[app.serviceType] || SERVICE_LEGAL_CHECKS.section_4_1_bangkok;
   for (const key of legalChecks) {
     const isReviewed = ["officer_approved","governor_review","governor_approved","committee_review","committee_approved","payment_pending","payment_completed","permit_issued"].includes(app.status);
@@ -691,7 +808,6 @@ for (const appId of appIds) {
     } catch(e) {}
   }
   
-  // Document verification items
   for (const item of DOC_CHECK_ITEMS) {
     const isReviewed = ["officer_approved","governor_review","governor_approved","committee_review","committee_approved","payment_pending","payment_completed","permit_issued"].includes(app.status);
     const status = isReviewed ? pick(["passed","passed","passed","failed"]) : "pending";
@@ -723,7 +839,7 @@ for (const appId of appIds) {
   const numComments = randInt(0,3);
   for (let c = 0; c < numComments; c++) {
     const docId = pick(docs);
-    const reviewer = app.matchingOfficer || pick(provincialOfficers.length>0?provincialOfficers:allOfficerLike);
+    const reviewer = app.matchingOfficer || pick(allOfficerLike);
     const cType = pick(commentTypes);
     const isResolved = cType==="revision_request" ? Math.random()>0.5 : false;
     try {
@@ -749,7 +865,7 @@ const configs = [
   {key:"notification_sms_enabled",value:"false",desc:"Enable SMS notifications"},
   {key:"permit_validity_years",value:"5",desc:"Default permit validity in years"},
   {key:"maintenance_mode",value:"false",desc:"System maintenance mode"},
-  {key:"system_version",value:"3.0.0",desc:"Current system version"},
+  {key:"system_version",value:"4.0.0",desc:"Current system version"},
 ];
 for (const c of configs) {
   try { await conn.execute(`INSERT INTO system_config (configKey,configValue,description,updatedAt) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE configValue=VALUES(configValue),updatedAt=NOW()`,[c.key,c.value,c.desc]); } catch(e) {}
@@ -758,9 +874,15 @@ console.log(`  ✅ ${configs.length} system configs\n`);
 
 // ===== SUMMARY =====
 console.log("==============================================");
-console.log("🎉 Seed data creation complete! (v3)");
+console.log("🎉 Seed data creation complete! (v4 - PDF aligned)");
 console.log("==============================================");
 console.log(`  👤 Users:              ${allUsers.length}`);
+console.log(`     - Citizens:         ${citizens.length}`);
+console.log(`     - HQ Officers:      ${hqOfficers.length}`);
+console.log(`     - Regional Officers: ${regOfficers.length}`);
+console.log(`     - FieldCenter:      ${fcOfficers.length}`);
+console.log(`     - Directors:        ${directors.length}`);
+console.log(`     - Approvers:        ${approvers.length}`);
 console.log(`  🏢 Org Units:          ${orgUnitData.length}`);
 console.log(`  📝 Applications:       ${appIds.length}`);
 console.log(`  📎 Documents:          ${docCount}`);
