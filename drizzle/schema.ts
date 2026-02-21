@@ -462,13 +462,24 @@ export const archivedConversations = mysqlTable("archived_conversations", {
 export type ArchivedConversation = typeof archivedConversations.$inferSelect;
 export type InsertArchivedConversation = typeof archivedConversations.$inferInsert;
 
-// ─── Auto-assign Rules ───
+// ─── Auto-assign Rules (Role-based Routing) ───
 export const autoAssignRules = mysqlTable("auto_assign_rules", {
   id: int("id").autoincrement().primaryKey(),
+  // Matching criteria
   province: varchar("province", { length: 100 }),
   serviceType: varchar("serviceType", { length: 50 }),
-  assignToUserId: int("assignToUserId").notNull(),
+  workflowStep: varchar("workflowStep", { length: 50 }),
+  // Role-based routing target
+  assignToRole: varchar("assignToRole", { length: 50 }),
+  assignToDivision: varchar("assignToDivision", { length: 50 }),
+  assignToRegionalOffice: varchar("assignToRegionalOffice", { length: 50 }),
+  // Specific user (optional, overrides role-based)
+  assignToUserId: int("assignToUserId"),
   assignToUserName: varchar("assignToUserName", { length: 255 }),
+  // Rule metadata
+  ruleName: varchar("ruleName", { length: 255 }),
+  ruleDescription: text("ruleDescription"),
+  routingStrategy: varchar("routingStrategy", { length: 30 }).default("least_loaded").notNull(), // least_loaded, round_robin, specific_user
   priority: int("priority").default(0).notNull(),
   isActive: boolean("isActive").default(true).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -476,6 +487,27 @@ export const autoAssignRules = mysqlTable("auto_assign_rules", {
 });
 export type AutoAssignRule = typeof autoAssignRules.$inferSelect;
 export type InsertAutoAssignRule = typeof autoAssignRules.$inferInsert;
+
+// ─── Application Assignments (Assignment History) ───
+export const applicationAssignments = mysqlTable("application_assignments", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  assignedUserId: int("assignedUserId").notNull(),
+  assignedUserName: varchar("assignedUserName", { length: 255 }),
+  assignedRole: varchar("assignedRole", { length: 50 }),
+  assignedDivision: varchar("assignedDivision", { length: 50 }),
+  assignedRegionalOffice: varchar("assignedRegionalOffice", { length: 50 }),
+  workflowStep: varchar("workflowStep", { length: 50 }),
+  assignedBy: varchar("assignedBy", { length: 50 }).default("system").notNull(), // system, manual
+  assignedByUserId: int("assignedByUserId"),
+  matchedRuleId: int("matchedRuleId"),
+  status: varchar("status", { length: 20 }).default("active").notNull(), // active, completed, reassigned
+  notes: text("notes"),
+  assignedAt: timestamp("assignedAt").defaultNow().notNull(),
+  completedAt: timestamp("completedAt"),
+});
+export type ApplicationAssignment = typeof applicationAssignments.$inferSelect;
+export type InsertApplicationAssignment = typeof applicationAssignments.$inferInsert;
 
 // ─── Chat Ratings ───
 export const chatRatings = mysqlTable("chat_ratings", {

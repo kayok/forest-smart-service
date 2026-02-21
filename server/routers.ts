@@ -36,6 +36,8 @@ import {
   markMessagesAsRead, getUnreadMessageCount, getConversationParticipants,
   getConversationsForOfficer, getUnreadCountForOfficer, canOfficerAccessConversation,
   getOfficersForAssignment, assignApplicationToOfficer, autoAssignApplication, getUnassignedApplications,
+  getAssignmentHistory, getOfficerActiveAssignments, completeAssignment, getOfficerWorkloadSummary,
+  getMatchingRoutingRules,
   getApplicationsNearingSLA, getAdminAndSupervisorIds,
   saveApplicationTemplate, getTemplatesByUser, getTemplateById, deleteTemplate, updateTemplate,
   getApplicationsForBatchVerification,
@@ -1976,27 +1978,40 @@ export const appRouter = router({
     getOfficers: protectedProcedure.input(z.object({
       province: z.string().optional(),
     }).optional()).query(async ({ input }) => {
-      return getOfficersForAssignment(input?.province);
+      return getOfficersForAssignment({ province: input?.province });
     }),
 
+    // Manual assign with full tracking
     assign: protectedProcedure.input(z.object({
       applicationId: z.number(),
       officerId: z.number(),
+      workflowStep: z.string().optional(),
+      notes: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
-      await assignApplicationToOfficer(input.applicationId, input.officerId);
+      await assignApplicationToOfficer(input.applicationId, input.officerId, {
+        assignedBy: "manual",
+        assignedByUserId: ctx.user.id,
+        workflowStep: input.workflowStep,
+        notes: input.notes || `Manually assigned by ${ctx.user.name}`,
+      });
       await createAuditLog({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
         action: "assign_officer", resource: "application",
         resourceId: input.applicationId.toString(),
-        details: { officerId: input.officerId },
+        details: { officerId: input.officerId, workflowStep: input.workflowStep },
       });
       return { success: true };
     }),
 
+    // Auto-assign with routing engine
     autoAssign: protectedProcedure.input(z.object({
       applicationId: z.number(),
+      workflowStep: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
-      const result = await autoAssignApplication(input.applicationId);
+      const result = await autoAssignApplication(input.applicationId, {
+        workflowStep: input.workflowStep,
+        assignedByUserId: ctx.user.id,
+      });
       if (result) {
         await createAuditLog({
           userId: ctx.user.id, userName: ctx.user.name || undefined,
@@ -2004,27 +2019,180 @@ export const appRouter = router({
           resourceId: input.applicationId.toString(),
           details: result,
         });
+        // Notify assigned officer
+        try {
+          const app = await getApplicationById(input.applicationId);
+          if (app && result.officerId) {
+            await createNotification({
+              userId: result.officerId,
+              type: "status_change",
+              titleTh: `📋 ได้รับมอบหมายคำขอใหม่`,
+              titleEn: `📋 New Application Assigned`,
+              messageTh: `คุณได้รับมอบหมายคำขอ ${app.applicationNumber || input.applicationId} (${app.applicantName || "ไม่ระบุ"})${result.ruleName ? ` ตามกฎ: ${result.ruleName}` : ""}`,
+              messageEn: `You have been assigned application ${app.applicationNumber || input.applicationId} (${app.applicantName || "Unknown"})${result.ruleName ? ` by rule: ${result.ruleName}` : ""}`,
+              relatedApplicationId: input.applicationId,
+            });
+          }
+        } catch (e) { console.warn("Failed to notify assigned officer:", e); }
       }
-      return result || { officerId: null, officerName: null };
+      return result || { officerId: null, officerName: null, ruleId: null, ruleName: null };
     }),
 
+    // Bulk auto-assign all unassigned applications
     bulkAutoAssign: protectedProcedure.mutation(async ({ ctx }) => {
       const unassigned = await getUnassignedApplications();
       let assigned = 0;
+      const results: Array<{ applicationId: number; officerId: number | null; ruleName: string | null }> = [];
       for (const app of unassigned) {
-        const result = await autoAssignApplication(app.id);
-        if (result) assigned++;
+        const result = await autoAssignApplication(app.id, { assignedByUserId: ctx.user.id });
+        if (result) {
+          assigned++;
+          results.push({ applicationId: app.id, officerId: result.officerId, ruleName: result.ruleName });
+        }
       }
       await createAuditLog({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
         action: "bulk_auto_assign", resource: "application",
-        details: { total: unassigned.length, assigned },
+        details: { total: unassigned.length, assigned, results },
       });
-      return { total: unassigned.length, assigned };
+      return { total: unassigned.length, assigned, results };
     }),
 
+    // Get unassigned applications
     unassigned: protectedProcedure.query(async () => {
       return getUnassignedApplications();
+    }),
+
+    // Assignment history for an application
+    assignmentHistory: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+    })).query(async ({ input }) => {
+      return getAssignmentHistory(input.applicationId);
+    }),
+
+    // Active assignments for current officer
+    myAssignments: protectedProcedure.query(async ({ ctx }) => {
+      return getOfficerActiveAssignments(ctx.user.id);
+    }),
+
+    // Complete assignment (mark step as done)
+    completeAssignment: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      workflowStep: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      await completeAssignment(input.applicationId, input.workflowStep);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "complete_assignment", resource: "application",
+        resourceId: input.applicationId.toString(),
+        details: { workflowStep: input.workflowStep },
+      });
+      return { success: true };
+    }),
+
+    // Officer workload summary
+    workloadSummary: protectedProcedure.query(async () => {
+      return getOfficerWorkloadSummary();
+    }),
+
+    // Preview routing rules match for an application
+    previewRouting: protectedProcedure.input(z.object({
+      province: z.string().optional(),
+      serviceType: z.string().optional(),
+      workflowStep: z.string().optional(),
+    })).query(async ({ input }) => {
+      const rules = await getMatchingRoutingRules({
+        province: input.province,
+        serviceType: input.serviceType,
+        workflowStep: input.workflowStep,
+      });
+      // For each rule, also get candidate officers count
+      const results = [];
+      for (const rule of rules) {
+        const officers = await getOfficersForAssignment({
+          province: rule.province || input.province,
+          role: rule.assignToRole || undefined,
+          division: rule.assignToDivision || undefined,
+          regionalOffice: rule.assignToRegionalOffice || undefined,
+        });
+        results.push({
+          ...rule,
+          candidateOfficerCount: officers.length,
+          candidateOfficers: officers.slice(0, 5).map(o => ({ id: o.id, name: o.name, role: o.role, workload: o.workload })),
+        });
+      }
+      return results;
+    }),
+
+    // ─── Routing Rules CRUD ───
+    rules: router({
+      list: protectedProcedure.query(async () => {
+        return getAllAutoAssignRules();
+      }),
+
+      create: protectedProcedure.input(z.object({
+        ruleName: z.string().min(1).max(255),
+        ruleDescription: z.string().optional(),
+        province: z.string().optional(),
+        serviceType: z.string().optional(),
+        workflowStep: z.string().optional(),
+        assignToRole: z.string().optional(),
+        assignToDivision: z.string().optional(),
+        assignToRegionalOffice: z.string().optional(),
+        assignToUserId: z.number().optional(),
+        assignToUserName: z.string().optional(),
+        routingStrategy: z.enum(["least_loaded", "round_robin", "specific_user"]).default("least_loaded"),
+        priority: z.number().default(0),
+        isActive: z.boolean().default(true),
+      })).mutation(async ({ ctx, input }) => {
+        const id = await createAutoAssignRule(input);
+        await createAuditLog({
+          userId: ctx.user.id, userName: ctx.user.name || undefined,
+          action: "create_routing_rule", resource: "auto_assign_rule",
+          resourceId: String(id),
+          details: input,
+        });
+        return { success: true, id };
+      }),
+
+      update: protectedProcedure.input(z.object({
+        id: z.number(),
+        ruleName: z.string().min(1).max(255).optional(),
+        ruleDescription: z.string().optional(),
+        province: z.string().nullable().optional(),
+        serviceType: z.string().nullable().optional(),
+        workflowStep: z.string().nullable().optional(),
+        assignToRole: z.string().nullable().optional(),
+        assignToDivision: z.string().nullable().optional(),
+        assignToRegionalOffice: z.string().nullable().optional(),
+        assignToUserId: z.number().nullable().optional(),
+        assignToUserName: z.string().nullable().optional(),
+        routingStrategy: z.enum(["least_loaded", "round_robin", "specific_user"]).optional(),
+        priority: z.number().optional(),
+        isActive: z.boolean().optional(),
+      })).mutation(async ({ ctx, input }) => {
+        const { id, ...data } = input;
+        await updateAutoAssignRule(id, data);
+        await createAuditLog({
+          userId: ctx.user.id, userName: ctx.user.name || undefined,
+          action: "update_routing_rule", resource: "auto_assign_rule",
+          resourceId: String(id),
+          details: input,
+        });
+        return { success: true };
+      }),
+
+      delete: protectedProcedure.input(z.object({
+        id: z.number(),
+      })).mutation(async ({ ctx, input }) => {
+        await deleteAutoAssignRule(input.id);
+        await createAuditLog({
+          userId: ctx.user.id, userName: ctx.user.name || undefined,
+          action: "delete_routing_rule", resource: "auto_assign_rule",
+          resourceId: String(input.id),
+        });
+        return { success: true };
+      }),
     }),
 
     // SLA Escalation

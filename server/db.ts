@@ -5,8 +5,8 @@ import {
   payments, paymentInstallments, permits, notifications, auditLogs, systemConfig,
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
-  faqCategories, faqEntries, chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
-  documentComments, documentSignatures, slaConfigs, slaTracking,
+  faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
+  documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
@@ -1272,18 +1272,53 @@ export async function canOfficerAccessConversation(conversationKey: string, user
   return app?.locationProvince === userProvince;
 }
 
-// ─── Auto-assign Helpers ───
-export async function getOfficersForAssignment(province?: string | null) {
+// ─── Auto-assign Helpers (Role-based Routing) ───
+
+/** Get officers matching criteria with workload info */
+export async function getOfficersForAssignment(opts?: {
+  province?: string | null;
+  role?: string | null;
+  division?: string | null;
+  regionalOffice?: string | null;
+}) {
   const db = await getDb(); if (!db) return [];
-  const conditions = [
-    inArray(users.role, ["officer", "admin"] as any),
-    eq(users.isActive, true),
-  ];
-  if (province) conditions.push(or(eq(users.province, province), eq(users.isCentralOfficer, true))!);
+  const conditions: any[] = [eq(users.isActive, true)];
+
+  // Filter by role if specified, otherwise get all officer roles
+  if (opts?.role) {
+    conditions.push(eq(users.role, opts.role as any));
+  } else {
+    // Get all officer-capable roles
+    conditions.push(sql`${users.role} NOT IN ('user', 'RFD-EXT-CITIZEN', 'RFD-EXT-BUSINESS')`);
+  }
+
+  // Filter by division (HQ officers)
+  if (opts?.division) {
+    conditions.push(eq(users.division, opts.division));
+  }
+
+  // Filter by regional office (Regional officers)
+  if (opts?.regionalOffice) {
+    conditions.push(eq(users.regionalOffice, opts.regionalOffice));
+  }
+
+  // Filter by province
+  if (opts?.province) {
+    conditions.push(
+      or(
+        eq(users.province, opts.province),
+        eq(users.isCentralOfficer, true)
+      )!
+    );
+  }
+
   const officers = await db.select({
     id: users.id,
     name: users.name,
+    role: users.role,
     province: users.province,
+    division: users.division,
+    regionalOffice: users.regionalOffice,
     isCentralOfficer: users.isCentralOfficer,
   }).from(users).where(and(...conditions));
 
@@ -1301,25 +1336,170 @@ export async function getOfficersForAssignment(province?: string | null) {
   return result.sort((a, b) => a.workload - b.workload);
 }
 
-export async function assignApplicationToOfficer(applicationId: number, officerId: number) {
+/** Assign application to a specific officer and record assignment */
+export async function assignApplicationToOfficer(
+  applicationId: number,
+  officerId: number,
+  opts?: {
+    assignedBy?: "system" | "manual";
+    assignedByUserId?: number;
+    matchedRuleId?: number;
+    workflowStep?: string;
+    notes?: string;
+  }
+) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
+
+  // Get officer info
+  const [officer] = await db.select({
+    name: users.name,
+    role: users.role,
+    division: users.division,
+    regionalOffice: users.regionalOffice,
+  }).from(users).where(eq(users.id, officerId));
+
+  // Update application
   await db.update(applications).set({
     currentOfficerId: officerId,
     assignedAt: new Date(),
   }).where(eq(applications.id, applicationId));
+
+  // Mark previous active assignments as reassigned
+  await db.update(applicationAssignments).set({
+    status: "reassigned",
+    completedAt: new Date(),
+  }).where(
+    and(
+      eq(applicationAssignments.applicationId, applicationId),
+      eq(applicationAssignments.status, "active")
+    )
+  );
+
+  // Create assignment record
+  await db.insert(applicationAssignments).values({
+    applicationId,
+    assignedUserId: officerId,
+    assignedUserName: officer?.name || null,
+    assignedRole: officer?.role || null,
+    assignedDivision: officer?.division || null,
+    assignedRegionalOffice: officer?.regionalOffice || null,
+    workflowStep: opts?.workflowStep || null,
+    assignedBy: opts?.assignedBy || "manual",
+    assignedByUserId: opts?.assignedByUserId || null,
+    matchedRuleId: opts?.matchedRuleId || null,
+    notes: opts?.notes || null,
+  });
 }
 
-export async function autoAssignApplication(applicationId: number) {
+/** Get matching routing rules for an application */
+export async function getMatchingRoutingRules(opts: {
+  province?: string | null;
+  serviceType?: string | null;
+  workflowStep?: string | null;
+}) {
+  const db = await getDb(); if (!db) return [];
+  const rules = await db.select().from(autoAssignRules)
+    .where(eq(autoAssignRules.isActive, true))
+    .orderBy(desc(autoAssignRules.priority));
+
+  // Score and filter rules by match quality
+  return rules.filter(rule => {
+    if (rule.province && rule.province !== opts.province) return false;
+    if (rule.serviceType && rule.serviceType !== opts.serviceType) return false;
+    if (rule.workflowStep && rule.workflowStep !== opts.workflowStep) return false;
+    return true;
+  }).sort((a, b) => {
+    // More specific rules first (more non-null criteria = higher priority)
+    const scoreA = (a.province ? 1 : 0) + (a.serviceType ? 1 : 0) + (a.workflowStep ? 1 : 0) + a.priority;
+    const scoreB = (b.province ? 1 : 0) + (b.serviceType ? 1 : 0) + (b.workflowStep ? 1 : 0) + b.priority;
+    return scoreB - scoreA;
+  });
+}
+
+/** Auto-assign application using routing rules engine */
+export async function autoAssignApplication(applicationId: number, opts?: {
+  workflowStep?: string;
+  assignedByUserId?: number;
+}) {
   const app = await getApplicationById(applicationId);
   if (!app) throw new Error("Application not found");
-  const officers = await getOfficersForAssignment(app.locationProvince);
-  if (officers.length === 0) return null;
-  // Round-robin: pick officer with lowest workload
-  const selected = officers[0];
-  await assignApplicationToOfficer(applicationId, selected.id);
-  return { officerId: selected.id, officerName: selected.name };
+
+  // Step 1: Find matching routing rules
+  const rules = await getMatchingRoutingRules({
+    province: app.locationProvince,
+    serviceType: app.serviceType,
+    workflowStep: opts?.workflowStep || app.status,
+  });
+
+  // Step 2: Try each rule in priority order
+  for (const rule of rules) {
+    // If rule specifies a specific user
+    if (rule.routingStrategy === "specific_user" && rule.assignToUserId) {
+      await assignApplicationToOfficer(applicationId, rule.assignToUserId, {
+        assignedBy: "system",
+        assignedByUserId: opts?.assignedByUserId,
+        matchedRuleId: rule.id,
+        workflowStep: opts?.workflowStep || app.status,
+        notes: `Matched rule: ${rule.ruleName || rule.id}`,
+      });
+      return { officerId: rule.assignToUserId, officerName: rule.assignToUserName, ruleId: rule.id, ruleName: rule.ruleName };
+    }
+
+    // Role-based routing: find officers matching the rule criteria
+    const officers = await getOfficersForAssignment({
+      province: rule.province || app.locationProvince,
+      role: rule.assignToRole || undefined,
+      division: rule.assignToDivision || undefined,
+      regionalOffice: rule.assignToRegionalOffice || undefined,
+    });
+
+    if (officers.length > 0) {
+      // Select officer based on strategy
+      let selected = officers[0]; // least_loaded (already sorted)
+      if (rule.routingStrategy === "round_robin") {
+        // Get the last assigned officer for this rule and pick the next one
+        const db = await getDb();
+        if (db) {
+          const [lastAssignment] = await db.select({ assignedUserId: applicationAssignments.assignedUserId })
+            .from(applicationAssignments)
+            .where(eq(applicationAssignments.matchedRuleId, rule.id))
+            .orderBy(desc(applicationAssignments.assignedAt))
+            .limit(1);
+          if (lastAssignment) {
+            const lastIdx = officers.findIndex(o => o.id === lastAssignment.assignedUserId);
+            selected = officers[(lastIdx + 1) % officers.length];
+          }
+        }
+      }
+
+      await assignApplicationToOfficer(applicationId, selected.id, {
+        assignedBy: "system",
+        assignedByUserId: opts?.assignedByUserId,
+        matchedRuleId: rule.id,
+        workflowStep: opts?.workflowStep || app.status,
+        notes: `Matched rule: ${rule.ruleName || rule.id} (${rule.routingStrategy})`,
+      });
+      return { officerId: selected.id, officerName: selected.name, ruleId: rule.id, ruleName: rule.ruleName };
+    }
+  }
+
+  // Step 3: Fallback — no rules matched, use province-based least-loaded
+  const fallbackOfficers = await getOfficersForAssignment({ province: app.locationProvince });
+  if (fallbackOfficers.length > 0) {
+    const selected = fallbackOfficers[0];
+    await assignApplicationToOfficer(applicationId, selected.id, {
+      assignedBy: "system",
+      assignedByUserId: opts?.assignedByUserId,
+      workflowStep: opts?.workflowStep || app.status,
+      notes: "Fallback: province-based least-loaded (no matching rules)",
+    });
+    return { officerId: selected.id, officerName: selected.name, ruleId: null, ruleName: null };
+  }
+
+  return null;
 }
 
+/** Get unassigned applications */
 export async function getUnassignedApplications() {
   const db = await getDb(); if (!db) return [];
   return db.select().from(applications).where(
@@ -1328,6 +1508,90 @@ export async function getUnassignedApplications() {
       inArray(applications.status, ["submitted", "under_review"] as any)
     )
   ).orderBy(applications.createdAt);
+}
+
+/** Get assignment history for an application */
+export async function getAssignmentHistory(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applicationAssignments)
+    .where(eq(applicationAssignments.applicationId, applicationId))
+    .orderBy(desc(applicationAssignments.assignedAt));
+}
+
+/** Get active assignments for a specific officer */
+export async function getOfficerActiveAssignments(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select({
+    assignment: applicationAssignments,
+    applicationNumber: applications.applicationNumber,
+    applicantName: applications.applicantName,
+    serviceType: applications.serviceType,
+    status: applications.status,
+    locationProvince: applications.locationProvince,
+  }).from(applicationAssignments)
+    .innerJoin(applications, eq(applicationAssignments.applicationId, applications.id))
+    .where(
+      and(
+        eq(applicationAssignments.assignedUserId, userId),
+        eq(applicationAssignments.status, "active")
+      )
+    )
+    .orderBy(desc(applicationAssignments.assignedAt));
+}
+
+/** Complete an assignment (when workflow step is done) */
+export async function completeAssignment(applicationId: number, workflowStep?: string) {
+  const db = await getDb(); if (!db) return;
+  const conditions: any[] = [
+    eq(applicationAssignments.applicationId, applicationId),
+    eq(applicationAssignments.status, "active"),
+  ];
+  if (workflowStep) conditions.push(eq(applicationAssignments.workflowStep, workflowStep));
+  await db.update(applicationAssignments).set({
+    status: "completed",
+    completedAt: new Date(),
+  }).where(and(...conditions));
+}
+
+/** Get all officers with their workload summary */
+export async function getOfficerWorkloadSummary() {
+  const db = await getDb(); if (!db) return [];
+  const officers = await db.select({
+    id: users.id,
+    name: users.name,
+    role: users.role,
+    province: users.province,
+    division: users.division,
+    regionalOffice: users.regionalOffice,
+    isCentralOfficer: users.isCentralOfficer,
+  }).from(users).where(
+    and(
+      eq(users.isActive, true),
+      sql`${users.role} NOT IN ('user', 'RFD-EXT-CITIZEN', 'RFD-EXT-BUSINESS')`
+    )
+  );
+
+  const result = [];
+  for (const officer of officers) {
+    const [activeCount] = await db.select({ count: count() }).from(applicationAssignments).where(
+      and(
+        eq(applicationAssignments.assignedUserId, officer.id),
+        eq(applicationAssignments.status, "active")
+      )
+    );
+    const [completedCount] = await db.select({ count: count() }).from(applicationAssignments).where(
+      and(
+        eq(applicationAssignments.assignedUserId, officer.id),
+        eq(applicationAssignments.status, "completed")
+      )
+    );
+    result.push({
+      ...officer,
+      activeAssignments: activeCount?.count || 0,
+      completedAssignments: completedCount?.count || 0,
+    });
+  }
+  return result.sort((a, b) => a.activeAssignments - b.activeAssignments);
 }
 
 // ─── SLA Escalation Helpers ───
@@ -1961,25 +2225,68 @@ export async function getAllAutoAssignRules() {
   return db.select().from(autoAssignRules).orderBy(desc(autoAssignRules.priority));
 }
 
-export async function createAutoAssignRule(data: { province?: string; serviceType?: string; assignToUserId: number; assignToUserName?: string; priority?: number }) {
+export async function createAutoAssignRule(data: {
+  ruleName: string;
+  ruleDescription?: string;
+  province?: string;
+  serviceType?: string;
+  workflowStep?: string;
+  assignToRole?: string;
+  assignToDivision?: string;
+  assignToRegionalOffice?: string;
+  assignToUserId?: number;
+  assignToUserName?: string;
+  routingStrategy?: string;
+  priority?: number;
+  isActive?: boolean;
+}) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
   const result = await db.insert(autoAssignRules).values({
+    ruleName: data.ruleName,
+    ruleDescription: data.ruleDescription || null,
     province: data.province || null,
     serviceType: data.serviceType || null,
-    assignToUserId: data.assignToUserId,
+    workflowStep: data.workflowStep || null,
+    assignToRole: data.assignToRole || null,
+    assignToDivision: data.assignToDivision || null,
+    assignToRegionalOffice: data.assignToRegionalOffice || null,
+    assignToUserId: data.assignToUserId || null,
     assignToUserName: data.assignToUserName || null,
-    priority: data.priority || 0,
+    routingStrategy: data.routingStrategy || "least_loaded",
+    priority: data.priority ?? 0,
+    isActive: data.isActive ?? true,
   });
   return result[0].insertId;
 }
 
-export async function updateAutoAssignRule(id: number, data: { province?: string | null; serviceType?: string | null; assignToUserId?: number; assignToUserName?: string | null; priority?: number; isActive?: boolean }) {
+export async function updateAutoAssignRule(id: number, data: {
+  ruleName?: string;
+  ruleDescription?: string;
+  province?: string | null;
+  serviceType?: string | null;
+  workflowStep?: string | null;
+  assignToRole?: string | null;
+  assignToDivision?: string | null;
+  assignToRegionalOffice?: string | null;
+  assignToUserId?: number | null;
+  assignToUserName?: string | null;
+  routingStrategy?: string;
+  priority?: number;
+  isActive?: boolean;
+}) {
   const db = await getDb(); if (!db) return;
   const updateSet: Record<string, unknown> = {};
+  if (data.ruleName !== undefined) updateSet.ruleName = data.ruleName;
+  if (data.ruleDescription !== undefined) updateSet.ruleDescription = data.ruleDescription;
   if (data.province !== undefined) updateSet.province = data.province;
   if (data.serviceType !== undefined) updateSet.serviceType = data.serviceType;
+  if (data.workflowStep !== undefined) updateSet.workflowStep = data.workflowStep;
+  if (data.assignToRole !== undefined) updateSet.assignToRole = data.assignToRole;
+  if (data.assignToDivision !== undefined) updateSet.assignToDivision = data.assignToDivision;
+  if (data.assignToRegionalOffice !== undefined) updateSet.assignToRegionalOffice = data.assignToRegionalOffice;
   if (data.assignToUserId !== undefined) updateSet.assignToUserId = data.assignToUserId;
   if (data.assignToUserName !== undefined) updateSet.assignToUserName = data.assignToUserName;
+  if (data.routingStrategy !== undefined) updateSet.routingStrategy = data.routingStrategy;
   if (data.priority !== undefined) updateSet.priority = data.priority;
   if (data.isActive !== undefined) updateSet.isActive = data.isActive;
   if (Object.keys(updateSet).length > 0) {

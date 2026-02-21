@@ -1,0 +1,118 @@
+{
+  "query": "SHOW TABLES LIKE 'auto_assign_rules'; SHOW TABLES LIKE 'application_assignments'; DESCRIBE auto_assign_rules; DESCRIBE application_assignments;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SHOW TABLES LIKE 'auto_assign_rules'; SHOW TABLES LIKE 'application_assignments'; DESCRIBE auto_assign_rules; DESCRIBE application_assignments;",
+  "rows": [
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "auto_assign_rules"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (application_assignments)"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "application_assignments"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "Field\tType\tNull\tKey\tDefault\tExtra"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "id\tint(11)\tNO\tPRI\tNULL\tauto_increment"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "province\tvarchar(100)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "serviceType\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignToUserId\tint(11)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignToUserName\tvarchar(255)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "priority\tint(11)\tNO\t\t0\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "isActive\ttinyint(1)\tNO\t\t1\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "createdAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "updatedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\tDEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "workflowStep\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignToRole\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignToDivision\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignToRegionalOffice\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "ruleName\tvarchar(255)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "ruleDescription\ttext\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "routingStrategy\tvarchar(30)\tNO\t\tleast_loaded\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "Field\tType\tNull\tKey\tDefault\tExtra"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "id\tint(11)\tNO\tPRI\tNULL\tauto_increment"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "applicationId\tint(11)\tNO\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedUserId\tint(11)\tNO\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedUserName\tvarchar(255)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedRole\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedDivision\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedRegionalOffice\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "workflowStep\tvarchar(50)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedBy\tvarchar(50)\tNO\t\tsystem\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedByUserId\tint(11)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "matchedRuleId\tint(11)\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "status\tvarchar(20)\tNO\t\tactive\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "notes\ttext\tYES\t\tNULL\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "assignedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\t"
+    },
+    {
+      "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)": "completedAt\ttimestamp\tYES\t\tNULL\t"
+    }
+  ],
+  "messages": [],
+  "stdout": "Tables_in_jbAZKHw9xsH8p5sxoMdbN3 (auto_assign_rules)\nauto_assign_rules\nTables_in_jbAZKHw9xsH8p5sxoMdbN3 (application_assignments)\napplication_assignments\nField\tType\tNull\tKey\tDefault\tExtra\nid\tint(11)\tNO\tPRI\tNULL\tauto_increment\nprovince\tvarchar(100)\tYES\t\tNULL\t\nserviceType\tvarchar(50)\tYES\t\tNULL\t\nassignToUserId\tint(11)\tYES\t\tNULL\t\nassignToUserName\tvarchar(255)\tYES\t\tNULL\t\npriority\tint(11)\tNO\t\t0\t\nisActive\ttinyint(1)\tNO\t\t1\t\ncreatedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\t\nupdatedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\tDEFAULT_GENERATED on update CURRENT_TIMESTAMP\nworkflowStep\tvarchar(50)\tYES\t\tNULL\t\nassignToRole\tvarchar(50)\tYES\t\tNULL\t\nassignToDivision\tvarchar(50)\tYES\t\tNULL\t\nassignToRegionalOffice\tvarchar(50)\tYES\t\tNULL\t\nruleName\tvarchar(255)\tYES\t\tNULL\t\nruleDescription\ttext\tYES\t\tNULL\t\nroutingStrategy\tvarchar(30)\tNO\t\tleast_loaded\t\nField\tType\tNull\tKey\tDefault\tExtra\nid\tint(11)\tNO\tPRI\tNULL\tauto_increment\napplicationId\tint(11)\tNO\t\tNULL\t\nassignedUserId\tint(11)\tNO\t\tNULL\t\nassignedUserName\tvarchar(255)\tYES\t\tNULL\t\nassignedRole\tvarchar(50)\tYES\t\tNULL\t\nassignedDivision\tvarchar(50)\tYES\t\tNULL\t\nassignedRegionalOffice\tvarchar(50)\tYES\t\tNULL\t\nworkflowStep\tvarchar(50)\tYES\t\tNULL\t\nassignedBy\tvarchar(50)\tNO\t\tsystem\t\nassignedByUserId\tint(11)\tYES\t\tNULL\t\nmatchedRuleId\tint(11)\tYES\t\tNULL\t\nstatus\tvarchar(20)\tNO\t\tactive\t\nnotes\ttext\tYES\t\tNULL\t\nassignedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\t\ncompletedAt\ttimestamp\tYES\t\tNULL\t\n",
+  "stderr": "",
+  "execution_time_ms": 2274
+}

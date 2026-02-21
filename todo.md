@@ -1427,3 +1427,17 @@
 - [x] 8. SLA admin config tab for managing SLA rules per step
 - [x] 9. Write tests and verify (36 tests passing)
 - [x] 10. Update seed-data.mjs with new roles, division, regionalOffice
+
+## Phase 171: Role-based Application Routing & Auto-Assignment
+- [x] 1. Create routing_rules table (serviceType, province, assignedRole, assignedDivision, assignedRegionalOffice, priority, isActive)
+- [x] 2. Create application_assignments table (applicationId, assignedUserId, assignedRole, assignedAt, assignedBy, status, notes)
+- [x] 3. Build auto-assignment engine: match province → สจป. → division → find available officer by role/workload
+- [x] 4. Create DB helpers for routing rules CRUD and assignment management
+- [x] 5. Create tRPC procedures: workflow.rules.list/create/update/delete, workflow.previewRouting, workflow.workloadSummary, workflow.assignmentHistory
+- [x] 6. Build Routing Rules admin page with rule management UI (3-tab AutoAssign page: Assignments, Routing Rules, Workload)
+- [x] 7. Build Assignment Dashboard showing current assignments per officer (Workload tab with bar charts, filters, sorting)
+- [x] 8. Integrate auto-assign into application submission (submitApplication mutation)
+- [x] 9. Add assignment info display in ApplicationDetail
+- [x] 10. Add workload balancing (round-robin, least-loaded, specific_user strategies)
+- [x] 11. Write unit tests (51 tests passing: province→สจป.→division mapping, rule matching, workload balancing, role filtering)
+- [x] 12. Verify all tests pass and save checkpoint
