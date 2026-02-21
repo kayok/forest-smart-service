@@ -222,6 +222,137 @@ export async function sendPermitExpiryReminder(params: {
 }
 
 /**
+ * Send email notification when an officer receives a new assignment
+ */
+export async function sendAssignmentNotification(params: {
+  officerId: number;
+  officerName: string;
+  applicationNumber: string;
+  serviceType: string;
+  locationProvince?: string;
+  assignedBy: string;
+  applicationId: number;
+}): Promise<boolean> {
+  const { officerId, officerName, applicationNumber, serviceType, locationProvince, assignedBy, applicationId } = params;
+
+  // Create in-app notification
+  await createNotification({
+    userId: officerId,
+    type: "system",
+    titleTh: `คำขอใหม่มอบหมายให้คุณ - ${applicationNumber}`,
+    titleEn: `New Assignment - ${applicationNumber}`,
+    messageTh: `คำขอ ${applicationNumber} (ประเภท: ${serviceType}${locationProvince ? `, จังหวัด${locationProvince}` : ""}) ถูกมอบหมายให้คุณโดย${assignedBy === "system" ? "ระบบอัตโนมัติ" : "หัวหน้างาน"} กรุณาดำเนินการ`,
+    messageEn: `Application ${applicationNumber} (Type: ${serviceType}${locationProvince ? `, ${locationProvince}` : ""}) has been assigned to you by ${assignedBy === "system" ? "the system" : "a supervisor"}. Please proceed.`,
+    relatedApplicationId: applicationId,
+  });
+
+  // Send push notification
+  try {
+    const { sendPushNotification } = await import("./webPush");
+    await sendPushNotification(officerId, {
+      title: `คำขอใหม่ - ${applicationNumber}`,
+      body: `คุณได้รับมอบหมายคำขอ ${applicationNumber} (${serviceType})`,
+      icon: "/favicon.ico",
+      url: `/officer/applications/${applicationId}`,
+      tag: `assignment-${applicationId}`,
+    });
+  } catch (e) {
+    console.warn("[Assignment] Push notification failed:", e);
+  }
+
+  // Notify owner for tracking
+  try {
+    await notifyOwner({
+      title: `[Forest Smart] มอบหมายงาน - ${applicationNumber}`,
+      content: `คำขอ: ${applicationNumber}\nประเภท: ${serviceType}\nจังหวัด: ${locationProvince || "-"}\nเจ้าหน้าที่: ${officerName}\nมอบหมายโดย: ${assignedBy}`,
+    });
+  } catch (e) {
+    console.warn("[Assignment] Owner notification failed:", e);
+  }
+
+  return true;
+}
+
+/**
+ * Send email notification when an application is reassigned
+ */
+export async function sendReassignmentNotification(params: {
+  newOfficerId: number;
+  newOfficerName: string;
+  previousOfficerId?: number;
+  previousOfficerName?: string;
+  applicationNumber: string;
+  reason: string;
+  reassignedByName: string;
+  applicationId: number;
+}): Promise<boolean> {
+  const { newOfficerId, newOfficerName, previousOfficerId, previousOfficerName, applicationNumber, reason, reassignedByName, applicationId } = params;
+
+  // Notify new officer
+  await createNotification({
+    userId: newOfficerId,
+    type: "system",
+    titleTh: `โอนงานใหม่ - ${applicationNumber}`,
+    titleEn: `Reassigned to You - ${applicationNumber}`,
+    messageTh: `คำขอ ${applicationNumber} ถูกโอนมาให้คุณโดย ${reassignedByName} เหตุผล: ${reason}`,
+    messageEn: `Application ${applicationNumber} has been reassigned to you by ${reassignedByName}. Reason: ${reason}`,
+    relatedApplicationId: applicationId,
+  });
+
+  // Push notification to new officer
+  try {
+    const { sendPushNotification } = await import("./webPush");
+    await sendPushNotification(newOfficerId, {
+      title: `โอนงานใหม่ - ${applicationNumber}`,
+      body: `โอนมาจาก ${previousOfficerName || "เจ้าหน้าที่เดิม"} เหตุผล: ${reason}`,
+      icon: "/favicon.ico",
+      url: `/officer/applications/${applicationId}`,
+      tag: `reassign-${applicationId}`,
+    });
+  } catch (e) {
+    console.warn("[Reassignment] Push notification to new officer failed:", e);
+  }
+
+  // Notify previous officer
+  if (previousOfficerId) {
+    await createNotification({
+      userId: previousOfficerId,
+      type: "system",
+      titleTh: `งานถูกโอน - ${applicationNumber}`,
+      titleEn: `Application Reassigned - ${applicationNumber}`,
+      messageTh: `คำขอ ${applicationNumber} ของคุณถูกโอนให้ ${newOfficerName} โดย ${reassignedByName} เหตุผล: ${reason}`,
+      messageEn: `Application ${applicationNumber} has been reassigned from you to ${newOfficerName} by ${reassignedByName}. Reason: ${reason}`,
+      relatedApplicationId: applicationId,
+    });
+
+    try {
+      const { sendPushNotification } = await import("./webPush");
+      await sendPushNotification(previousOfficerId, {
+        title: `งานถูกโอน - ${applicationNumber}`,
+        body: `โอนให้ ${newOfficerName} เหตุผล: ${reason}`,
+        icon: "/favicon.ico",
+        url: `/officer/applications/${applicationId}`,
+        tag: `reassign-out-${applicationId}`,
+      });
+    } catch (e) {
+      console.warn("[Reassignment] Push notification to previous officer failed:", e);
+    }
+  }
+
+  // Notify owner
+  try {
+    await notifyOwner({
+      title: `[Forest Smart] โอนงาน - ${applicationNumber}`,
+      content: `คำขอ: ${applicationNumber}\nโอนจาก: ${previousOfficerName || "-"}\nโอนให้: ${newOfficerName}\nโดย: ${reassignedByName}\nเหตุผล: ${reason}`,
+    });
+  } catch (e) {
+    console.warn("[Reassignment] Owner notification failed:", e);
+  }
+
+  return true;
+}
+
+/**
  * Send notification when a new chat message is received
  */
 export async function sendNewMessageNotification(params: {

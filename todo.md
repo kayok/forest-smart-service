@@ -1482,3 +1482,22 @@
 ### Sync
 - [x] 18. Write vitest tests: 40 tests for Phase 173 features (all passing)
 - [x] 19. Save checkpoint and sync to GitHub
+
+## Phase 174: Reassign UI + Email Notification
+
+### Feature 1: Reassign UI in Application Detail
+- [x] 1. Add "โอนงาน" button in Application Detail page (visible to supervisors/admins)
+- [x] 2. Create ReassignDialog component with officer search, selection, and reason textarea
+- [x] 3. Wire dialog to workflow.reassign tRPC mutation
+- [x] 4. Show reassignment history in Application Detail (AssignmentHistoryDialog + AssignmentInfoCard)
+- [x] 5. Add success/error feedback and refresh application data after reassign
+
+### Feature 2: Email Notification for Urgent Assignments
+- [x] 6. Create sendAssignmentNotification + sendReassignmentNotification in emailNotification.ts
+- [x] 7. Send email when officer receives new assignment (autoAssign + manualAssign)
+- [x] 8. Send email when application is reassigned (notify both old/new officer + owner)
+- [x] 9. Include application details (number, type, province) in notification body
+
+### Testing & Delivery
+- [x] 10. Write vitest tests: 16 tests for Phase 174 (all passing, 107 total)
+- [x] 11. Save checkpoint and sync to GitHub

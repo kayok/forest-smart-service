@@ -2024,6 +2024,26 @@ export const appRouter = router({
         resourceId: input.applicationId.toString(),
         details: { officerId: input.officerId, workflowStep: input.workflowStep },
       });
+      // Send comprehensive notifications
+      try {
+        const app = await getApplicationById(input.applicationId);
+        if (app) {
+          const officers = await getOfficersForAssignment();
+          const officer = officers.find(o => o.id === input.officerId);
+          if (officer) {
+            const { sendAssignmentNotification } = await import("./emailNotification");
+            await sendAssignmentNotification({
+              officerId: input.officerId,
+              officerName: officer.name || "เจ้าหน้าที่",
+              applicationNumber: app.applicationNumber,
+              serviceType: app.serviceType,
+              locationProvince: app.locationProvince || undefined,
+              assignedBy: "manual",
+              applicationId: input.applicationId,
+            });
+          }
+        }
+      } catch (e) { console.warn("Failed to send manual assignment notifications:", e); }
       return { success: true };
     }),
 
@@ -2043,21 +2063,22 @@ export const appRouter = router({
           resourceId: input.applicationId.toString(),
           details: result,
         });
-        // Notify assigned officer
+        // Send comprehensive notifications (in-app + push + owner)
         try {
           const app = await getApplicationById(input.applicationId);
           if (app && result.officerId) {
-            await createNotification({
-              userId: result.officerId,
-              type: "status_change",
-              titleTh: `📋 ได้รับมอบหมายคำขอใหม่`,
-              titleEn: `📋 New Application Assigned`,
-              messageTh: `คุณได้รับมอบหมายคำขอ ${app.applicationNumber || input.applicationId} (${app.applicantName || "ไม่ระบุ"})${result.ruleName ? ` ตามกฎ: ${result.ruleName}` : ""}`,
-              messageEn: `You have been assigned application ${app.applicationNumber || input.applicationId} (${app.applicantName || "Unknown"})${result.ruleName ? ` by rule: ${result.ruleName}` : ""}`,
-              relatedApplicationId: input.applicationId,
+            const { sendAssignmentNotification } = await import("./emailNotification");
+            await sendAssignmentNotification({
+              officerId: result.officerId,
+              officerName: result.officerName || "เจ้าหน้าที่",
+              applicationNumber: app.applicationNumber || String(input.applicationId),
+              serviceType: app.serviceType,
+              locationProvince: app.locationProvince || undefined,
+              assignedBy: "system",
+              applicationId: input.applicationId,
             });
           }
-        } catch (e) { console.warn("Failed to notify assigned officer:", e); }
+        } catch (e) { console.warn("Failed to send assignment notifications:", e); }
       }
       return result || { officerId: null, officerName: null, ruleId: null, ruleName: null };
     }),
@@ -2404,39 +2425,24 @@ export const appRouter = router({
         },
       });
 
-      // Notify new officer
+      // Send comprehensive notifications (in-app + push + owner)
       try {
         const app = await getApplicationById(input.applicationId);
-        if (app) {
-          await createNotification({
-            userId: input.newOfficerId,
-            type: "status_change",
-            titleTh: `🔄 ได้รับโอนงานคำขอ`,
-            titleEn: `🔄 Application Reassigned to You`,
-            messageTh: `คุณได้รับโอนคำขอ ${app.applicationNumber || input.applicationId} จาก ${ctx.user.name || "เจ้าหน้าที่"} เหตุผล: ${input.reason}`,
-            messageEn: `Application ${app.applicationNumber || input.applicationId} has been reassigned to you by ${ctx.user.name || "Officer"}. Reason: ${input.reason}`,
-            relatedApplicationId: input.applicationId,
-          });
-        }
-      } catch (e) { console.warn("Failed to notify reassigned officer:", e); }
-
-      // Notify previous officer (get from assignment history)
-      try {
         const history = await getAssignmentHistory(input.applicationId);
         const prevAssignment = history.find(h => h.status === "reassigned" && h.assignedUserId !== input.newOfficerId);
-        if (prevAssignment) {
-          const app = await getApplicationById(input.applicationId);
-          await createNotification({
-            userId: prevAssignment.assignedUserId,
-            type: "status_change",
-            titleTh: `🔄 งานถูกโอนออก`,
-            titleEn: `🔄 Application Reassigned Away`,
-            messageTh: `คำขอ ${app?.applicationNumber || input.applicationId} ถูกโอนไปยัง ${result.newOfficerName || "เจ้าหน้าที่อื่น"} โดย ${ctx.user.name || "หัวหน้า"} เหตุผล: ${input.reason}`,
-            messageEn: `Application ${app?.applicationNumber || input.applicationId} has been reassigned to ${result.newOfficerName || "another officer"} by ${ctx.user.name || "Supervisor"}. Reason: ${input.reason}`,
-            relatedApplicationId: input.applicationId,
-          });
-        }
-      } catch (e) { console.warn("Failed to notify previous officer:", e); }
+
+        const { sendReassignmentNotification } = await import("./emailNotification");
+        await sendReassignmentNotification({
+          newOfficerId: input.newOfficerId,
+          newOfficerName: result.newOfficerName || "เจ้าหน้าที่",
+          previousOfficerId: prevAssignment?.assignedUserId,
+          previousOfficerName: prevAssignment?.assignedUserName || undefined,
+          applicationNumber: app?.applicationNumber || String(input.applicationId),
+          reason: input.reason,
+          reassignedByName: ctx.user.name || "หัวหน้างาน",
+          applicationId: input.applicationId,
+        });
+      } catch (e) { console.warn("Failed to send reassignment notifications:", e); }
 
       return result;
     }),
