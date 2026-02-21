@@ -1531,3 +1531,19 @@
 ### Testing & Delivery
 - [x] 17. 26 vitest tests for Phase 175 (133 total across all phases, all passing)
 - [x] 18. Save checkpoint and sync to GitHub
+
+## Phase 176: Move Continue Documents Menu + Notification Preference Check
+
+### Fix 1: Move "ส่งเอกสารเพิ่มเติม" under "คำขอของฉัน"
+- [x] 1. Remove "ส่งเอกสารเพิ่มเติม" from sidebar navigation (CitizenLayout.tsx)
+- [x] 2. "ส่งเอกสาร" button already exists in Applications page for pending_documents status
+- [x] 3. Route /continue-documents kept working, only removed from sidebar nav
+
+### Feature 1: Notification Preference Check Before Sending
+- [x] 4. Added getNotificationPreferences check in sendAssignmentNotification
+- [x] 5. Added getNotificationPreferences check in sendReassignmentNotification (both new + previous officer)
+- [x] 6. Skip in-app + push if assignmentNotify/reassignmentNotify is false; owner notification always sends
+- [x] 7. 18 vitest tests for Phase 176 (all passing)
+
+### Delivery
+- [x] 8. Save checkpoint and sync to GitHub

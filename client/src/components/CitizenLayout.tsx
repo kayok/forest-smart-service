@@ -20,7 +20,7 @@ import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
-  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, FileUp, HelpCircle, Star, MessageCircle, Bookmark,
+  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, HelpCircle, Star, MessageCircle, Bookmark,
 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { NotificationBell } from "./NotificationBell";
@@ -38,7 +38,6 @@ const citizenNavItems: NavItem[] = [
   { icon: Home, labelKey: "nav.home", path: "/" },
   { icon: FilePlus, labelKey: "nav.newApplication", path: "/apply" },
   { icon: FileText, labelKey: "nav.myApplications", path: "/applications" },
-  { icon: FileUp, labelKey: "nav.continueDocuments", path: "/continue-documents" },
   { icon: CreditCard, labelKey: "nav.payments", path: "/payments" },
   { icon: Bell, labelKey: "nav.notifications", path: "/notifications" },
   { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
