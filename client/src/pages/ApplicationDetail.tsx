@@ -395,7 +395,7 @@ export default function ApplicationDetail() {
           {/* SLA is now integrated into WorkflowProgress below */}
 
           {/* Workflow Progress */}
-          <WorkflowProgress applicationId={app.id} serviceType={app.serviceType} currentStatus={app.status} slaDeadline={app.slaDeadline} />
+          <WorkflowProgress applicationId={app.id} serviceType={app.serviceType} currentStatus={app.status} slaDeadline={app.slaDeadline} submittedAt={app.submittedAt} completedAt={app.completedAt} />
 
           {app.status === "payment_pending" && (
             <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-700 text-white"

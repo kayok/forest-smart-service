@@ -1,0 +1,46 @@
+{
+  "query": "SELECT id, applicationNumber, status, submittedAt, completedAt, slaDeadline, createdAt FROM applications WHERE status = 'permit_issued' LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT id, applicationNumber, status, submittedAt, completedAt, slaDeadline, createdAt FROM applications WHERE status = 'permit_issued' LIMIT 5;",
+  "rows": [
+    {
+      "id": "145",
+      "applicationNumber": "RFD-2026-00030",
+      "status": "permit_issued",
+      "submittedAt": "2025-05-11 16:03:53",
+      "completedAt": "NULL",
+      "slaDeadline": "2026-05-19 16:03:53",
+      "createdAt": "2025-05-11 16:03:53"
+    },
+    {
+      "id": "146",
+      "applicationNumber": "RFD-2026-00031",
+      "status": "permit_issued",
+      "submittedAt": "2025-09-20 16:03:53",
+      "completedAt": "NULL",
+      "slaDeadline": "2026-05-19 16:03:53",
+      "createdAt": "2025-09-19 16:03:53"
+    },
+    {
+      "id": "147",
+      "applicationNumber": "RFD-2026-00032",
+      "status": "permit_issued",
+      "submittedAt": "2026-01-06 16:03:53",
+      "completedAt": "NULL",
+      "slaDeadline": "2026-05-19 16:03:53",
+      "createdAt": "2026-01-06 16:03:53"
+    },
+    {
+      "id": "148",
+      "applicationNumber": "RFD-2026-00033",
+      "status": "permit_issued",
+      "submittedAt": "2026-01-21 16:03:54",
+      "completedAt": "NULL",
+      "slaDeadline": "2026-05-19 16:03:54",
+      "createdAt": "2026-01-19 16:03:54"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tapplicationNumber\tstatus\tsubmittedAt\tcompletedAt\tslaDeadline\tcreatedAt\n145\tRFD-2026-00030\tpermit_issued\t2025-05-11 16:03:53\tNULL\t2026-05-19 16:03:53\t2025-05-11 16:03:53\n146\tRFD-2026-00031\tpermit_issued\t2025-09-20 16:03:53\tNULL\t2026-05-19 16:03:53\t2025-09-19 16:03:53\n147\tRFD-2026-00032\tpermit_issued\t2026-01-06 16:03:53\tNULL\t2026-05-19 16:03:53\t2026-01-06 16:03:53\n148\tRFD-2026-00033\tpermit_issued\t2026-01-21 16:03:54\tNULL\t2026-05-19 16:03:54\t2026-01-19 16:03:54\n",
+  "stderr": "",
+  "execution_time_ms": 1534
+}

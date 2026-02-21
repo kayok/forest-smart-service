@@ -1547,3 +1547,12 @@
 
 ### Delivery
 - [x] 8. Save checkpoint and sync to GitHub
+
+## Phase 177: Fix SLA Display for Completed Applications
+
+- [x] 1. Fix SLA summary card: when permit_issued, show "ดำเนินการเสร็จสิ้น" with total days used
+- [x] 2. Show SLA limit (e.g. 373 days) and whether completed faster or slower than SLA (เร็วกว่า/ช้ากว่า SLA)
+- [x] 3. Handle edge cases: multiple fallback sources for completion date (completedAt → SLA tracking → workflow events → now)
+- [x] 4. Pass submittedAt, completedAt, events from ApplicationDetail → WorkflowProgress → OverallSlaSummary
+- [x] 5. Updated completedAt in database for existing permit_issued applications
+- [ ] 6. Save checkpoint and sync to GitHub

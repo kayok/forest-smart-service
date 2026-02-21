@@ -194,16 +194,99 @@ function OverallSlaSummary({
   slaDeadline,
   slaTracking,
   language,
+  currentStatus,
+  submittedAt,
+  completedAt,
+  events,
 }: {
   slaDeadline?: string | Date | null;
   slaTracking: SlaTrackingItem[];
   language: string;
+  currentStatus: string;
+  submittedAt?: string | Date | null;
+  completedAt?: string | Date | null;
+  events?: Array<{ action: string; toStatus?: string | null; createdAt: Date | string }> | null;
 }) {
-  if (!slaDeadline && slaTracking.length === 0) return null;
+  // Determine if the application is fully completed
+  const terminalStatuses = ["permit_issued", "approved", "rejected", "cancelled", "expired"];
+  const isCompleted = terminalStatuses.includes(currentStatus);
+  const isPermitIssued = currentStatus === "permit_issued" || currentStatus === "approved";
+  const isRejected = currentStatus === "rejected";
+  const isCancelled = currentStatus === "cancelled";
+
+  // Always show for completed applications even without SLA data
+  if (!isCompleted && !slaDeadline && slaTracking.length === 0) return null;
 
   const now = new Date();
   const deadline = slaDeadline ? new Date(slaDeadline) : null;
-  const daysRemaining = deadline ? Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
+
+  // Find the completion date from multiple sources (priority order):
+  // 1. completedAt field from application
+  // 2. Latest completedAt from SLA tracking items
+  // 3. createdAt of the terminal status event from workflow events
+  // 4. Fallback to "now" for completed apps (shouldn't happen in production)
+  let completionDate: Date | null = null;
+  if (isCompleted) {
+    if (completedAt) {
+      completionDate = new Date(completedAt);
+    } else if (slaTracking.length > 0) {
+      const completedItems = slaTracking.filter(s => s.completedAt);
+      if (completedItems.length > 0) {
+        completionDate = completedItems.reduce((latest, item) => {
+          const d = new Date(item.completedAt!);
+          return d > latest ? d : latest;
+        }, new Date(0));
+      }
+    }
+    // Try to find from workflow events
+    if (!completionDate && events && events.length > 0) {
+      const terminalEvent = events.find(e => e.toStatus === currentStatus);
+      if (terminalEvent) {
+        completionDate = new Date(terminalEvent.createdAt);
+      }
+    }
+    // Final fallback for completed apps
+    if (!completionDate) {
+      completionDate = now;
+    }
+  }
+
+  // Calculate start date (from submittedAt or earliest SLA tracking)
+  let startDate: Date | null = submittedAt ? new Date(submittedAt) : null;
+  if (!startDate && slaTracking.length > 0) {
+    startDate = slaTracking.reduce((earliest, item) => {
+      const d = new Date(item.startedAt);
+      return d < earliest ? d : earliest;
+    }, new Date());
+  }
+  // Fallback: use earliest workflow event
+  if (!startDate && events && events.length > 0) {
+    const submitEvent = events.find(e => e.toStatus === "submitted");
+    if (submitEvent) {
+      startDate = new Date(submitEvent.createdAt);
+    }
+  }
+
+  // Calculate SLA limit in days
+  const slaLimitDays = deadline && startDate
+    ? Math.ceil((deadline.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24))
+    : 90; // default 90 days
+
+  // Calculate total days used
+  const endDate = completionDate || now;
+  const totalDaysUsed = startDate
+    ? Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)))
+    : null;
+
+  // For in-progress: days remaining
+  const daysRemaining = deadline && !isCompleted
+    ? Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    : null;
+
+  // For completed: days saved or exceeded
+  const daysDiff = isCompleted && totalDaysUsed !== null
+    ? slaLimitDays - totalDaysUsed
+    : null;
 
   // Calculate overall SLA stats
   const completedSteps = slaTracking.filter(s => s.status === "completed" || s.completedAt);
@@ -222,7 +305,29 @@ function OverallSlaSummary({
   let overallTextColor = "text-green-700";
   let overallIcon = <Clock className="h-4 w-4 text-green-600" />;
 
-  if (overdueSteps.length > 0 || (daysRemaining !== null && daysRemaining < 0)) {
+  if (isCompleted) {
+    if (isPermitIssued) {
+      if (daysDiff !== null && daysDiff >= 0) {
+        // Completed within SLA
+        overallColor = "border-green-200 bg-green-50/50";
+        overallTextColor = "text-green-700";
+        overallIcon = <CheckCircle2 className="h-4 w-4 text-green-600" />;
+      } else {
+        // Completed but exceeded SLA
+        overallColor = "border-amber-200 bg-amber-50/50";
+        overallTextColor = "text-amber-700";
+        overallIcon = <AlertTriangle className="h-4 w-4 text-amber-600" />;
+      }
+    } else if (isRejected) {
+      overallColor = "border-red-200 bg-red-50/50";
+      overallTextColor = "text-red-700";
+      overallIcon = <XCircle className="h-4 w-4 text-red-600" />;
+    } else {
+      overallColor = "border-gray-200 bg-gray-50/50";
+      overallTextColor = "text-gray-600";
+      overallIcon = <Ban className="h-4 w-4 text-gray-500" />;
+    }
+  } else if (overdueSteps.length > 0 || (daysRemaining !== null && daysRemaining < 0)) {
     overallColor = "border-red-200 bg-red-50/50";
     overallTextColor = "text-red-700";
     overallIcon = <AlertCircle className="h-4 w-4 text-red-600" />;
@@ -238,18 +343,69 @@ function OverallSlaSummary({
         <div className="flex items-center gap-2">
           {overallIcon}
           <span className={`text-sm font-medium ${overallTextColor}`}>
-            {language === "th" ? "SLA ภาพรวม" : "Overall SLA"}
+            {isCompleted
+              ? (isPermitIssued
+                ? (language === "th" ? "ดำเนินการเสร็จสิ้น" : "Completed")
+                : isRejected
+                  ? (language === "th" ? "คำขอถูกปฏิเสธ" : "Rejected")
+                  : (language === "th" ? "คำขอถูกยกเลิก" : "Cancelled"))
+              : (language === "th" ? "SLA ภาพรวม" : "Overall SLA")}
           </span>
         </div>
-        {deadline && (
+        {deadline && !isCompleted && (
           <span className={`text-xs font-medium ${overallTextColor}`}>
             {language === "th" ? "ครบกำหนด" : "Due"}: {deadline.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { day: "numeric", month: "short", year: "2-digit" })}
           </span>
         )}
       </div>
 
-      {/* Overall deadline info */}
-      {daysRemaining !== null && (
+      {/* Completed application: show summary */}
+      {isCompleted && totalDaysUsed !== null && (
+        <div className="mt-2 space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className={overallTextColor}>
+              {language === "th"
+                ? `ใช้เวลาทั้งสิ้น ${totalDaysUsed} วัน`
+                : `Total time: ${totalDaysUsed} days`}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {language === "th"
+                ? `SLA กำหนด ${slaLimitDays} วัน`
+                : `SLA limit: ${slaLimitDays} days`}
+            </span>
+          </div>
+          {daysDiff !== null && (
+            <div className={`flex items-center gap-1.5 text-xs font-medium ${
+              daysDiff >= 0 ? "text-green-600" : "text-red-600"
+            }`}>
+              {daysDiff >= 0
+                ? <CheckCircle2 className="h-3.5 w-3.5" />
+                : <AlertCircle className="h-3.5 w-3.5" />}
+              <span>
+                {daysDiff >= 0
+                  ? (language === "th"
+                    ? `เร็วกว่า SLA ${daysDiff} วัน`
+                    : `${daysDiff} days ahead of SLA`)
+                  : (language === "th"
+                    ? `ช้ากว่า SLA ${Math.abs(daysDiff)} วัน`
+                    : `${Math.abs(daysDiff)} days behind SLA`)}
+              </span>
+            </div>
+          )}
+          {/* Completed progress bar - always full */}
+          <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                daysDiff !== null && daysDiff >= 0 ? "bg-green-500" : "bg-amber-500"
+              }`}
+              style={{ width: "100%" }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* In-progress application: show remaining days */}
+      {!isCompleted && daysRemaining !== null && (
         <div className="mt-2">
           <div className="flex items-center justify-between text-xs mb-1">
             <span className={overallTextColor}>
@@ -257,42 +413,47 @@ function OverallSlaSummary({
                 ? (language === "th" ? `เกินกำหนด ${Math.abs(daysRemaining)} วัน` : `${Math.abs(daysRemaining)} days overdue`)
                 : (language === "th" ? `เหลือ ${daysRemaining} วัน` : `${daysRemaining} days remaining`)}
             </span>
+            {totalDaysUsed !== null && (
+              <span className="text-xs text-muted-foreground">
+                {language === "th"
+                  ? `ใช้ไปแล้ว ${totalDaysUsed} / ${slaLimitDays} วัน`
+                  : `Used ${totalDaysUsed} / ${slaLimitDays} days`}
+              </span>
+            )}
           </div>
-          {/* Overall progress bar */}
-          {deadline && (
-            <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  daysRemaining < 0 ? "bg-red-500" : daysRemaining <= 7 ? "bg-amber-500" : "bg-green-500"
-                }`}
-                style={{
-                  width: `${Math.min(100, Math.max(5, daysRemaining < 0 ? 100 : ((90 - daysRemaining) / 90) * 100))}%`,
-                }}
-              />
-            </div>
-          )}
+          {/* In-progress progress bar */}
+          <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                daysRemaining < 0 ? "bg-red-500" : daysRemaining <= 7 ? "bg-amber-500" : "bg-green-500"
+              }`}
+              style={{
+                width: `${Math.min(100, Math.max(5, totalDaysUsed !== null ? (totalDaysUsed / slaLimitDays) * 100 : (daysRemaining < 0 ? 100 : ((slaLimitDays - daysRemaining) / slaLimitDays) * 100)))}%`,
+              }}
+            />
+          </div>
         </div>
       )}
 
       {/* Step-level SLA summary */}
       {slaTracking.length > 0 && (
-        <div className="mt-2 flex items-center gap-3 text-[10px]">
+        <div className="mt-2 flex items-center gap-3 text-[10px] flex-wrap">
           {completedSteps.length > 0 && (
             <span className="flex items-center gap-1 text-green-600">
               <CheckCircle2 className="h-3 w-3" /> {completedSteps.length} {language === "th" ? "เสร็จ" : "done"}
             </span>
           )}
-          {activeSteps.length > 0 && (
+          {!isCompleted && activeSteps.length > 0 && (
             <span className="flex items-center gap-1 text-blue-600">
               <CircleDot className="h-3 w-3" /> {activeSteps.length} {language === "th" ? "กำลังดำเนินการ" : "active"}
             </span>
           )}
-          {overdueSteps.length > 0 && (
+          {!isCompleted && overdueSteps.length > 0 && (
             <span className="flex items-center gap-1 text-red-600">
               <AlertCircle className="h-3 w-3" /> {overdueSteps.length} {language === "th" ? "เกินกำหนด" : "overdue"}
             </span>
           )}
-          {warningSteps.length > 0 && overdueSteps.length === 0 && (
+          {!isCompleted && warningSteps.length > 0 && overdueSteps.length === 0 && (
             <span className="flex items-center gap-1 text-amber-600">
               <AlertTriangle className="h-3 w-3" /> {warningSteps.length} {language === "th" ? "ใกล้ครบ" : "warning"}
             </span>
@@ -310,11 +471,15 @@ export function WorkflowProgress({
   serviceType,
   currentStatus,
   slaDeadline,
+  submittedAt,
+  completedAt,
 }: {
   applicationId: number;
   serviceType: ServiceType;
   currentStatus: string;
   slaDeadline?: string | Date | null;
+  submittedAt?: string | Date | null;
+  completedAt?: string | Date | null;
 }) {
   const { language } = useI18n();
   const { data: events, isLoading } = trpc.application.timeline.useQuery({ id: applicationId });
@@ -590,6 +755,10 @@ export function WorkflowProgress({
           slaDeadline={slaDeadline}
           slaTracking={(slaTrackingData || []) as SlaTrackingItem[]}
           language={language}
+          currentStatus={currentStatus}
+          submittedAt={submittedAt}
+          completedAt={completedAt}
+          events={events as any}
         />
 
         {/* Rejected/Cancelled banner */}

@@ -1,0 +1,9 @@
+{
+  "query": "UPDATE applications a\nJOIN (\n  SELECT applicationId, MAX(createdAt) as completionDate\n  FROM application_workflow\n  WHERE toStatus = 'permit_issued'\n  GROUP BY applicationId\n) w ON a.id = w.applicationId\nSET a.completedAt = w.completionDate\nWHERE a.status = 'permit_issued' AND a.completedAt IS NULL;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute UPDATE applications a\nJOIN (\n  SELECT applicationId, MAX(createdAt) as completionDate\n  FROM application_workflow\n  WHERE toStatus = 'permit_issued'\n  GROUP BY applicationId\n) w ON a.id = w.applicationId\nSET a.completedAt = w.completionDate\nWHERE a.status = 'permit_issued' AND a.completedAt IS NULL;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1506
+}
