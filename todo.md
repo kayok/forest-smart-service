@@ -1441,3 +1441,11 @@
 - [x] 10. Add workload balancing (round-robin, least-loaded, specific_user strategies)
 - [x] 11. Write unit tests (51 tests passing: province→สจป.→division mapping, rule matching, workload balancing, role filtering)
 - [x] 12. Verify all tests pass and save checkpoint
+
+## Phase 172: Improve Add User Form - Organization & Role Dropdowns
+- [x] 1. Review current Add User form dropdowns (role, division, regionalOffice, etc.)
+- [x] 2. Remove unnecessary dropdown fields: removed Org Unit Code dropdown from Add/Edit forms and user table
+- [x] 3. Improved organization section: split into Role & Permissions + Organization sections, auto-show Division/สจป./Province based on selected role tier
+- [x] 4. Improved role dropdown: grouped by tier (HQ/Regional/FieldCenter/Province/External), with legal basis info, auto-reset org fields on role change
+- [x] 5. Cleaned up Edit User form: removed Org Unit dropdown, kept consistent with Add User form structure
+- [x] 6. Verified: 0 TypeScript errors, 51 auto-assign tests passing, CSV export updated

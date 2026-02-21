@@ -54,7 +54,7 @@ const ROLE_OPTIONS = ALL_ROLE_IDS.map(id => {
 });
 
 /** Group roles by tier for the select dropdown */
-const ROLE_GROUPS = (["HQ", "Regional", "FieldCenter", "External"] as RoleTier[]).map(tier => ({
+const ROLE_GROUPS = (["HQ", "Regional", "FieldCenter", "Province", "External"] as RoleTier[]).map(tier => ({
   tier,
   roles: ROLE_OPTIONS.filter(r => r.tier === tier && !LEGACY_ROLE_IDS.includes(r.value)),
 }));
@@ -77,8 +77,8 @@ export default function Admin() {
   const [sortField, setSortField] = useState<string>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [addUserDialog, setAddUserDialog] = useState(false);
-  const [newUser, setNewUser] = useState({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false, division: "", regionalOffice: "" });
-  const resetNewUser = () => setNewUser({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", orgUnitCode: "", regionCode: "", isCentralOfficer: false, division: "", regionalOffice: "" });
+  const [newUser, setNewUser] = useState({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", isCentralOfficer: false, division: "", regionalOffice: "" });
+  const resetNewUser = () => setNewUser({ name: "", email: "", phone: "", citizenId: "", role: "citizen", department: "", position: "", province: "", isCentralOfficer: false, division: "", regionalOffice: "" });
 
   // ─── Data ───
   const { data: users, isLoading: usersLoading, refetch: refetchUsers } = trpc.admin.users.useQuery();
@@ -199,14 +199,14 @@ export default function Admin() {
   const handleExportUsers = useCallback(() => {
     if (!filteredUsers.length) return;
     const headers = isTh
-      ? ["ชื่อ", "อีเมล", "โทรศัพท์", "บทบาท", "ระดับ", "ฝ่าย", "สจป.", "จังหวัด", "หน่วยงาน", "สถานะ", "เข้าสู่ระบบล่าสุด"]
-      : ["Name", "Email", "Phone", "Role", "Tier", "Division", "Regional Office", "Province", "Org Unit", "Status", "Last Login"];
+      ? ["ชื่อ", "อีเมล", "โทรศัพท์", "บทบาท", "ระดับ", "ฝ่าย", "สจป.", "จังหวัด", "สถานะ", "เข้าสู่ระบบล่าสุด"]
+      : ["Name", "Email", "Phone", "Role", "Tier", "Division", "Regional Office", "Province", "Status", "Last Login"];
     const rows = filteredUsers.map((u: any) => [
       u.name || "", u.email || "", u.phone || "",
       getRoleLabel(u.role, isTh ? "th" : "en"),
       ROLE_CATALOG[u.role]?.tier || "",
       u.division || "", u.regionalOffice || "",
-      u.province || "", u.orgUnitCode || "",
+      u.province || "",
       u.isActive !== false ? (isTh ? "ใช้งาน" : "Active") : (isTh ? "ปิดใช้งาน" : "Inactive"),
       u.lastSignedIn ? new Date(u.lastSignedIn).toLocaleString(isTh ? "th-TH" : "en-US") : "",
     ]);
@@ -521,13 +521,7 @@ export default function Admin() {
                                     <span className="truncate max-w-[100px]">{u.province}</span>
                                   </span>
                                 )}
-                                {u.orgUnitCode && (
-                                  <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                    <Building className="h-3 w-3 shrink-0" />
-                                    {u.orgUnitCode}
-                                  </span>
-                                )}
-                                {!u.province && !u.orgUnitCode && !u.division && !u.regionalOffice && <span className="text-muted-foreground text-sm">—</span>}
+                                {!u.province && !u.division && !u.regionalOffice && <span className="text-muted-foreground text-sm">—</span>}
                               </div>
                             </TableCell>
                             <TableCell className="text-center">
@@ -900,24 +894,7 @@ export default function Admin() {
                 </Select>
               </div>
 
-              {/* Org Unit */}
-              <div>
-                <label className="text-sm font-medium mb-2 flex items-center gap-1.5">
-                  <Building className="h-4 w-4 text-muted-foreground" />
-                  {isTh ? "หน่วยงาน (Org Unit)" : "Org Unit"}
-                </label>
-                <Select value={editDialog.newOrgUnit || "none"} onValueChange={(v) => setEditDialog({ ...editDialog, newOrgUnit: v === "none" ? "" : v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{isTh ? "ไม่ระบุ" : "Not assigned"}</SelectItem>
-                    {orgUnits?.map((ou: any) => (
-                      <SelectItem key={ou.code} value={ou.code}>
-                        <span className="text-xs">{ou.code} — {ou.name}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+
 
               {/* Central Officer Toggle */}
               {isOfficerRole(editDialog.newRole) && (
@@ -1138,34 +1115,57 @@ export default function Admin() {
             <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
               <p className="text-sm font-semibold flex items-center gap-1.5">
                 <Shield className="h-4 w-4 text-green-600" />
-                {isTh ? "บทบาทและหน่วยงาน" : "Role & Organization"}
+                {isTh ? "บทบาทและสิทธิ์" : "Role & Permissions"}
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
+              <div className="grid grid-cols-1 gap-3">
+                <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "บทบาท *" : "Role *"}</label>
-                  <Select value={newUser.role} onValueChange={(v) => setNewUser({ ...newUser, role: v })}>
+                  <Select value={newUser.role} onValueChange={(v) => setNewUser({ ...newUser, role: v, division: "", regionalOffice: "", province: "" })}>
                     <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {(["HQ", "Regional", "FieldCenter", "Province", "External"] as RoleTier[]).map(tier => (
-                        <div key={tier}>
-                          <div className="px-2 py-1 text-xs font-bold text-muted-foreground bg-muted/50">{TIER_LABELS[tier][isTh ? "th" : "en"]}</div>
-                          {getRolesByTier(tier).map(r => (
-                            <SelectItem key={r.id} value={r.id}>
+                      {ROLE_GROUPS.map(g => g.roles.length > 0 && (
+                        <div key={g.tier}>
+                          <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/50">
+                            {isTh ? TIER_LABELS[g.tier].th : TIER_LABELS[g.tier].en}
+                          </div>
+                          {g.roles.map(r => (
+                            <SelectItem key={r.value} value={r.value}>
                               <span className="flex items-center gap-2">
-                                <span className={`w-2 h-2 rounded-full ${getRoleColor(r.id).split(" ")[0]}`} />
+                                <span className={`w-2 h-2 rounded-full ${getRoleColor(r.value).split(" ")[0]}`} />
                                 {isTh ? r.labelTh : r.labelEn}
                               </span>
                             </SelectItem>
                           ))}
                         </div>
                       ))}
+                      <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/50">Legacy</div>
+                      {LEGACY_ROLE_IDS.map(id => (
+                        <SelectItem key={id} value={id}>
+                          <span className="text-xs">{getRoleLabel(id, isTh ? "th" : "en")}</span>
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
+                  {ROLE_CATALOG[newUser.role] && (
+                    <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1">
+                      <Scale className="h-3 w-3" />
+                      {ROLE_CATALOG[newUser.role].legalBasis}
+                    </p>
+                  )}
                 </div>
-                {/* Division (HQ roles) */}
+              </div>
+            </div>
+
+            <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+              <p className="text-sm font-semibold flex items-center gap-1.5">
+                <Building2 className="h-4 w-4 text-green-600" />
+                {isTh ? "หน่วยงานที่สังกัด" : "Organization"}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Division - show for HQ tier roles */}
                 {ROLE_CATALOG[newUser.role]?.tier === "HQ" && (
                   <div className="sm:col-span-2">
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ฝ่าย (ส่วนกลาง)" : "Division (HQ)"}</label>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ฝ่าย/ส่วน (ส่วนกลาง)" : "Division (HQ)"}</label>
                     <Select value={newUser.division || "none"} onValueChange={(v) => setNewUser({ ...newUser, division: v === "none" ? "" : v })}>
                       <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -1175,10 +1175,10 @@ export default function Admin() {
                     </Select>
                   </div>
                 )}
-                {/* Regional Office (สจป.) */}
+                {/* Regional Office - show for Regional/FieldCenter tier roles */}
                 {(ROLE_CATALOG[newUser.role]?.tier === "Regional" || ROLE_CATALOG[newUser.role]?.tier === "FieldCenter") && (
                   <div className="sm:col-span-2">
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "สำนักจัดการทรัพยากรป่าไม้ (สจป.)" : "Regional Office (สจป.)"}</label>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "สำนักจัดการทรัพยากรป่าไม้ (สจป.)" : "Regional Forest Office (สจป.)"}</label>
                     <Select value={newUser.regionalOffice || "none"} onValueChange={(v) => setNewUser({ ...newUser, regionalOffice: v === "none" ? "" : v })}>
                       <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -1188,38 +1188,49 @@ export default function Admin() {
                     </Select>
                   </div>
                 )}
+                {/* Province - show for Province tier or Regional/FieldCenter */}
+                {(ROLE_CATALOG[newUser.role]?.tier === "Province" || ROLE_CATALOG[newUser.role]?.tier === "Regional" || ROLE_CATALOG[newUser.role]?.tier === "FieldCenter") && (
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "จังหวัดประจำ" : "Assigned Province"}</label>
+                    <Select value={newUser.province || "none"} onValueChange={(v) => setNewUser({ ...newUser, province: v === "none" ? "" : v })}>
+                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{isTh ? "-- ไม่ระบุ --" : "-- None --"}</SelectItem>
+                        {PROVINCES.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "หน่วยงาน" : "Department"}</label>
-                  <Input value={newUser.department} onChange={(e) => setNewUser({ ...newUser, department: e.target.value })} className="h-9" />
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "หน่วยงาน/กลุ่มงาน" : "Department"}</label>
+                  <Input value={newUser.department} onChange={(e) => setNewUser({ ...newUser, department: e.target.value })} placeholder={isTh ? "เช่น สำนักจัดการที่ดิน" : "e.g. Land Management"} className="h-9" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "ตำแหน่ง" : "Position"}</label>
-                  <Input value={newUser.position} onChange={(e) => setNewUser({ ...newUser, position: e.target.value })} className="h-9" />
+                  <Input value={newUser.position} onChange={(e) => setNewUser({ ...newUser, position: e.target.value })} placeholder={isTh ? "เช่น นักวิชาการป่าไม้" : "e.g. Forestry Officer"} className="h-9" />
                 </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "จังหวัด" : "Province"}</label>
-                  <Select value={newUser.province || "none"} onValueChange={(v) => setNewUser({ ...newUser, province: v === "none" ? "" : v })}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{isTh ? "-- ไม่ระบุ --" : "-- None --"}</SelectItem>
-                      {PROVINCES.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">{isTh ? "รหัสหน่วยงาน" : "Org Unit Code"}</label>
-                  <Select value={newUser.orgUnitCode || "none"} onValueChange={(v) => setNewUser({ ...newUser, orgUnitCode: v === "none" ? "" : v })}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{isTh ? "-- ไม่ระบุ --" : "-- None --"}</SelectItem>
-                      {orgUnits?.map((ou: any) => <SelectItem key={ou.code} value={ou.code}>{ou.code} - {isTh ? ou.nameTh : ou.nameEn}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex items-center gap-2 sm:col-span-2">
-                  <Switch checked={newUser.isCentralOfficer} onCheckedChange={(v) => setNewUser({ ...newUser, isCentralOfficer: v })} />
-                  <label className="text-sm">{isTh ? "เจ้าหน้าที่ส่วนกลาง (เข้าถึงทุกจังหวัด)" : "Central Officer (access all provinces)"}</label>
-                </div>
+                {/* Central Officer toggle - only for officer roles */}
+                {isOfficerRole(newUser.role) && (
+                  <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg sm:col-span-2">
+                    <div>
+                      <p className="text-xs font-medium flex items-center gap-1.5">
+                        <Globe className="h-3.5 w-3.5 text-purple-600" />
+                        {isTh ? "เจ้าหน้าที่ส่วนกลาง" : "Central Officer"}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">{isTh ? "สามารถเข้าถึงข้อมูลทุกจังหวัดได้" : "Can access data from all provinces"}</p>
+                    </div>
+                    <Switch checked={newUser.isCentralOfficer} onCheckedChange={(v) => setNewUser({ ...newUser, isCentralOfficer: v })} />
+                  </div>
+                )}
+                {/* Info for External/Citizen roles */}
+                {ROLE_CATALOG[newUser.role]?.tier === "External" && (
+                  <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 sm:col-span-2">
+                    <p className="text-xs text-blue-700 dark:text-blue-400 flex items-start gap-1.5">
+                      <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      {isTh ? "ผู้ใช้ประเภทประชาชน/นิติบุคคล ไม่จำเป็นต้องระบุหน่วยงาน" : "Citizen/Business users do not need organization assignment"}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1235,8 +1246,7 @@ export default function Admin() {
                 department: newUser.department || undefined,
                 position: newUser.position || undefined,
                 province: newUser.province || undefined,
-                orgUnitCode: newUser.orgUnitCode || undefined,
-                regionCode: newUser.regionCode || undefined,
+
                 division: newUser.division || undefined,
                 regionalOffice: newUser.regionalOffice || undefined,
                 isCentralOfficer: newUser.isCentralOfficer,
