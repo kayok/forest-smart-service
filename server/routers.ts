@@ -47,7 +47,7 @@ import {
   deleteUser, hardDeleteUser, createUser,
   createRoleChangeRequest, getRoleChangeRequests, reviewRoleChangeRequest,
   getAllPermissions, getPermissionsByRole, getAllRolePermissions,
-  grantPermission, revokePermission, checkUserPermission,
+  grantPermission, revokePermission, checkUserPermission, getPermissionAuditLogs,
   getAllOrgUnits, getOrgUnitByCode, updateUserOrgUnit,
   updateLastActive, getOfficerOnlineStatus,
   addInspectionAttachment, getInspectionAttachments, deleteInspectionAttachment,
@@ -1276,6 +1276,11 @@ export const appRouter = router({
         details: { roleId: input.roleId, permissionCode: input.permissionCode },
       });
       return { success: true };
+    }),
+    permissionAuditLogs: adminProcedure.input(z.object({
+      limit: z.number().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getPermissionAuditLogs(input?.limit ?? 200);
     }),
     // ─── Org Units ───
     orgUnits: adminProcedure.query(async () => {

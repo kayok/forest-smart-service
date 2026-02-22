@@ -619,6 +619,19 @@ export default function Admin() {
 
         {/* ═══ Roles & Permissions Tab ═══ */}
         <TabsContent value="roles" className="space-y-4 mt-4">
+          <div className="flex items-center gap-3 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+            <ShieldCheck className="h-5 w-5 text-green-600" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold">{isTh ? "จัดการสิทธิ์แบบ Matrix" : "Permission Matrix"}</p>
+              <p className="text-xs text-muted-foreground">{isTh ? "เปิด/ปิดสิทธิ์แต่ละรายการต่อบทบาท พร้อมประวัติการเปลี่ยนแปลง" : "Toggle permissions per role with audit trail"}</p>
+            </div>
+            <a href="/admin/permission-matrix">
+              <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white gap-1.5">
+                <Key className="h-4 w-4" />
+                {isTh ? "เปิดตาราง Matrix" : "Open Matrix"}
+              </Button>
+            </a>
+          </div>
           {(["HQ", "Regional", "FieldCenter", "Province", "External"] as RoleTier[]).map(tier => {
             const tierRoles = getRolesByTier(tier);
             const tierLabel = TIER_LABELS[tier];

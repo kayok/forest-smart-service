@@ -1605,4 +1605,24 @@
 - [x] 1. Found PermissionPreview component in Admin.tsx using p.name (undefined) instead of p.description/p.permissionCode
 - [x] 2. Fixed to show Thai permission labels (permLabelTh map) with fallback to description/permissionCode
 - [x] 3. TypeScript clean, 19 push tests pass, all 820+ tests pass
-- [ ] 4. Save checkpoint and sync to GitHub
+- [x] 4. Save checkpoint and sync to GitHub
+
+## Phase 181: Permission Matrix + Permission Audit Trail
+
+### Feature 1: Permission Matrix Page
+- [x] 1. Create Permission Matrix page with roles as columns and permissions as rows (PermissionMatrix.tsx)
+- [x] 2. Implement checkbox toggle to grant/revoke permissions per role with toast feedback
+- [x] 3. Group permissions by resource category with Thai labels and expandable sections
+- [x] 4. Add search/filter by tier (HQ/Regional/Province/etc.), resource search, and role search
+- [x] 5. Route /admin/permission-matrix in App.tsx + link button in Admin Roles tab
+
+### Feature 2: Permission Audit Trail
+- [x] 6. Used existing audit_logs table with resource='role_permission' + getPermissionAuditLogs query
+- [x] 7. Grant/revoke actions already log to audit_logs in routers.ts
+- [x] 8. Audit Trail tab in PermissionMatrix page with timeline view
+- [x] 9. Filter by action type (grant/revoke) and search by role/permission
+
+### Testing & Delivery
+- [x] 10. 13 vitest tests for permission matrix (all passed)
+- [x] 11. All 833 tests passed (0 failed)
+- [ ] 12. Save checkpoint and sync to GitHub

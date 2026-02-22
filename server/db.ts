@@ -323,6 +323,14 @@ export async function getAuditLogs(limit = 100) {
   return db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit);
 }
 
+export async function getPermissionAuditLogs(limit = 200) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(auditLogs)
+    .where(sql`${auditLogs.resource} = 'role_permission'`)
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(limit);
+}
+
 export async function getAuditLogsFiltered(filters: {
   action?: string; resource?: string; userId?: number;
   search?: string; limit?: number; offset?: number;

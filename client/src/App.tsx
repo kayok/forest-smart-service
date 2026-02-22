@@ -43,6 +43,7 @@ import SecurityAuditDashboard from "./pages/SecurityAuditDashboard";
 import FaqAdmin from "./pages/FaqAdmin";
 import ReportsHub from "./pages/ReportsHub";
 import UnresolvedComments from "./pages/UnresolvedComments";
+import PermissionMatrix from "./pages/PermissionMatrix";
 import LegalCheckStatsReport from "./pages/LegalCheckStatsReport";
 import PrintApplicationView from "./pages/PrintApplicationView";
 import VerifyDocument from "./pages/VerifyDocument";
@@ -112,6 +113,7 @@ function Router() {
       <Route path={"/executive"}>{() => <OfficerRoute component={Executive} />}</Route>
       <Route path={"/admin"}>{() => <OfficerRoute component={Admin} />}</Route>
       <Route path={"/admin/permissions"}>{() => <OfficerRoute component={PermissionManagement} />}</Route>
+      <Route path={"/admin/permission-matrix"}>{() => <OfficerRoute component={PermissionMatrix} />}</Route>
       <Route path={"/admin/audit-log"}>{() => <OfficerRoute component={AuditLog} />}</Route>
       <Route path={"/admin/security-audit"}>{() => <OfficerRoute component={SecurityAuditDashboard} />}</Route>
       <Route path={"/admin/faq"}>{() => <OfficerRoute component={FaqAdmin} />}</Route>
