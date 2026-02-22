@@ -1644,4 +1644,12 @@
 - [x] 8. Seeded 8 default templates: ผู้รับเรื่อง, ผู้ตรวจสอบเอกสาร, ผู้ตรวจสอบพื้นที่, ผู้อนุมัติ, ผู้ออกใบอนุญาต, เจ้าหน้าที่จังหวัด, Auditor, ผู้ดูแลระบบ
 - [x] 9. Wrote 13 vitest tests for template CRUD and apply logic (all passed)
 - [x] 10. All 846 tests passed (0 failed)
-- [ ] 11. Save checkpoint and sync to GitHub
+- [x] 11. Save checkpoint and sync to GitHub
+
+## Phase 183: Fix Thai Character Rendering in PDF Reports
+
+- [x] 1. Found PDF generation code in server/pdfGenerator.ts using PDFKit + NotoSansThai font
+- [x] 2. Root cause: NotoSansThai font had only 101 glyphs (Thai only) - missing ALL Latin chars, numbers (0-9), colon, etc.
+- [x] 3. Replaced with Sarabun font (725 glyphs) - supports Thai + Latin + numbers + symbols. Uploaded to S3 CDN.
+- [x] 4. Replaced emoji symbols (✓✗⚠🛡️) with Thai text equivalents [ผ่าน][ไม่ผ่าน][รอลงนาม][ลงนามแล้ว]. All 846 tests pass.
+- [ ] 5. Save checkpoint and sync to GitHub

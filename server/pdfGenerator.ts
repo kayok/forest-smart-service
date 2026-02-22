@@ -1,7 +1,7 @@
 /**
  * PDF Generator Service
  * Generates PDF verification reports for applications with embedded digital signatures.
- * Uses PDFKit with NotoSansThai font for Thai language support.
+ * Uses PDFKit with Sarabun font for Thai + Latin language support.
  */
 import PDFDocument from "pdfkit";
 import { resolve } from "path";
@@ -9,12 +9,12 @@ import { get } from "https";
 import { get as httpGet } from "http";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 
-// Font paths - local files with CDN fallback for deployment
+// Font paths - Sarabun supports both Thai and Latin characters (725+ glyphs)
 const FONT_DIR = resolve(process.cwd(), "server/fonts");
-const FONT_REGULAR_PATH = resolve(FONT_DIR, "NotoSansThai-Regular.ttf");
-const FONT_BOLD_PATH = resolve(FONT_DIR, "NotoSansThai-Bold.ttf");
-const FONT_CDN_REGULAR = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/gAoSUWCLkdrvglCP.ttf";
-const FONT_CDN_BOLD = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/rSimMYzZyFHAgTUp.ttf";
+const FONT_REGULAR_PATH = resolve(FONT_DIR, "Sarabun-Regular.ttf");
+const FONT_BOLD_PATH = resolve(FONT_DIR, "Sarabun-Bold.ttf");
+const FONT_CDN_REGULAR = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/oFXaXfEClfkkGtXO.ttf";
+const FONT_CDN_BOLD = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/jQtwOsiGVdjmlmHY.ttf";
 
 async function ensureFonts(): Promise<{ regular: string; bold: string }> {
   if (!existsSync(FONT_DIR)) mkdirSync(FONT_DIR, { recursive: true });
@@ -193,7 +193,7 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
         bufferPages: true,
       });
 
-      // Register Thai fonts
+      // Register Sarabun fonts (supports Thai + Latin + numbers + symbols)
       doc.registerFont("Thai", fonts.regular);
       doc.registerFont("ThaiBold", fonts.bold);
 
@@ -237,7 +237,7 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
       // Green header bar
       doc.rect(0, 0, doc.page.width, 80).fill("#166534");
       doc.font("ThaiBold").fontSize(16).fillColor("#ffffff")
-        .text("กรมป่าไม้ — ระบบบริการอัจฉริยะ", leftMargin, 18, { width: pageWidth, align: "center" });
+        .text("กรมป่าไม้ -- ระบบบริการอัจฉริยะ", leftMargin, 18, { width: pageWidth, align: "center" });
       doc.font("ThaiBold").fontSize(12).fillColor("#bbf7d0")
         .text("รายงานสรุปผลการตรวจสอบคำขอ", leftMargin, 40, { width: pageWidth, align: "center" });
       doc.font("Thai").fontSize(8).fillColor("#86efac")
@@ -266,7 +266,6 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
       drawInfoRow("ประเภทผู้ยื่น:", app.applicantType === "juristic" ? "นิติบุคคล" : "บุคคลธรรมดา");
       if (app.companyName) drawInfoRow("ชื่อบริษัท:", app.companyName);
       if (formData.citizenId) drawInfoRow("เลขบัตรประชาชน:", formData.citizenId);
-      if (formData.province || app.province) drawInfoRow("จังหวัด:", formData.province || app.province || "-");
       if (formData.phone) drawInfoRow("โทรศัพท์:", formData.phone);
       if (formData.email) drawInfoRow("อีเมล:", formData.email);
 
@@ -284,7 +283,7 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
         doc.font("ThaiBold").fontSize(9)
           .fillColor(passed ? "#166534" : "#991b1b")
           .text(
-            passed ? "✓ ผ่านการตรวจสอบคุณสมบัติอัตโนมัติ" : "✗ ไม่ผ่านการตรวจสอบคุณสมบัติอัตโนมัติ",
+            passed ? "[ผ่าน] ผ่านการตรวจสอบคุณสมบัติอัตโนมัติ" : "[ไม่ผ่าน] ไม่ผ่านการตรวจสอบคุณสมบัติอัตโนมัติ",
             leftMargin + 8, doc.y - 14, { width: pageWidth - 16 }
           );
         doc.y += 8;
@@ -346,11 +345,11 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
           doc.font("ThaiBold").fontSize(8).fillColor("#166534")
             .text(catLabel, leftMargin + 5, catY + 4, { width: pageWidth - 120 });
           doc.font("Thai").fontSize(7).fillColor("#166534")
-            .text(`✓ ${passedCount}`, leftMargin + pageWidth - 110, catY + 5, { width: 30 });
+            .text(`ผ่าน ${passedCount}`, leftMargin + pageWidth - 120, catY + 5, { width: 40 });
           doc.fillColor("#991b1b")
-            .text(`✗ ${failedCount}`, leftMargin + pageWidth - 75, catY + 5, { width: 30 });
+            .text(`ไม่ผ่าน ${failedCount}`, leftMargin + pageWidth - 75, catY + 5, { width: 40 });
           doc.fillColor("#6b7280")
-            .text(`○ ${pendingCount}`, leftMargin + pageWidth - 40, catY + 5, { width: 30 });
+            .text(`รอ ${pendingCount}`, leftMargin + pageWidth - 30, catY + 5, { width: 30 });
           doc.y = catY + 18;
 
           // Table header
@@ -455,9 +454,9 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
           .fillOpacity(0.03).fill("#166534");
         doc.fillOpacity(1);
 
-        // Shield icon text
+        // Signed notice text (replaced emoji with text)
         doc.font("ThaiBold").fontSize(9).fillColor("#166534")
-          .text("🛡️ เอกสารนี้ได้รับการลงนามดิจิทัลแล้ว", leftMargin + 10, boxY + 10, { width: pageWidth - 20 });
+          .text("[ลงนามแล้ว] เอกสารนี้ได้รับการลงนามดิจิทัลแล้ว", leftMargin + 10, boxY + 10, { width: pageWidth - 20 });
 
         let infoY = boxY + 28;
         doc.font("Thai").fontSize(8).fillColor("#6b7280")
@@ -529,7 +528,6 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
             leftMargin, doc.y, { width: pageWidth, align: "center" }
           );
       } else {
-        // Unsigned notice
         ensureSpace(50);
         drawSectionHeader("สถานะลายเซ็นดิจิทัล");
         const noticeY = doc.y;
@@ -537,7 +535,7 @@ export async function generateApplicationPdf(input: PdfGenerationInput): Promise
           .lineWidth(1).strokeColor("#f59e0b").dash(5, { space: 3 }).stroke();
         doc.undash();
         doc.font("ThaiBold").fontSize(9).fillColor("#b45309")
-          .text("⚠ เอกสารนี้ยังไม่ได้รับการลงนามดิจิทัล", leftMargin + 10, noticeY + 8, { width: pageWidth - 20, align: "center" });
+          .text("[รอลงนาม] เอกสารนี้ยังไม่ได้รับการลงนามดิจิทัล", leftMargin + 10, noticeY + 8, { width: pageWidth - 20, align: "center" });
         doc.font("Thai").fontSize(7).fillColor("#d97706")
           .text("กรุณาติดต่อเจ้าหน้าที่เพื่อลงนามรับรองเอกสาร", leftMargin + 10, noticeY + 22, { width: pageWidth - 20, align: "center" });
         doc.y = noticeY + 40;
