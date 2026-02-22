@@ -1598,4 +1598,11 @@
 
 ### Delivery
 - [x] 10. All 820 tests passed (0 failed)
-- [ ] 11. Save checkpoint and sync to GitHub
+- [x] 11. Save checkpoint and sync to GitHub
+
+## Phase 180: Fix Permissions Display in Officer Management
+
+- [x] 1. Found PermissionPreview component in Admin.tsx using p.name (undefined) instead of p.description/p.permissionCode
+- [x] 2. Fixed to show Thai permission labels (permLabelTh map) with fallback to description/permissionCode
+- [x] 3. TypeScript clean, 19 push tests pass, all 820+ tests pass
+- [ ] 4. Save checkpoint and sync to GitHub

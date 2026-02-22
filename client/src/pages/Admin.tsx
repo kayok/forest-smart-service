@@ -1315,15 +1315,50 @@ function PermissionPreview({ roleId, isTh }: { roleId: string; isTh: boolean }) 
   const roleDef = ROLE_CATALOG[roleId];
   if (!roleDef) return null;
 
-  // Permission categories for display
-  const permCategories: Record<string, { th: string; en: string; icon: string }> = {
-    "view": { th: "ดูข้อมูล", en: "View", icon: "👁️" },
-    "create": { th: "สร้าง", en: "Create", icon: "➕" },
-    "edit": { th: "แก้ไข", en: "Edit", icon: "✏️" },
-    "delete": { th: "ลบ", en: "Delete", icon: "🗑️" },
-    "approve": { th: "อนุมัติ", en: "Approve", icon: "✅" },
-    "assign": { th: "มอบหมาย", en: "Assign", icon: "👤" },
-    "admin": { th: "จัดการระบบ", en: "Admin", icon: "⚙️" },
+  // Permission labels for Thai display
+  const permLabelTh: Record<string, string> = {
+    "service:read": "ดูรายการบริการ",
+    "case:create": "สร้างคำขอ",
+    "case:read": "ดูรายละเอียดคำขอ",
+    "case:update": "แก้ไขคำขอ",
+    "case:submit": "ยื่นคำขอ",
+    "case:search": "ค้นหาคำขอ",
+    "case:assign": "มอบหมายคำขอ",
+    "case:comment": "แสดงความเห็น",
+    "case:recommend": "เสนอความเห็น",
+    "case:approve": "อนุมัติ/ปฏิเสธคำขอ",
+    "case:reject": "ปฏิเสธคำขอ",
+    "case:close": "ปิดคำขอ",
+    "case:reopen": "เปิดคำขอใหม่",
+    "document:upload": "อัปโหลดเอกสาร",
+    "document:read": "ดูเอกสาร",
+    "document:download": "ดาวน์โหลดเอกสาร",
+    "document:verify": "ตรวจสอบเอกสาร",
+    "permit:issue": "ออกใบอนุญาต",
+    "permit:revoke": "เพิกถอนใบอนุญาต",
+    "permit:reissue": "ออกใบอนุญาตใหม่",
+    "payment:create": "สร้างรายการชำระ",
+    "payment:verify": "ตรวจสอบการชำระ",
+    "payment:read": "ดูข้อมูลการชำระ",
+    "report:view": "ดูรายงาน",
+    "report:export": "ส่งออกรายงาน",
+    "audit:read": "ดู Audit Log",
+    "user:manage": "จัดการผู้ใช้",
+    "user:read": "ดูข้อมูลผู้ใช้",
+    "role:manage": "จัดการบทบาท",
+    "system:config": "ตั้งค่าระบบ",
+    "vc:issue": "ออก Verifiable Credential",
+    "vc:revoke": "เพิกถอน Credential",
+    "inspection:create": "สร้างนัดตรวจพื้นที่",
+    "inspection:read": "ดูข้อมูลตรวจพื้นที่",
+    "inspection:update": "แก้ไขข้อมูลตรวจพื้นที่",
+    "sla:monitor": "ติดตาม SLA",
+    "sla:manage": "จัดการ SLA",
+  };
+
+  const getPermLabel = (p: any) => {
+    if (isTh && permLabelTh[p.permissionCode]) return permLabelTh[p.permissionCode];
+    return p.description || p.permissionCode;
   };
 
   return (
@@ -1359,15 +1394,15 @@ function PermissionPreview({ roleId, isTh }: { roleId: string; isTh: boolean }) 
               {isTh ? "กำลังโหลดสิทธิ์..." : "Loading permissions..."}
             </div>
           ) : perms && perms.length > 0 ? (
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
                 {isTh ? `สิทธิ์ในระบบ (${perms.length} รายการ)` : `System Permissions (${perms.length})`}
               </p>
-              <div className="grid grid-cols-2 gap-1 max-h-[120px] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-[200px] overflow-y-auto">
                 {perms.map((p: any) => (
-                  <div key={p.id || p.permissionId} className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                    <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
-                    <span className="truncate">{p.name || p.permissionId}</span>
+                  <div key={p.id || p.permissionCode} className="flex items-center gap-1.5 text-[11px] text-foreground py-0.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                    <span className="truncate" title={p.permissionCode}>{getPermLabel(p)}</span>
                   </div>
                 ))}
               </div>
