@@ -1385,6 +1385,7 @@ export async function getOfficersForAssignment(opts?: {
     );
   }
 
+  // Single query with LEFT JOIN to count workload — avoids N+1
   const officers = await db.select({
     id: users.id,
     name: users.name,
@@ -1393,20 +1394,15 @@ export async function getOfficersForAssignment(opts?: {
     division: users.division,
     regionalOffice: users.regionalOffice,
     isCentralOfficer: users.isCentralOfficer,
-  }).from(users).where(and(...conditions));
+    workload: sql<number>`COALESCE((
+      SELECT COUNT(*) FROM ${applications}
+      WHERE ${applications.currentOfficerId} = ${users.id}
+      AND ${applications.status} IN ('submitted', 'under_review', 'additional_docs_required', 'officer_approved')
+    ), 0)`.as('workload'),
+  }).from(users).where(and(...conditions))
+    .orderBy(sql`workload ASC`);
 
-  // Get workload (count of active assigned applications)
-  const result = [];
-  for (const officer of officers) {
-    const [workload] = await db.select({ count: count() }).from(applications).where(
-      and(
-        eq(applications.currentOfficerId, officer.id),
-        inArray(applications.status, ["submitted", "under_review", "additional_docs_required", "officer_approved"] as any)
-      )
-    );
-    result.push({ ...officer, workload: workload?.count || 0 });
-  }
-  return result.sort((a, b) => a.workload - b.workload);
+  return officers.map(o => ({ ...o, workload: Number(o.workload) || 0 }));
 }
 
 /** Assign application to a specific officer and record assignment */

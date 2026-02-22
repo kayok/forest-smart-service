@@ -52,6 +52,15 @@ const trpcClient = trpc.createClient({
   ],
 });
 
+// Auto-register service worker for push notifications and PWA
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((err) => {
+      console.warn("[SW] Registration failed:", err);
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <trpc.Provider client={trpcClient} queryClient={queryClient}>
     <QueryClientProvider client={queryClient}>

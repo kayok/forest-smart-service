@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Bell, BellOff, CheckCircle2, Info, AlertTriangle, Loader2, Mail } from "lucide-react";
+import PushNotificationToggle from "@/components/PushNotificationToggle";
 
 export default function Notifications() {
   const { t, language } = useI18n();
@@ -38,6 +39,7 @@ export default function Notifications() {
             {language === "th" ? "การแจ้งเตือนทั้งหมดของคุณ" : "All your notifications"}
           </p>
         </div>
+        <PushNotificationToggle />
       </div>
 
       {!notifications?.length ? (

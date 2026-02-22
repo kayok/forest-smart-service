@@ -95,6 +95,20 @@ export async function sendStatusChangeNotification(params: StatusChangeEmailPara
     relatedApplicationId: applicationId,
   });
 
+  // Send push notification to applicant for status change
+  try {
+    const { sendPushNotification } = await import("./webPush");
+    await sendPushNotification(userId, {
+      title: `คำขอ ${applicationNumber} - ${statusTh}`,
+      body: `สถานะคำขอของคุณเปลี่ยนเป็น "${statusTh}"${comments ? ` หมายเหตุ: ${comments}` : ""}`,
+      icon: "/favicon.ico",
+      url: `/my-applications/${applicationId}`,
+      tag: `status-${applicationId}-${newStatus}`,
+    });
+  } catch (e) {
+    console.warn("[StatusChange] Push notification failed:", e);
+  }
+
   // Send owner notification for important status changes
   const importantStatuses = ["submitted", "officer_approved", "governor_approved", "committee_approved", "rejected", "permit_issued"];
   if (importantStatuses.includes(newStatus)) {

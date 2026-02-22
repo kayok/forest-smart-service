@@ -1577,4 +1577,25 @@
 
 ### Delivery
 - [x] 12. Run all tests - 798 passed, 2 timeout (pre-existing inspection-audit)
-- [ ] 13. Save checkpoint and sync to GitHub
+- [x] 13. Save checkpoint and sync to GitHub
+
+## Phase 179: Fix Timeout Tests + Clean Seed Data + Push Notifications
+
+### Fix 1: Fix 2 remaining timeout tests
+- [x] 1. Investigate inspection-audit.test.ts timeout tests (workflow.getOfficers) — N+1 query issue
+- [x] 2. Optimized getOfficersForAssignment with single LEFT JOIN query (5000ms → 1389ms)
+
+### Fix 2: Clean up seed data
+- [x] 3. Removed 430 irrelevant test messages not tied to real applications
+- [x] 4. Removed 421 irrelevant notifications not tied to real applications
+- [x] 5. Created 99 realistic seed messages tied to 30 real applications
+
+### Feature: Real-time push notifications
+- [x] 6. Push notification infrastructure already existed (webPush.ts, pushSubscriptions table, VAPID)
+- [x] 7. Added push notification trigger on status change in sendStatusChangeNotification
+- [x] 8. Added PushNotificationToggle to Notifications page + auto-register SW in main.tsx
+- [x] 9. Wrote 19 tests for push notification system (all passed)
+
+### Delivery
+- [x] 10. All 820 tests passed (0 failed)
+- [ ] 11. Save checkpoint and sync to GitHub
