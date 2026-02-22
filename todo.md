@@ -1625,4 +1625,23 @@
 ### Testing & Delivery
 - [x] 10. 13 vitest tests for permission matrix (all passed)
 - [x] 11. All 833 tests passed (0 failed)
-- [ ] 12. Save checkpoint and sync to GitHub
+- [x] 12. Save checkpoint and sync to GitHub
+
+## Phase 182: Bulk Permission Templates
+
+### Backend
+- [x] 1. Created permission_templates table with name, nameTh, description, descriptionTh, tier, permissions JSON, isDefault, createdBy
+- [x] 2. Generated migration 0026_red_hardball.sql and applied via webdev_execute_sql
+- [x] 3. Added db helpers: createPermissionTemplate, getPermissionTemplates, getPermissionTemplateById, updatePermissionTemplate, deletePermissionTemplate, applyPermissionTemplate
+- [x] 4. Added 7 tRPC routes: list, getById, create, update, delete, apply, previewApply
+
+### Frontend
+- [x] 5. Added "เทมเพลตสิทธิ์" tab in PermissionMatrix page with full CRUD (list, create, edit, delete)
+- [x] 6. Added "ใช้เทมเพลต" button per role with confirmation dialog showing template details
+- [x] 7. Shows diff preview with granted/skipped counts after applying
+
+### Seed & Testing
+- [x] 8. Seeded 8 default templates: ผู้รับเรื่อง, ผู้ตรวจสอบเอกสาร, ผู้ตรวจสอบพื้นที่, ผู้อนุมัติ, ผู้ออกใบอนุญาต, เจ้าหน้าที่จังหวัด, Auditor, ผู้ดูแลระบบ
+- [x] 9. Wrote 13 vitest tests for template CRUD and apply logic (all passed)
+- [x] 10. All 846 tests passed (0 failed)
+- [ ] 11. Save checkpoint and sync to GitHub

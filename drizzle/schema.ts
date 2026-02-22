@@ -633,3 +633,21 @@ export const slaTracking = mysqlTable("sla_tracking", {
 
 export type InsertSlaConfig = typeof slaConfigs.$inferInsert;
 export type InsertSlaTracking = typeof slaTracking.$inferInsert;
+
+
+// ─── Permission Templates ───
+export const permissionTemplates = mysqlTable("permission_templates", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  nameTh: varchar("nameTh", { length: 200 }),
+  description: text("description"),
+  descriptionTh: text("descriptionTh"),
+  tier: varchar("tier", { length: 50 }),
+  permissions: json("permissions").notNull(), // string[] of permission codes
+  isDefault: boolean("isDefault").default(false).notNull(),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type InsertPermissionTemplate = typeof permissionTemplates.$inferInsert;

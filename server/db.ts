@@ -6,7 +6,7 @@ import {
   notificationPreferences, feedback, siteInspections, messages, applicationTemplates, cannedResponses,
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
   faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
-  documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments,
+  documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments, permissionTemplates,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
@@ -329,6 +329,82 @@ export async function getPermissionAuditLogs(limit = 200) {
     .where(sql`${auditLogs.resource} = 'role_permission'`)
     .orderBy(desc(auditLogs.createdAt))
     .limit(limit);
+}
+
+// ─── Permission Templates ───
+export async function getPermissionTemplates() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(permissionTemplates).orderBy(permissionTemplates.name);
+}
+
+export async function getPermissionTemplateById(id: number) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(permissionTemplates).where(eq(permissionTemplates.id, id)).limit(1);
+  return rows[0] || null;
+}
+
+export async function createPermissionTemplate(data: {
+  name: string; nameTh?: string; description?: string; descriptionTh?: string;
+  tier?: string; permissions: string[]; isDefault?: boolean; createdBy?: number;
+}) {
+  const db = await getDb(); if (!db) return null;
+  const [result] = await db.insert(permissionTemplates).values({
+    name: data.name, nameTh: data.nameTh, description: data.description,
+    descriptionTh: data.descriptionTh, tier: data.tier,
+    permissions: data.permissions, isDefault: data.isDefault ?? false,
+    createdBy: data.createdBy,
+  });
+  return { id: result.insertId };
+}
+
+export async function updatePermissionTemplate(id: number, data: {
+  name?: string; nameTh?: string; description?: string; descriptionTh?: string;
+  tier?: string; permissions?: string[]; isDefault?: boolean;
+}) {
+  const db = await getDb(); if (!db) return;
+  const updates: Record<string, any> = {};
+  if (data.name !== undefined) updates.name = data.name;
+  if (data.nameTh !== undefined) updates.nameTh = data.nameTh;
+  if (data.description !== undefined) updates.description = data.description;
+  if (data.descriptionTh !== undefined) updates.descriptionTh = data.descriptionTh;
+  if (data.tier !== undefined) updates.tier = data.tier;
+  if (data.permissions !== undefined) updates.permissions = data.permissions;
+  if (data.isDefault !== undefined) updates.isDefault = data.isDefault;
+  await db.update(permissionTemplates).set(updates).where(eq(permissionTemplates.id, id));
+}
+
+export async function deletePermissionTemplate(id: number) {
+  const db = await getDb(); if (!db) return;
+  await db.delete(permissionTemplates).where(eq(permissionTemplates.id, id));
+}
+
+export async function applyPermissionTemplate(roleId: string, templateId: number) {
+  const db = await getDb(); if (!db) return { added: 0, removed: 0 };
+  const template = await getPermissionTemplateById(templateId);
+  if (!template) throw new Error('Template not found');
+  const templatePerms = template.permissions as string[];
+  
+  // Get current permissions for this role
+  const currentPerms = await db.select().from(rolePermissions)
+    .where(eq(rolePermissions.roleId, roleId));
+  const currentCodes = new Set(currentPerms.map(p => p.permissionCode));
+  const targetCodes = new Set(templatePerms);
+  
+  // Determine what to add and remove
+  const toAdd = templatePerms.filter(c => !currentCodes.has(c));
+  const toRemove = currentPerms.filter(p => !targetCodes.has(p.permissionCode)).map(p => p.permissionCode);
+  
+  // Apply changes
+  for (const code of toAdd) {
+    await db.insert(rolePermissions).values({ roleId, permissionCode: code }).onDuplicateKeyUpdate({ set: { roleId } });
+  }
+  for (const code of toRemove) {
+    await db.delete(rolePermissions).where(
+      and(eq(rolePermissions.roleId, roleId), eq(rolePermissions.permissionCode, code))
+    );
+  }
+  
+  return { added: toAdd.length, removed: toRemove.length, toAdd, toRemove };
 }
 
 export async function getAuditLogsFiltered(filters: {

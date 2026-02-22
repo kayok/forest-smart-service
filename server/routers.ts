@@ -48,6 +48,8 @@ import {
   createRoleChangeRequest, getRoleChangeRequests, reviewRoleChangeRequest,
   getAllPermissions, getPermissionsByRole, getAllRolePermissions,
   grantPermission, revokePermission, checkUserPermission, getPermissionAuditLogs,
+  getPermissionTemplates, getPermissionTemplateById, createPermissionTemplate,
+  updatePermissionTemplate, deletePermissionTemplate, applyPermissionTemplate,
   getAllOrgUnits, getOrgUnitByCode, updateUserOrgUnit,
   updateLastActive, getOfficerOnlineStatus,
   addInspectionAttachment, getInspectionAttachments, deleteInspectionAttachment,
@@ -1281,6 +1283,84 @@ export const appRouter = router({
       limit: z.number().optional(),
     }).optional()).query(async ({ input }) => {
       return getPermissionAuditLogs(input?.limit ?? 200);
+    }),
+    // ─── Permission Templates ───
+    permissionTemplatesList: adminProcedure.query(async () => {
+      return getPermissionTemplates();
+    }),
+    permissionTemplateById: adminProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      return getPermissionTemplateById(input.id);
+    }),
+    createPermissionTemplate: adminProcedure.input(z.object({
+      name: z.string(), nameTh: z.string().optional(), description: z.string().optional(),
+      descriptionTh: z.string().optional(), tier: z.string().optional(),
+      permissions: z.array(z.string()), isDefault: z.boolean().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      const result = await createPermissionTemplate({ ...input, createdBy: ctx.user.id });
+      await createAuditLog({
+        userId: ctx.user.id, action: 'create', resource: 'permission_template',
+        resourceId: String(result?.id), details: `Created template: ${input.nameTh || input.name}`,
+      });
+      return result;
+    }),
+    updatePermissionTemplate: adminProcedure.input(z.object({
+      id: z.number(), name: z.string().optional(), nameTh: z.string().optional(),
+      description: z.string().optional(), descriptionTh: z.string().optional(),
+      tier: z.string().optional(), permissions: z.array(z.string()).optional(),
+      isDefault: z.boolean().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      const { id, ...data } = input;
+      await updatePermissionTemplate(id, data);
+      await createAuditLog({
+        userId: ctx.user.id, action: 'update', resource: 'permission_template',
+        resourceId: String(id), details: `Updated template: ${data.nameTh || data.name || id}`,
+      });
+      return { success: true };
+    }),
+    deletePermissionTemplate: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input, ctx }) => {
+      const template = await getPermissionTemplateById(input.id);
+      await deletePermissionTemplate(input.id);
+      await createAuditLog({
+        userId: ctx.user.id, action: 'delete', resource: 'permission_template',
+        resourceId: String(input.id), details: `Deleted template: ${template?.nameTh || template?.name || input.id}`,
+      });
+      return { success: true };
+    }),
+    applyPermissionTemplate: adminProcedure.input(z.object({
+      roleId: z.string(), templateId: z.number(),
+    })).mutation(async ({ input, ctx }) => {
+      const template = await getPermissionTemplateById(input.templateId);
+      const result = await applyPermissionTemplate(input.roleId, input.templateId);
+      // Log each added/removed permission
+      for (const code of result.toAdd || []) {
+        await createAuditLog({
+          userId: ctx.user.id, action: 'grant', resource: 'role_permission',
+          resourceId: `${input.roleId}:${code}`,
+          details: `Granted via template "${template?.nameTh || template?.name}"`,
+        });
+      }
+      for (const code of result.toRemove || []) {
+        await createAuditLog({
+          userId: ctx.user.id, action: 'revoke', resource: 'role_permission',
+          resourceId: `${input.roleId}:${code}`,
+          details: `Revoked via template "${template?.nameTh || template?.name}"`,
+        });
+      }
+      return { added: result.added, removed: result.removed };
+    }),
+    previewApplyTemplate: adminProcedure.input(z.object({
+      roleId: z.string(), templateId: z.number(),
+    })).query(async ({ input }) => {
+      const template = await getPermissionTemplateById(input.templateId);
+      if (!template) throw new TRPCError({ code: 'NOT_FOUND', message: 'Template not found' });
+      const templatePerms = template.permissions as string[];
+      const currentPerms = await getPermissionsByRole(input.roleId);
+      const currentCodes = new Set(currentPerms.map(p => p.permissionCode));
+      const targetCodes = new Set(templatePerms);
+      const toAdd = templatePerms.filter(c => !currentCodes.has(c));
+      const toRemove = currentPerms.filter(p => !targetCodes.has(p.permissionCode)).map(p => p.permissionCode);
+      const unchanged = templatePerms.filter(c => currentCodes.has(c));
+      return { toAdd, toRemove, unchanged, templateName: template.nameTh || template.name };
     }),
     // ─── Org Units ───
     orgUnits: adminProcedure.query(async () => {
