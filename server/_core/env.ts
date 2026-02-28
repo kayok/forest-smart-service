@@ -9,4 +9,12 @@ export const ENV = {
   forgeApiKey: process.env.BUILT_IN_FORGE_API_KEY ?? "",
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? "",
   vapidPrivateKey: process.env.VAPID_PRIVATE_KEY ?? "",
+  // ThaID (DOPA Digital ID) OAuth2/OIDC
+  thaidClientId: process.env.THAID_CLIENT_ID ?? "",
+  thaidClientSecret: process.env.THAID_CLIENT_SECRET ?? "",
+  thaidApiKey: process.env.THAID_API_KEY ?? "",
+  thaidWellKnownUrl: process.env.THAID_WELL_KNOWN_URL ?? "https://imauth.bora.dopa.go.th/.well-known/openid-configuration",
+  thaidRedirectUri: process.env.THAID_REDIRECT_URI ?? "",
+  thaidScope: process.env.THAID_SCOPE ?? "openid pid name",
+  thaidSimulationMode: process.env.THAID_SIMULATION_MODE ?? "true",
 };

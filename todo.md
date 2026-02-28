@@ -1789,3 +1789,25 @@
 - [x] 5. Context-aware: auto-detects current path and shows relevant help
 - [x] 6. 9 vitest tests passing (886 total)
 - [x] 7. Save checkpoint and sync to GitHub
+
+## Phase 191: ThaID Integration + Offline Mode
+
+### ThaID Digital ID Integration
+- [ ] 1. Research ThaID API documentation and OAuth flow
+- [ ] 2. Create ThaID OAuth backend endpoints (authorize, callback, verify)
+- [ ] 3. Store ThaID verification results in database
+- [ ] 4. Replace mock verification with real ThaID flow in VerificationPanel
+- [ ] 5. Add ThaID verification status badge on application detail
+
+### Offline Mode
+- [x] 6. Create Service Worker for offline caching (sw.js v2 with cache-first, network-first, stale-while-revalidate strategies)
+- [x] 7. Implement IndexedDB storage for draft forms (offlineStorage.ts with formDrafts, pendingSubmissions, cachedData stores)
+- [x] 8. Add offline detection and sync UI indicators (OfflineBanner, OfflineIndicator, DraftsBadge components)
+- [x] 9. Auto-sync drafts when connection is restored (syncPendingSubmissions, background sync via SW)
+- [x] 10. Add offline-capable form pages (ApplicationForm with IndexedDB auto-save, Save Draft button, Save & Submit Later when offline)
+- [x] 10b. SavedDrafts page for managing offline drafts and pending submissions
+- [x] 10c. Navigation integration (CloudOff icon in CitizenLayout nav)
+
+### Testing & Delivery
+- [x] 11. Write vitest tests for Offline features (73 tests in offline.test.ts)
+- [ ] 12. Save checkpoint and sync to GitHub

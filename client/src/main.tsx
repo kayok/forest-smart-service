@@ -52,12 +52,35 @@ const trpcClient = trpc.createClient({
   ],
 });
 
-// Auto-register service worker for push notifications and PWA
+// Auto-register service worker for push notifications and PWA + offline support
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch((err) => {
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      console.log("[SW] Registered successfully");
+
+      // Check for updates periodically (every 60 minutes)
+      setInterval(() => registration.update(), 60 * 60 * 1000);
+
+      // Listen for background sync messages from SW
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data?.type === "SYNC_PENDING_SUBMISSIONS") {
+          // Dispatch custom event for the app to handle
+          window.dispatchEvent(new CustomEvent("sw-sync-pending"));
+        }
+      });
+
+      // Register background sync if supported
+      if ("sync" in registration) {
+        window.addEventListener("online", () => {
+          (registration as any).sync.register("sync-pending-submissions").catch(() => {
+            // Background Sync not supported, will use online event fallback
+          });
+        });
+      }
+    } catch (err) {
       console.warn("[SW] Registration failed:", err);
-    });
+    }
   });
 }
 

@@ -86,6 +86,7 @@ import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllPro
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 import { generateApplicationPdf } from "./pdfGenerator";
 import { generatePromptPayPayload } from "./promptpay";
+import { verifyIdentity, generateAuthUrl, getIntegrationStatus, isSimulationMode } from "./thaid";
 
 // In-memory typing status store (auto-expires after 5 seconds)
 const typingStatus = new Map<string, { userId: number; userName: string; expiresAt: number }>();
@@ -545,10 +546,22 @@ export const appRouter = router({
       taxId: z.string().optional(),
       companyName: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
-      await new Promise(r => setTimeout(r, 1500));
-      const thaIdOk = input.citizenId.startsWith("1") || input.citizenId.startsWith("3");
+      // Use real ThaID integration (falls back to simulation if not configured)
+      const thaidResult = await verifyIdentity({
+        citizenId: input.citizenId,
+        fullName: input.fullName,
+      });
+      const thaIdOk = thaidResult.success;
+      const mode = isSimulationMode() ? "simulation" : "real";
       const results = {
-        thaID: { verified: thaIdOk, message: thaIdOk ? "ยืนยันตัวตนสำเร็จ" : "ไม่พบข้อมูล" },
+        thaID: {
+          verified: thaIdOk,
+          message: thaIdOk
+            ? `ยืนยันตัวตนสำเร็จ (${mode === "real" ? "ThaID จริง" : "จำลอง"})`
+            : thaidResult.error || "ไม่พบข้อมูล",
+          method: thaidResult.userInfo?.method || mode,
+          pid: thaidResult.userInfo?.pid,
+        },
         dbd: input.taxId ? { verified: true, message: "พบข้อมูลนิติบุคคล" } : null,
         court: { verified: true, hasCriminalRecord: false, hasForestryOffense: false, message: "ไม่พบประวัติคดี" },
         legalExecution: { verified: true, hasDebt: false, message: "ไม่พบข้อมูลบังคับคดี" },
@@ -560,9 +573,40 @@ export const appRouter = router({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
         action: "verify_qualification", resource: "application",
         resourceId: input.applicationId.toString(),
-        details: { overallPassed: results.overallPassed },
+        details: { overallPassed: results.overallPassed, thaidMode: mode },
       });
       return results;
+    }),
+  }),
+
+  // ─── ThaID Integration ───
+  thaid: router({
+    getStatus: publicProcedure.query(() => {
+      return getIntegrationStatus();
+    }),
+    getAuthUrl: protectedProcedure.input(z.object({
+      callbackUrl: z.string(),
+      applicationId: z.number().optional(),
+    })).mutation(async ({ input }) => {
+      const stateData = input.applicationId
+        ? JSON.stringify({ appId: input.applicationId })
+        : undefined;
+      return generateAuthUrl(input.callbackUrl, stateData);
+    }),
+    verifyIdentity: protectedProcedure.input(z.object({
+      citizenId: z.string(),
+      fullName: z.string(),
+      code: z.string().optional(),
+      redirectUri: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await verifyIdentity(input);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "thaid_verify", resource: "user",
+        resourceId: ctx.user.id.toString(),
+        details: { success: result.success, method: result.userInfo?.method },
+      });
+      return result;
     }),
   }),
 
@@ -2731,12 +2775,14 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => {
       const apps = await getApplicationsForBatchVerification(input.applicationIds);
       const results = [];
+      const mode = isSimulationMode() ? "simulation" : "real";
       for (const app of apps) {
-        await new Promise(r => setTimeout(r, 300));
         const citizenId = (app.formData as any)?.citizenId || "1234567890123";
-        const thaIdOk = citizenId.startsWith("1") || citizenId.startsWith("3");
+        const fullName = app.applicantName || "ผู้ยื่นคำขอ";
+        const thaidResult = await verifyIdentity({ citizenId, fullName });
+        const thaIdOk = thaidResult.success;
         const verificationResult = {
-          thaID: { verified: thaIdOk, message: thaIdOk ? "ยืนยันตัวตนสำเร็จ" : "ไม่พบข้อมูล" },
+          thaID: { verified: thaIdOk, message: thaIdOk ? `ยืนยันตัวตนสำเร็จ (${mode === "real" ? "ThaID จริง" : "จำลอง"})` : thaidResult.error || "ไม่พบข้อมูล" },
           court: { verified: true, hasCriminalRecord: false, hasForestryOffense: false, message: "ไม่พบประวัติคดี" },
           legalExecution: { verified: true, hasDebt: false, message: "ไม่พบข้อมูลบังคับคดี" },
           overallPassed: thaIdOk,

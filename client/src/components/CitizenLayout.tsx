@@ -21,7 +21,7 @@ import { useLocation } from "wouter";
 import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
   Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, HelpCircle, Star, MessageCircle, Bookmark,
-  Award, Calendar, MessageSquareWarning,
+  Award, Calendar, MessageSquareWarning, CloudOff,
 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { NotificationBell } from "./NotificationBell";
@@ -49,6 +49,7 @@ const citizenNavItems: NavItem[] = [
   { icon: Award, labelKey: "nav.digitalLicense", path: "/digital-license" },
   { icon: Calendar, labelKey: "nav.queueBooking", path: "/queue-booking" },
   { icon: MessageSquareWarning, labelKey: "nav.complaints", path: "/complaints" },
+  { icon: CloudOff, labelKey: "nav.savedDrafts", path: "/saved-drafts" },
 ];
 
 // FAQ is shown as icon-only in desktop nav, full label in mobile nav

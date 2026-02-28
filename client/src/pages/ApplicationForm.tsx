@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Building2, User, AlertCircle, Info, MapPin, Phone, Mail, Hash, Calendar, Briefcase, Shield, Bookmark } from "lucide-react";
+import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Building2, User, AlertCircle, Info, MapPin, Phone, Mail, Hash, Calendar, Briefcase, Shield, Bookmark, CloudOff } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ForestMapOverlay } from "@/components/ForestMapOverlay";
 import { AddressChainSelect } from "@/components/AddressChainSelect";
@@ -17,6 +17,7 @@ import { FormProgressIndicator } from "@/components/FormProgressIndicator";
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import type { ServiceType } from "../../../shared/services";
+import { useFormDraft, useOnlineStatus, usePendingSync } from "@/hooks/useOffline";
 
 type UploadedFile = {
   id?: number;
@@ -310,21 +311,42 @@ export default function ApplicationForm() {
     [serviceType, formData.applicantType, formData.proxyName]
   );
 
-  // ─── Auto-save Draft every 30 seconds ───
+  // ─── Auto-save Draft (localStorage + IndexedDB for offline) ───
   const DRAFT_KEY = `forest_app_draft_${serviceType}`;
   const [draftRestored, setDraftRestored] = useState(false);
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const isOnline = useOnlineStatus();
+  const { queueSubmission } = usePendingSync();
 
-  // Check for existing draft on mount
+  // IndexedDB-based draft saving via useFormDraft hook
+  const {
+    draftId: idbDraftId,
+    draft: idbDraft,
+    saving: idbSaving,
+    lastSaved: idbLastSaved,
+    saveFormDraft: idbSaveFormDraft,
+    saveNow: idbSaveNow,
+    removeDraft: idbRemoveDraft,
+  } = useFormDraft(serviceType);
+
+  // Check for existing draft on mount (localStorage + IndexedDB)
   useEffect(() => {
+    // Check IndexedDB draft first
+    if (idbDraft && idbDraft.formData && Object.keys(idbDraft.formData).length > 0) {
+      const age = Date.now() - idbDraft.updatedAt;
+      if (age < 7 * 24 * 60 * 60 * 1000) {
+        setShowDraftPrompt(true);
+        return;
+      }
+    }
+    // Fallback to localStorage
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.formData && parsed.timestamp) {
           const age = Date.now() - parsed.timestamp;
-          // Only show prompt if draft is less than 7 days old
           if (age < 7 * 24 * 60 * 60 * 1000) {
             setShowDraftPrompt(true);
           } else {
@@ -333,9 +355,18 @@ export default function ApplicationForm() {
         }
       }
     } catch { /* ignore parse errors */ }
-  }, [DRAFT_KEY]);
+  }, [DRAFT_KEY, idbDraft]);
 
   const restoreDraft = useCallback(() => {
+    // Prefer IndexedDB draft (more reliable offline)
+    if (idbDraft && idbDraft.formData && Object.keys(idbDraft.formData).length > 0) {
+      setFormData(prev => ({ ...prev, ...idbDraft.formData }));
+      setDraftRestored(true);
+      toast.success(isTh ? "กู้คืนแบบร่างแล้ว" : "Draft restored");
+      setShowDraftPrompt(false);
+      return;
+    }
+    // Fallback to localStorage
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
@@ -348,14 +379,15 @@ export default function ApplicationForm() {
       }
     } catch { /* ignore */ }
     setShowDraftPrompt(false);
-  }, [DRAFT_KEY, isTh]);
+  }, [DRAFT_KEY, isTh, idbDraft]);
 
   const dismissDraft = useCallback(() => {
     localStorage.removeItem(DRAFT_KEY);
+    idbRemoveDraft();
     setShowDraftPrompt(false);
-  }, [DRAFT_KEY]);
+  }, [DRAFT_KEY, idbRemoveDraft]);
 
-  // Auto-save every 30 seconds
+  // Auto-save every 30 seconds to both localStorage and IndexedDB
   useEffect(() => {
     const interval = setInterval(() => {
       try {
@@ -367,14 +399,17 @@ export default function ApplicationForm() {
         localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
         setLastSaved(new Date());
       } catch { /* localStorage full or unavailable */ }
+      // Also save to IndexedDB (works offline)
+      idbSaveFormDraft(formData, currentStep);
     }, 30000);
     return () => clearInterval(interval);
-  }, [formData, DRAFT_KEY, serviceType]);
+  }, [formData, DRAFT_KEY, serviceType, currentStep, idbSaveFormDraft]);
 
   // Clear draft on successful submission
   const clearDraft = useCallback(() => {
     localStorage.removeItem(DRAFT_KEY);
-  }, [DRAFT_KEY]);
+    idbRemoveDraft();
+  }, [DRAFT_KEY, idbRemoveDraft]);
 
   const createApp = trpc.application.create.useMutation({
     onSuccess: async (result) => {
@@ -697,14 +732,25 @@ export default function ApplicationForm() {
         </div>
       )}
 
-      {/* Auto-save indicator */}
-      {lastSaved && (
-        <div className="mb-2 text-right">
-          <span className="text-xs text-gray-400">
-            {isTh ? `บันทึกร่างอัตโนมัติเมื่อ ${lastSaved.toLocaleTimeString("th-TH")}` : `Auto-saved at ${lastSaved.toLocaleTimeString()}`}
+      {/* Auto-save indicator with offline status */}
+      <div className="mb-2 flex items-center justify-between">
+        {!isOnline && (
+          <span className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse" />
+            {isTh ? "ออฟไลน์ — ข้อมูลจะบันทึกลงเครื่อง" : "Offline — data saved locally"}
           </span>
-        </div>
-      )}
+        )}
+        <div className="flex-1" />
+        {(lastSaved || idbSaving) && (
+          <span className="text-xs text-gray-400">
+            {idbSaving
+              ? (isTh ? "กำลังบันทึก..." : "Saving...")
+              : lastSaved
+              ? (isTh ? `บันทึกร่างอัตโนมัติเมื่อ ${lastSaved.toLocaleTimeString("th-TH")}` : `Auto-saved at ${lastSaved.toLocaleTimeString()}`)
+              : null}
+          </span>
+        )}
+      </div>
 
       <div className="space-y-6">
         {/* ─── Applicant Info ─── */}
@@ -1526,22 +1572,48 @@ export default function ApplicationForm() {
           <Button variant="outline" onClick={() => setLocation("/apply")}>
             <ArrowLeft className="h-4 w-4 mr-2" /> {t("common.back")}
           </Button>
-          <Button variant="outline" onClick={() => setShowSaveTemplate(true)} className="border-emerald-300 text-emerald-700 hover:bg-emerald-50">
-            <Bookmark className="h-4 w-4 mr-2" />
-            {isTh ? "บันทึกเป็นแบบร่าง" : "Save as Template"}
-          </Button>
-          <Button onClick={handleSubmit} disabled={createApp.isPending}
-            className={hasAllRequiredDocs
-              ? "bg-gradient-to-r from-green-600 to-emerald-700 text-white px-8"
-              : "bg-gradient-to-r from-amber-500 to-amber-600 text-white px-8"
-            }>
-            {createApp.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            {createApp.isPending
-              ? t("common.loading")
-              : hasAllRequiredDocs
-                ? t("common.submit")
-                : (isTh ? "ยื่นคำขอ (เอกสารยังไม่ครบ)" : "Submit (Docs Incomplete)")}
-          </Button>
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="outline" onClick={() => {
+              idbSaveNow(formData, currentStep);
+              toast.success(isTh ? "บันทึกแบบร่างแล้ว" : "Draft saved");
+            }} className="border-amber-300 text-amber-700 hover:bg-amber-50">
+              <CloudOff className="h-4 w-4 mr-2" />
+              {isTh ? "บันทึกร่าง" : "Save Draft"}
+            </Button>
+            <Button variant="outline" onClick={() => setShowSaveTemplate(true)} className="border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+              <Bookmark className="h-4 w-4 mr-2" />
+              {isTh ? "บันทึกเป็นแบบร่าง" : "Save as Template"}
+            </Button>
+            {isOnline ? (
+              <Button onClick={handleSubmit} disabled={createApp.isPending}
+                className={hasAllRequiredDocs
+                  ? "bg-gradient-to-r from-green-600 to-emerald-700 text-white px-8"
+                  : "bg-gradient-to-r from-amber-500 to-amber-600 text-white px-8"
+                }>
+                {createApp.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                {createApp.isPending
+                  ? t("common.loading")
+                  : hasAllRequiredDocs
+                    ? t("common.submit")
+                    : (isTh ? "ยื่นคำขอ (เอกสารยังไม่ครบ)" : "Submit (Docs Incomplete)")}
+              </Button>
+            ) : (
+              <Button
+                onClick={async () => {
+                  await idbSaveNow(formData, currentStep);
+                  await queueSubmission(serviceType, formData);
+                  toast.success(isTh
+                    ? "บันทึกคำขอแล้ว จะส่งอัตโนมัติเมื่อกลับมาออนไลน์"
+                    : "Saved! Will submit automatically when back online");
+                  setLocation("/saved-drafts");
+                }}
+                className="bg-gradient-to-r from-amber-500 to-amber-600 text-white px-8"
+              >
+                <CloudOff className="h-4 w-4 mr-2" />
+                {isTh ? "บันทึกและส่งภายหลัง" : "Save & Submit Later"}
+              </Button>
+            )}
+          </div>
         </div>
         </div>
 

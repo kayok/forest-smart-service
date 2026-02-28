@@ -159,10 +159,10 @@ describe("Phase 130: Chat Fix, Drag & Drop, PWA", () => {
         path.join(__dirname, "../client/public/sw.js"),
         "utf-8"
       );
-      expect(content).toContain("CACHE_NAME");
+      expect(content).toContain("STATIC_CACHE");
       expect(content).toContain("caches.open");
       expect(content).toContain("PRECACHE_ASSETS");
-      expect(content).toContain("Network-first strategy");
+      expect(content).toContain("networkFirstNavigation");
     });
 
     it("Service worker handles push notifications", () => {

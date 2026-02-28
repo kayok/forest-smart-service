@@ -52,6 +52,8 @@ import PDPADashboard from "./pages/PDPADashboard";
 import Complaints from "./pages/Complaints";
 import QueueBooking from "./pages/QueueBooking";
 import DigitalLicense from "./pages/DigitalLicense";
+import SavedDrafts from "./pages/SavedDrafts";
+import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -113,6 +115,7 @@ function Router() {
       <Route path={"/queue-booking"}>{() => <CitizenRoute component={QueueBooking} />}</Route>
       <Route path={"/digital-license"}>{() => <CitizenRoute component={DigitalLicense} />}</Route>
       <Route path={"/complaints"}>{() => <CitizenRoute component={Complaints} />}</Route>
+      <Route path={"/saved-drafts"}>{() => <CitizenRoute component={SavedDrafts} />}</Route>
 
       {/* Officer Portal (requires officer/governor/committee/admin role) */}
       <Route path={"/officer"}>{() => <OfficerRoute component={OfficerPending} />}</Route>
@@ -157,6 +160,7 @@ function App() {
           <TooltipProvider>
             <Toaster />
             <Router />
+            <OfflineBanner />
           </TooltipProvider>
         </I18nProvider>
       </ThemeProvider>

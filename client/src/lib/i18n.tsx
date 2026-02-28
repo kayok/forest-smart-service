@@ -304,6 +304,7 @@ const translations: TranslationMap = {
   "nav.digitalLicense": { th: "ใบอนุญาตดิจิทัล", en: "Digital License" },
   "nav.queueBooking": { th: "จองคิวตรวจ", en: "Queue Booking" },
   "nav.complaints": { th: "ร้องเรียน/อุทธรณ์", en: "Complaints" },
+  "nav.savedDrafts": { th: "แบบร่างที่บันทึก", en: "Saved Drafts" },
   "nav.batchVerify": { th: "ตรวจสอบเอกสารแบบกลุ่ม", en: "Batch Verification" },
   "nav.officerPerformance": { th: "ผลงานเจ้าหน้าที่", en: "Officer Performance" },
   "nav.cannedResponses": { th: "ข้อความสำเร็จรูป", en: "Canned Responses" },
