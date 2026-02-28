@@ -3556,3 +3556,94 @@ export async function escalateVerification(id: number, escalatedTo: string) {
     escalatedTo,
   }).where(eq(externalVerifications.id, id));
 }
+
+
+// ─── Inspection Calendar Helpers ───
+
+export async function getInspectionsForCalendar(startDate: Date, endDate: Date, inspectorId?: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = [
+    gte(siteInspections.scheduledDate, startDate),
+    lte(siteInspections.scheduledDate, endDate),
+  ];
+  if (inspectorId) {
+    conditions.push(eq(siteInspections.inspectorId, inspectorId));
+  }
+  return db.select().from(siteInspections)
+    .where(and(...conditions))
+    .orderBy(asc(siteInspections.scheduledDate));
+}
+
+export async function getInspectorWorkloadSummary(startDate: Date, endDate: Date) {
+  const db = await getDb();
+  if (!db) return [];
+  const inspections = await db.select().from(siteInspections)
+    .where(and(
+      gte(siteInspections.scheduledDate, startDate),
+      lte(siteInspections.scheduledDate, endDate),
+    ));
+  
+  // Group by inspector
+  const workloadMap = new Map<number, {
+    inspectorId: number;
+    inspectorName: string;
+    total: number;
+    scheduled: number;
+    confirmed: number;
+    in_progress: number;
+    completed: number;
+    cancelled: number;
+    passed: number;
+    failed: number;
+  }>();
+  
+  for (const insp of inspections) {
+    if (!workloadMap.has(insp.inspectorId)) {
+      workloadMap.set(insp.inspectorId, {
+        inspectorId: insp.inspectorId,
+        inspectorName: insp.inspectorName || `Inspector #${insp.inspectorId}`,
+        total: 0, scheduled: 0, confirmed: 0, in_progress: 0, completed: 0, cancelled: 0,
+        passed: 0, failed: 0,
+      });
+    }
+    const w = workloadMap.get(insp.inspectorId)!;
+    w.total++;
+    if (insp.status === "scheduled") w.scheduled++;
+    if (insp.status === "confirmed") w.confirmed++;
+    if (insp.status === "in_progress") w.in_progress++;
+    if (insp.status === "completed") w.completed++;
+    if (insp.status === "cancelled") w.cancelled++;
+    if (insp.result === "passed") w.passed++;
+    if (insp.result === "failed") w.failed++;
+  }
+  
+  return Array.from(workloadMap.values()).sort((a, b) => b.total - a.total);
+}
+
+export async function getInspectionDaySummary(startDate: Date, endDate: Date) {
+  const db = await getDb();
+  if (!db) return [];
+  const inspections = await db.select().from(siteInspections)
+    .where(and(
+      gte(siteInspections.scheduledDate, startDate),
+      lte(siteInspections.scheduledDate, endDate),
+    ));
+  
+  // Group by date
+  const dayMap = new Map<string, { date: string; total: number; scheduled: number; completed: number; cancelled: number }>();
+  
+  for (const insp of inspections) {
+    const dateKey = new Date(insp.scheduledDate).toISOString().split("T")[0];
+    if (!dayMap.has(dateKey)) {
+      dayMap.set(dateKey, { date: dateKey, total: 0, scheduled: 0, completed: 0, cancelled: 0 });
+    }
+    const d = dayMap.get(dateKey)!;
+    d.total++;
+    if (insp.status === "completed") d.completed++;
+    else if (insp.status === "cancelled") d.cancelled++;
+    else d.scheduled++;
+  }
+  
+  return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+}

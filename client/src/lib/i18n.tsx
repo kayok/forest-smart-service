@@ -294,6 +294,7 @@ const translations: TranslationMap = {
   "nav.verificationStats": { th: "สถิติการตรวจเอกสาร", en: "Verification Statistics" },
   "nav.systemManagement": { th: "จัดการระบบ", en: "System Management" },
   "nav.inspections": { th: "นัดตรวจพื้นที่", en: "Site Inspections" },
+  "nav.inspectionCalendar": { th: "ปฏิทินตรวจพื้นที่", en: "Inspection Calendar" },
   "nav.myInspections": { th: "นัดหมายของฉัน", en: "My Inspections" },
   "nav.userManagement": { th: "จัดการผู้ใช้", en: "User Management" },
   "nav.rolePermissions": { th: "สิทธิ์และบทบาท", en: "Roles & Permissions" },

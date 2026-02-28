@@ -55,6 +55,7 @@ import DigitalLicense from "./pages/DigitalLicense";
 import SavedDrafts from "./pages/SavedDrafts";
 import ApiIntegrations from "./pages/ApiIntegrations";
 import VerificationDashboard from "./pages/VerificationDashboard";
+import InspectionCalendar from "./pages/InspectionCalendar";
 import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -137,6 +138,7 @@ function Router() {
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/inspections/report"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
+      <Route path={"/inspections/calendar"}>{() => <OfficerRoute component={InspectionCalendar} />}</Route>
       <Route path={"/officer/chat/:conversationKey"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/chat"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/announcements"}>{() => <OfficerRoute component={Announcements} />}</Route>

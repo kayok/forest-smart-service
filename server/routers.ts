@@ -81,6 +81,7 @@ import {
   updateVerificationGate, initializeVerificationGates, checkGateStatus, canProgressToOfficerApproved,
   getVerificationDashboardStats, getVerificationTrend, getVerificationRecords,
   getOverdueVerifications, escalateVerification,
+  getInspectionsForCalendar, getInspectorWorkloadSummary, getInspectionDaySummary,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2035,6 +2036,29 @@ export const appRouter = router({
         details: { attachmentId: input.id },
       });
       return { success: true };
+    }),
+
+    // ─── Calendar View ───
+    calendar: protectedProcedure.input(z.object({
+      startDate: z.date(),
+      endDate: z.date(),
+      inspectorId: z.number().optional(),
+    })).query(async ({ input }) => {
+      return getInspectionsForCalendar(input.startDate, input.endDate, input.inspectorId);
+    }),
+
+    inspectorWorkload: protectedProcedure.input(z.object({
+      startDate: z.date(),
+      endDate: z.date(),
+    })).query(async ({ input }) => {
+      return getInspectorWorkloadSummary(input.startDate, input.endDate);
+    }),
+
+    daySummary: protectedProcedure.input(z.object({
+      startDate: z.date(),
+      endDate: z.date(),
+    })).query(async ({ input }) => {
+      return getInspectionDaySummary(input.startDate, input.endDate);
     }),
   }),
 

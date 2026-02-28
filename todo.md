@@ -1902,4 +1902,27 @@
 ### Testing & Delivery
 - [x] 18. Write vitest tests (45 tests in phase195-features.test.ts)
 - [x] 19. All 1,112 tests passing across 52 test files
-- [ ] 20. Save checkpoint and sync to GitHub
+- [x] 20. Save checkpoint and sync to GitHub (version: 1fbd867f)
+
+## Phase 196: Inspection Calendar View (ปฏิทินตรวจสอบพื้นที่)
+
+### Backend
+- [x] 1. Create tRPC procedure for fetching inspections by date range (calendar data)
+- [x] 2. Create tRPC procedure for inspector workload summary
+
+### Calendar UI
+- [x] 3. Build InspectionCalendar page with monthly calendar grid
+- [x] 4. Add weekly and daily views with time slots
+- [x] 5. Show inspection events with color coding by status (scheduled/in_progress/completed/cancelled)
+- [x] 6. Click event to view inspection details (popup/dialog)
+- [ ] 7. Quick-create inspection from calendar (click empty date) — deferred to future phase
+- [x] 8. Inspector filter and status filter
+- [x] 9. Today button and month/week/day navigation
+
+### Integration
+- [x] 10. Add route /inspections/calendar and navigation link
+- [x] 11. Link from FieldInspectionPanel to calendar view
+
+### Testing & Delivery
+- [x] 12. Write vitest tests for calendar features (35 tests passing)
+- [x] 13. Save checkpoint and sync to GitHub
