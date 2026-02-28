@@ -34,7 +34,7 @@ import {
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
   ChevronRight, ChevronDown, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
-  TrendingUp, CalendarClock, ShieldAlert, FileCheck, MessageSquareWarning,
+  TrendingUp, CalendarClock, ShieldAlert, FileCheck, MessageSquareWarning, Plug,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -113,6 +113,7 @@ const menuGroups: MenuGroup[] = [
       { icon: FileText, labelKey: "nav.auditLog", path: "/admin/audit-log", roles: AUDIT_ROLES },
       { icon: ShieldAlert, labelKey: "nav.securityAudit", path: "/admin/security-audit", roles: AUDIT_ROLES },
       { icon: Bot, labelKey: "nav.faqManagement", path: "/admin/faq", roles: USER_MANAGEMENT_ROLES },
+      { icon: Plug, labelKey: "nav.apiIntegrations", path: "/admin/api-integrations", roles: USER_MANAGEMENT_ROLES },
     ],
   },
 ];

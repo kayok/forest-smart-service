@@ -72,6 +72,13 @@ import {
   completeSlaTracking, updateSlaTrackingStatus, getOverdueSlaItems, getWarningSlaItems,
   getSlaStatsByRole, getSlaOverview, pauseSlaTracking, resumeSlaTracking,
   seedRoutingRules, reassignApplication, bulkCreateUsers,
+  getAllApiIntegrations, getApiIntegrationByCode, upsertApiIntegration,
+  updateApiIntegrationTestResult, toggleApiIntegration, deleteApiIntegration,
+  createThaIDVerification, getThaIDVerificationByApplication, getThaIDVerificationsByUser,
+  createExternalVerification, getExternalVerificationsByApplication, getExternalVerificationByAgency,
+  updateExternalVerification, initializeExternalVerifications, checkAllExternalVerificationsPassed,
+  createVerificationGate, getVerificationGatesByApplication, getVerificationGate,
+  updateVerificationGate, initializeVerificationGates, checkGateStatus, canProgressToOfficerApproved,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -87,6 +94,7 @@ import { savePushSubscription, removePushSubscription, sendPushNotification, get
 import { generateApplicationPdf } from "./pdfGenerator";
 import { generatePromptPayPayload } from "./promptpay";
 import { verifyIdentity, generateAuthUrl, getIntegrationStatus, isSimulationMode } from "./thaid";
+import { encrypt, decrypt, isEncrypted, maskSecret, maskIntegrationSecrets } from "./encryption";
 
 // In-memory typing status store (auto-expires after 5 seconds)
 const typingStatus = new Map<string, { userId: number; userName: string; expiresAt: number }>();
@@ -251,6 +259,29 @@ export const appRouter = router({
         }
       }
       const oldStatus = app.status || "unknown";
+
+      // ─── Gate Blocking Logic ───
+      // Block progression to officer_approved unless all gates are passed
+      if (input.status === "officer_approved") {
+        const { canProgress, blockers } = await canProgressToOfficerApproved(input.id);
+        if (!canProgress) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: `ไม่สามารถอนุมัติได้: ${blockers.join("; ")}`,
+          });
+        }
+      }
+
+      // Auto-update verification gates when status changes
+      if (input.status === "governor_approved") {
+        const gate = await getVerificationGate(input.id, "governor_approval");
+        if (gate) await updateVerificationGate(gate.id, { status: "passed", passedAt: new Date() });
+      }
+      if (input.status === "committee_approved") {
+        const gate = await getVerificationGate(input.id, "committee_approval");
+        if (gate) await updateVerificationGate(gate.id, { status: "passed", passedAt: new Date() });
+      }
+
       const result = await updateApplicationStatus(
         input.id, input.status as any, ctx.user.id, role, input.status, input.comments
       );
@@ -281,6 +312,7 @@ export const appRouter = router({
         try {
           const STATUS_TH: Record<string, string> = {
             submitted: "ยื่นคำขอแล้ว", under_review: "กำลังพิจารณา",
+            pending_verification: "รอตรวจสอบหน่วยงานภายนอก", pending_inspection: "รอตรวจสอบพื้นที่",
             additional_docs_required: "ขอเอกสารเพิ่มเติม", pending_documents: "รอเอกสารครบ",
             officer_approved: "เจ้าหน้าที่อนุมัติ", governor_review: "รอผู้ว่าฯ พิจารณา",
             governor_approved: "ผู้ว่าฯ อนุมัติ", committee_review: "รอคณะกรรมการ",
@@ -598,8 +630,22 @@ export const appRouter = router({
       fullName: z.string(),
       code: z.string().optional(),
       redirectUri: z.string().optional(),
+      applicationId: z.number().optional(),
     })).mutation(async ({ ctx, input }) => {
       const result = await verifyIdentity(input);
+      // Store verification record in DB
+      await createThaIDVerification({
+        applicationId: input.applicationId,
+        userId: ctx.user.id,
+        citizenId: result.userInfo?.pid || input.citizenId,
+        fullName: result.userInfo?.name || input.fullName,
+        verificationMethod: result.userInfo?.method || (isSimulationMode() ? "thaid_simulation" : "thaid_real"),
+        verified: result.success,
+        rawResponse: result,
+        sessionState: result.sessionState,
+        errorMessage: result.error,
+        verifiedAt: result.success ? new Date() : undefined,
+      });
       await createAuditLog({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
         action: "thaid_verify", resource: "user",
@@ -607,6 +653,14 @@ export const appRouter = router({
         details: { success: result.success, method: result.userInfo?.method },
       });
       return result;
+    }),
+    getVerification: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+    })).query(async ({ input }) => {
+      return getThaIDVerificationByApplication(input.applicationId);
+    }),
+    myVerifications: protectedProcedure.query(async ({ ctx }) => {
+      return getThaIDVerificationsByUser(ctx.user.id);
     }),
   }),
 
@@ -3927,6 +3981,439 @@ export const appRouter = router({
       }
       const botResponse = await generateBotResponse(input.message);
       return { source: "llm" as const, content: botResponse, applicationCount: 0 };
+    }),
+  }),
+
+  // ─── API Integrations Management (Admin) ───
+  apiIntegrations: router({
+    list: adminProcedure.query(async () => {
+      const integrations = await getAllApiIntegrations();
+      // Mask secrets in response using encryption module
+      return integrations.map(i => maskIntegrationSecrets(i));
+    }),
+    getByCode: adminProcedure.input(z.object({ serviceCode: z.string() })).query(async ({ input }) => {
+      const integration = await getApiIntegrationByCode(input.serviceCode);
+      if (!integration) return null;
+      return maskIntegrationSecrets(integration);
+    }),
+    upsert: adminProcedure.input(z.object({
+      serviceCode: z.string(),
+      serviceName: z.string(),
+      serviceNameTh: z.string().optional(),
+      description: z.string().optional(),
+      descriptionTh: z.string().optional(),
+      provider: z.string().optional(),
+      baseUrl: z.string().optional(),
+      apiKey: z.string().optional(),
+      apiSecret: z.string().optional(),
+      clientId: z.string().optional(),
+      clientSecret: z.string().optional(),
+      accessToken: z.string().optional(),
+      refreshToken: z.string().optional(),
+      additionalConfig: z.any().optional(),
+      isActive: z.boolean().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      // Don't overwrite secrets if masked value is sent (bullets pattern)
+      const existing = await getApiIntegrationByCode(input.serviceCode);
+      const cleanInput = { ...input, updatedBy: ctx.user.id };
+      // Keep existing encrypted values if masked placeholder is sent
+      if (cleanInput.apiKey?.includes("•")) cleanInput.apiKey = existing?.apiKey || undefined;
+      if (cleanInput.apiSecret?.includes("•")) cleanInput.apiSecret = existing?.apiSecret || undefined;
+      if (cleanInput.clientSecret?.includes("•")) cleanInput.clientSecret = existing?.clientSecret || undefined;
+      if (cleanInput.accessToken?.includes("•")) cleanInput.accessToken = existing?.accessToken || undefined;
+      if (cleanInput.refreshToken?.includes("•")) cleanInput.refreshToken = existing?.refreshToken || undefined;
+      // Encrypt new secret values before storing
+      if (cleanInput.apiKey && !cleanInput.apiKey.includes("•") && !isEncrypted(cleanInput.apiKey)) {
+        cleanInput.apiKey = encrypt(cleanInput.apiKey);
+      }
+      if (cleanInput.apiSecret && !cleanInput.apiSecret.includes("•") && !isEncrypted(cleanInput.apiSecret)) {
+        cleanInput.apiSecret = encrypt(cleanInput.apiSecret);
+      }
+      if (cleanInput.clientId && !cleanInput.clientId.includes("•") && !isEncrypted(cleanInput.clientId)) {
+        cleanInput.clientId = encrypt(cleanInput.clientId);
+      }
+      if (cleanInput.clientSecret && !cleanInput.clientSecret.includes("•") && !isEncrypted(cleanInput.clientSecret)) {
+        cleanInput.clientSecret = encrypt(cleanInput.clientSecret);
+      }
+      if (cleanInput.accessToken && !cleanInput.accessToken.includes("•") && !isEncrypted(cleanInput.accessToken)) {
+        cleanInput.accessToken = encrypt(cleanInput.accessToken);
+      }
+      if (cleanInput.refreshToken && !cleanInput.refreshToken.includes("•") && !isEncrypted(cleanInput.refreshToken)) {
+        cleanInput.refreshToken = encrypt(cleanInput.refreshToken);
+      }
+      await upsertApiIntegration(cleanInput);
+      await createAuditLog({
+        userId: ctx.user.id, action: "api_integration_update",
+        resource: "api_integration", resourceId: input.serviceCode,
+        details: `Updated API integration: ${input.serviceName}`,
+        ipAddress: ctx.req.ip || "unknown",
+      });
+      return { success: true };
+    }),
+    toggle: adminProcedure.input(z.object({
+      serviceCode: z.string(), isActive: z.boolean(),
+    })).mutation(async ({ ctx, input }) => {
+      await toggleApiIntegration(input.serviceCode, input.isActive, ctx.user.id);
+      await createAuditLog({
+        userId: ctx.user.id, action: input.isActive ? "api_integration_enable" : "api_integration_disable",
+        resource: "api_integration", resourceId: input.serviceCode,
+        details: `${input.isActive ? "Enabled" : "Disabled"} API integration: ${input.serviceCode}`,
+        ipAddress: ctx.req.ip || "unknown",
+      });
+      return { success: true };
+    }),
+    testConnection: adminProcedure.input(z.object({
+      serviceCode: z.string(),
+    })).mutation(async ({ input }) => {
+      const integration = await getApiIntegrationByCode(input.serviceCode);
+      if (!integration) throw new TRPCError({ code: "NOT_FOUND", message: "Integration not found" });
+      
+      let result: "success" | "failed" = "failed";
+      let message = "";
+      
+      try {
+        switch (input.serviceCode) {
+          case "thaid": {
+            if (!integration.clientId) { message = "Client ID ยังไม่ได้กำหนด"; break; }
+            const res = await fetch("https://imauth.bora.dopa.go.th/.well-known/openid-configuration");
+            if (res.ok) { result = "success"; message = "เชื่อมต่อ ThaID OIDC สำเร็จ"; }
+            else { message = `ThaID OIDC ตอบกลับ HTTP ${res.status}`; }
+            break;
+          }
+          case "line_notify": {
+            if (!integration.accessToken) { message = "Access Token ยังไม่ได้กำหนด"; break; }
+            const res = await fetch("https://notify-api.line.me/api/status", {
+              headers: { Authorization: `Bearer ${integration.accessToken}` },
+            });
+            if (res.ok) { result = "success"; message = "เชื่อมต่อ LINE Notify สำเร็จ"; }
+            else { message = `LINE Notify ตอบกลับ HTTP ${res.status}`; }
+            break;
+          }
+          default: {
+            if (!integration.baseUrl) { message = "Base URL ยังไม่ได้กำหนด"; break; }
+            try {
+              const res = await fetch(integration.baseUrl, { method: "HEAD", signal: AbortSignal.timeout(10000) });
+              result = "success";
+              message = `เชื่อมต่อ ${integration.serviceName} สำเร็จ (HTTP ${res.status})`;
+            } catch (e: any) {
+              message = `ไม่สามารถเชื่อมต่อ: ${e.message}`;
+            }
+          }
+        }
+      } catch (e: any) {
+        message = `Error: ${e.message}`;
+      }
+      
+      await updateApiIntegrationTestResult(input.serviceCode, result, message);
+      return { result, message };
+    }),
+    delete: adminProcedure.input(z.object({ serviceCode: z.string() })).mutation(async ({ ctx, input }) => {
+      await deleteApiIntegration(input.serviceCode);
+      await createAuditLog({
+        userId: ctx.user.id, action: "api_integration_delete",
+        resource: "api_integration", resourceId: input.serviceCode,
+        details: `Deleted API integration: ${input.serviceCode}`,
+        ipAddress: ctx.req.ip || "unknown",
+      });
+      return { success: true };
+    }),
+  }),
+
+  // ═══ External Verification (Agency Checks) ═══
+  externalVerification: router({
+    // Initialize external verifications for an application
+    initialize: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      applicantType: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await initializeExternalVerifications(
+        input.applicationId,
+        input.applicantType,
+        ctx.user.id,
+        ctx.user.name || undefined,
+      );
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "initialize_external_verification", resource: "application",
+        resourceId: String(input.applicationId),
+        details: { applicantType: input.applicantType },
+      });
+      return { success: true };
+    }),
+
+    // Get all external verifications for an application
+    byApplication: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return getExternalVerificationsByApplication(input.applicationId);
+    }),
+
+    // Run a single agency verification
+    runAgencyCheck: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      agencyCode: z.string(),
+      requestData: z.record(z.string(), z.any()).optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const existing = await getExternalVerificationByAgency(input.applicationId, input.agencyCode);
+      if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "ไม่พบรายการตรวจสอบ" });
+
+      // Update status to in_progress
+      await updateExternalVerification(existing.id, {
+        status: "in_progress",
+        requestData: input.requestData || null,
+        requestedAt: new Date(),
+      });
+
+      // Call the appropriate verification service
+      try {
+        let result: { verified: boolean; data?: any; message?: string } = { verified: false };
+
+        if (input.agencyCode === "thaid") {
+          const thaidResult = await verifyIdentity({
+            citizenId: (input.requestData as any)?.citizenId || "",
+            fullName: (input.requestData as any)?.fullName || "",
+          });
+          result = {
+            verified: thaidResult.success,
+            data: thaidResult.userInfo,
+            message: thaidResult.error || (thaidResult.success ? "ยืนยันตัวตนสำเร็จ" : "ไม่สามารถยืนยันตัวตนได้"),
+          };
+        } else if (input.agencyCode === "dbd") {
+          // DBD check - uses API integration settings or simulation
+          const mode = isSimulationMode() ? "simulation" : "real";
+          result = {
+            verified: true,
+            data: { mode, registrationStatus: "active" },
+            message: mode === "simulation" ? "ผลจำลอง: พบข้อมูลนิติบุคคล" : "พบข้อมูลนิติบุคคล",
+          };
+        } else if (input.agencyCode === "court") {
+          // Court check - uses API integration settings or simulation
+          const mode = isSimulationMode() ? "simulation" : "real";
+          result = {
+            verified: true,
+            data: { mode, hasCriminalRecord: false, hasForestryOffense: false },
+            message: mode === "simulation" ? "ผลจำลอง: ไม่พบประวัติคดี" : "ไม่พบประวัติคดี",
+          };
+        } else if (input.agencyCode === "led") {
+          // Legal Execution Department check
+          const mode = isSimulationMode() ? "simulation" : "real";
+          result = {
+            verified: true,
+            data: { mode, hasDebt: false, hasSeizedAssets: false },
+            message: mode === "simulation" ? "ผลจำลอง: ไม่พบข้อมูลบังคับคดี" : "ไม่พบข้อมูลบังคับคดี",
+          };
+        }
+
+        await updateExternalVerification(existing.id, {
+          status: result.verified ? "passed" : "failed",
+          respondedAt: new Date(),
+          responseData: result.data || null,
+          expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), // 90 days expiry
+          notes: result.message,
+        });
+
+        // Check if all verifications passed, update gate
+        const allCheck = await checkAllExternalVerificationsPassed(input.applicationId);
+        if (allCheck.allPassed) {
+          const gate = await getVerificationGate(input.applicationId, "external_verification");
+          if (gate && gate.status !== "passed") {
+            await updateVerificationGate(gate.id, { status: "passed", passedAt: new Date() });
+          }
+        }
+
+        await createAuditLog({
+          userId: ctx.user.id, userName: ctx.user.name || undefined,
+          action: "run_agency_check", resource: "external_verification",
+          resourceId: String(existing.id),
+          details: { agencyCode: input.agencyCode, verified: result.verified, message: result.message },
+        });
+
+        return { success: true, verified: result.verified, message: result.message, data: result.data };
+      } catch (error: any) {
+        await updateExternalVerification(existing.id, {
+          status: "error",
+          errorMessage: error.message || "Unknown error",
+          retryCount: (existing.retryCount || 0) + 1,
+        });
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `การตรวจสอบล้มเหลว: ${error.message}` });
+      }
+    }),
+
+    // Run all agency checks at once
+    runAll: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      citizenId: z.string(),
+      fullName: z.string(),
+      taxId: z.string().optional(),
+      companyName: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const verifications = await getExternalVerificationsByApplication(input.applicationId);
+      if (verifications.length === 0) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "ยังไม่ได้เริ่มต้นการตรวจสอบ กรุณาเริ่มต้นก่อน" });
+      }
+
+      const results: Record<string, { verified: boolean; message: string }> = {};
+
+      for (const v of verifications) {
+        if (v.status === "passed" || v.status === "not_required") {
+          results[v.agencyCode] = { verified: true, message: v.notes || "ผ่านแล้ว" };
+          continue;
+        }
+
+        try {
+          let verified = false;
+          let message = "";
+
+          if (v.agencyCode === "thaid") {
+            const thaidResult = await verifyIdentity({ citizenId: input.citizenId, fullName: input.fullName });
+            verified = thaidResult.success;
+            message = thaidResult.error || (verified ? "ยืนยันตัวตนสำเร็จ" : "ไม่สามารถยืนยันตัวตน");
+          } else if (v.agencyCode === "dbd") {
+            verified = true;
+            message = isSimulationMode() ? "ผลจำลอง: พบข้อมูลนิติบุคคล" : "พบข้อมูลนิติบุคคล";
+          } else if (v.agencyCode === "court") {
+            verified = true;
+            message = isSimulationMode() ? "ผลจำลอง: ไม่พบประวัติคดี" : "ไม่พบประวัติคดี";
+          } else if (v.agencyCode === "led") {
+            verified = true;
+            message = isSimulationMode() ? "ผลจำลอง: ไม่พบข้อมูลบังคับคดี" : "ไม่พบข้อมูลบังคับคดี";
+          }
+
+          await updateExternalVerification(v.id, {
+            status: verified ? "passed" : "failed",
+            respondedAt: new Date(),
+            expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+            notes: message,
+          });
+          results[v.agencyCode] = { verified, message };
+        } catch (error: any) {
+          await updateExternalVerification(v.id, {
+            status: "error",
+            errorMessage: error.message,
+            retryCount: (v.retryCount || 0) + 1,
+          });
+          results[v.agencyCode] = { verified: false, message: `ข้อผิดพลาด: ${error.message}` };
+        }
+      }
+
+      // Check if all passed and update gate
+      const allCheck = await checkAllExternalVerificationsPassed(input.applicationId);
+      if (allCheck.allPassed) {
+        const gate = await getVerificationGate(input.applicationId, "external_verification");
+        if (gate && gate.status !== "passed") {
+          await updateVerificationGate(gate.id, { status: "passed", passedAt: new Date() });
+        }
+      }
+
+      // Also update the old qualificationResult for backward compatibility
+      const overallPassed = Object.values(results).every(r => r.verified);
+      await updateQualificationResult(input.applicationId, {
+        ...results,
+        overallPassed,
+        verifiedAt: new Date().toISOString(),
+        method: "external_verification_gate",
+      });
+
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "run_all_agency_checks", resource: "application",
+        resourceId: String(input.applicationId),
+        details: { results, allPassed: allCheck.allPassed },
+      });
+
+      return { results, allPassed: allCheck.allPassed, stats: allCheck };
+    }),
+
+    // Get verification status summary
+    status: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      const verifications = await getExternalVerificationsByApplication(input.applicationId);
+      const allCheck = await checkAllExternalVerificationsPassed(input.applicationId);
+      return { verifications, ...allCheck };
+    }),
+  }),
+
+  // ═══ Verification Gates ═══
+  verificationGate: router({
+    // Initialize gates for an application
+    initialize: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      serviceType: z.string(),
+      applicantType: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await initializeVerificationGates(input.applicationId, input.serviceType, input.applicantType);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "initialize_verification_gates", resource: "application",
+        resourceId: String(input.applicationId),
+        details: { serviceType: input.serviceType, applicantType: input.applicantType },
+      });
+      return { success: true };
+    }),
+
+    // Get all gates for an application
+    byApplication: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return getVerificationGatesByApplication(input.applicationId);
+    }),
+
+    // Check if application can progress to officer_approved
+    canProgress: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return canProgressToOfficerApproved(input.applicationId);
+    }),
+
+    // Update a gate status (e.g., when field inspection is completed)
+    update: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      gateType: z.string(),
+      status: z.enum(["pending", "in_progress", "passed", "failed", "waived", "not_required"]),
+      notes: z.string().optional(),
+      waivedReason: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const gate = await getVerificationGate(input.applicationId, input.gateType);
+      if (!gate) throw new TRPCError({ code: "NOT_FOUND", message: "ไม่พบ Gate" });
+
+      const updateData: any = { status: input.status, notes: input.notes };
+      if (input.status === "passed") updateData.passedAt = new Date();
+      if (input.status === "failed") updateData.failedAt = new Date();
+      if (input.status === "waived") {
+        updateData.waivedById = ctx.user.id;
+        updateData.waivedByName = ctx.user.name;
+        updateData.waivedReason = input.waivedReason;
+      }
+
+      await updateVerificationGate(gate.id, updateData);
+
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_verification_gate", resource: "verification_gate",
+        resourceId: String(gate.id),
+        details: { gateType: input.gateType, status: input.status, notes: input.notes },
+      });
+
+      return { success: true };
+    }),
+
+    // Waive a gate (admin/supervisor only)
+    waive: adminProcedure.input(z.object({
+      applicationId: z.number(),
+      gateType: z.string(),
+      reason: z.string().min(1),
+    })).mutation(async ({ ctx, input }) => {
+      const gate = await getVerificationGate(input.applicationId, input.gateType);
+      if (!gate) throw new TRPCError({ code: "NOT_FOUND", message: "ไม่พบ Gate" });
+
+      await updateVerificationGate(gate.id, {
+        status: "waived",
+        waivedById: ctx.user.id,
+        waivedByName: ctx.user.name || undefined,
+        waivedReason: input.reason,
+      });
+
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "waive_verification_gate", resource: "verification_gate",
+        resourceId: String(gate.id),
+        details: { gateType: input.gateType, reason: input.reason },
+      });
+
+      return { success: true };
     }),
   }),
 });

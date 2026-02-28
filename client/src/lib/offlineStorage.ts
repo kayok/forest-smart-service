@@ -6,13 +6,14 @@
  */
 
 const DB_NAME = "forest-smart-service-offline";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 // Store names
 const STORES = {
   FORM_DRAFTS: "formDrafts",
   PENDING_SUBMISSIONS: "pendingSubmissions",
   CACHED_DATA: "cachedData",
+  ATTACHMENTS: "attachments",
 } as const;
 
 export interface FormDraft {
@@ -40,6 +41,18 @@ export interface CachedItem {
   key: string;
   data: any;
   expiresAt: number;
+}
+
+export interface OfflineAttachment {
+  id: string;               // unique attachment ID
+  draftId: string;           // linked to FormDraft or PendingSubmission
+  fileName: string;
+  mimeType: string;
+  size: number;
+  blob: Blob;                // actual file data
+  createdAt: number;
+  synced: boolean;
+  syncedUrl?: string;        // S3 URL after upload
 }
 
 // ─── Database Initialization ───
@@ -71,6 +84,13 @@ function openDB(): Promise<IDBDatabase> {
       // Cached data store
       if (!db.objectStoreNames.contains(STORES.CACHED_DATA)) {
         db.createObjectStore(STORES.CACHED_DATA, { keyPath: "key" });
+      }
+
+      // Attachments store (v2)
+      if (!db.objectStoreNames.contains(STORES.ATTACHMENTS)) {
+        const attachStore = db.createObjectStore(STORES.ATTACHMENTS, { keyPath: "id" });
+        attachStore.createIndex("draftId", "draftId", { unique: false });
+        attachStore.createIndex("synced", "synced", { unique: false });
       }
     };
   });
@@ -260,6 +280,21 @@ export async function syncPendingSubmissions(
     }
   }
   
+  // Notify Service Worker of sync result for push notification
+  if (synced > 0 || failed > 0) {
+    try {
+      const reg = await navigator.serviceWorker?.ready;
+      reg?.active?.postMessage({
+        type: "SYNC_RESULT",
+        success: synced,
+        failed,
+        total: toSync.length,
+      });
+    } catch {
+      // SW not available, skip
+    }
+  }
+
   return { synced, failed };
 }
 
@@ -269,13 +304,112 @@ export async function getStorageStats(): Promise<{
   drafts: number;
   pending: number;
   cached: number;
+  attachments: number;
+  attachmentSizeBytes: number;
 }> {
   const drafts = await getAllDrafts();
   const pending = await getAllPendingSubmissions();
   const cached = await getAllFromStore(STORES.CACHED_DATA);
+  const attachments = await getAllAttachments();
+  const unsyncedAttachments = attachments.filter(a => !a.synced);
+  const totalSize = unsyncedAttachments.reduce((sum, a) => sum + a.size, 0);
   return {
     drafts: drafts.length,
     pending: pending.filter(s => s.status !== "synced").length,
     cached: cached.length,
+    attachments: unsyncedAttachments.length,
+    attachmentSizeBytes: totalSize,
+  };
+}
+
+// ─── Offline Attachment Storage ───
+
+export async function saveAttachment(attachment: OfflineAttachment): Promise<void> {
+  await putToStore(STORES.ATTACHMENTS, attachment);
+}
+
+export async function getAttachment(id: string): Promise<OfflineAttachment | undefined> {
+  return getFromStore<OfflineAttachment>(STORES.ATTACHMENTS, id);
+}
+
+export async function getAttachmentsByDraftId(draftId: string): Promise<OfflineAttachment[]> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORES.ATTACHMENTS, "readonly");
+    const store = tx.objectStore(STORES.ATTACHMENTS);
+    const index = store.index("draftId");
+    const request = index.getAll(draftId);
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function getAllAttachments(): Promise<OfflineAttachment[]> {
+  return getAllFromStore<OfflineAttachment>(STORES.ATTACHMENTS);
+}
+
+export async function deleteAttachment(id: string): Promise<void> {
+  await deleteFromStore(STORES.ATTACHMENTS, id);
+}
+
+export async function deleteAttachmentsByDraftId(draftId: string): Promise<void> {
+  const attachments = await getAttachmentsByDraftId(draftId);
+  for (const att of attachments) {
+    await deleteFromStore(STORES.ATTACHMENTS, att.id);
+  }
+}
+
+export async function markAttachmentSynced(id: string, syncedUrl: string): Promise<void> {
+  const att = await getAttachment(id);
+  if (att) {
+    att.synced = true;
+    att.syncedUrl = syncedUrl;
+    await putToStore(STORES.ATTACHMENTS, att);
+  }
+}
+
+/**
+ * Sync all unsynced attachments for a given draft/submission.
+ * uploadFn should upload the blob and return the S3 URL.
+ */
+export async function syncAttachments(
+  draftId: string,
+  uploadFn: (attachment: OfflineAttachment) => Promise<string>
+): Promise<{ synced: number; failed: number }> {
+  const attachments = await getAttachmentsByDraftId(draftId);
+  const unsynced = attachments.filter(a => !a.synced);
+  let synced = 0;
+  let failed = 0;
+
+  for (const att of unsynced) {
+    try {
+      const url = await uploadFn(att);
+      await markAttachmentSynced(att.id, url);
+      synced++;
+    } catch {
+      failed++;
+    }
+  }
+
+  return { synced, failed };
+}
+
+/**
+ * Convert a File to an OfflineAttachment ready for IndexedDB storage
+ */
+export function fileToOfflineAttachment(
+  file: File,
+  draftId: string,
+  attachmentId: string
+): OfflineAttachment {
+  return {
+    id: attachmentId,
+    draftId,
+    fileName: file.name,
+    mimeType: file.type,
+    size: file.size,
+    blob: file,
+    createdAt: Date.now(),
+    synced: false,
   };
 }

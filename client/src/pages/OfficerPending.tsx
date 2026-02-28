@@ -14,7 +14,7 @@ import { useLocation } from "wouter";
 import {
   Search, Eye, CheckCircle, XCircle, ArrowUpRight, Loader2, ClipboardCheck,
   ListChecks, X, ChevronDown, ChevronRight, MapPin, FileText, Filter,
-  Inbox, AlertCircle
+  Inbox, AlertCircle, TreePine, Shield, Building2
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
@@ -239,6 +239,8 @@ export default function OfficerPending() {
   const getActionLabel = (action: string) => {
     const labels: Record<string, { th: string; en: string }> = {
       under_review: { th: "รับเรื่อง", en: "Accept" },
+      pending_verification: { th: "ส่งตรวจสอบหน่วยงานภายนอก", en: "Send for External Verification" },
+      pending_inspection: { th: "ส่งตรวจสอบพื้นที่", en: "Send for Field Inspection" },
       officer_approved: { th: "อนุมัติ", en: "Approve" },
       governor_review: { th: "ส่งผู้ว่าฯ", en: "Forward to Governor" },
       committee_review: { th: "ส่งคณะกรรมการ", en: "Forward to Committee" },
@@ -359,6 +361,8 @@ export default function OfficerPending() {
             <SelectItem value="pending_documents">{t("status.pending_documents")}</SelectItem>
             <SelectItem value="submitted">{t("status.submitted")}</SelectItem>
             <SelectItem value="under_review">{t("status.under_review")}</SelectItem>
+            <SelectItem value="pending_verification">{t("status.pending_verification")}</SelectItem>
+            <SelectItem value="pending_inspection">{t("status.pending_inspection")}</SelectItem>
             <SelectItem value="officer_approved">{t("status.officer_approved")}</SelectItem>
             <SelectItem value="governor_review">{t("status.governor_review")}</SelectItem>
             <SelectItem value="committee_review">{t("status.committee_review")}</SelectItem>
@@ -540,6 +544,12 @@ export default function OfficerPending() {
                                   )}
                                   {app.status === "under_review" && (
                                     <>
+                                      <Button size="sm" variant="outline" className="text-teal-700 border-teal-300 text-xs" onClick={() => setActionDialog({ app, action: "pending_verification" })}>
+                                        <Building2 className="h-3.5 w-3.5 mr-1" /> {isTh ? "ส่งตรวจหน่วยงาน" : "Ext. Verify"}
+                                      </Button>
+                                      <Button size="sm" variant="outline" className="text-emerald-700 border-emerald-300 text-xs" onClick={() => setActionDialog({ app, action: "pending_inspection" })}>
+                                        <TreePine className="h-3.5 w-3.5 mr-1" /> {isTh ? "ตรวจพื้นที่" : "Inspect"}
+                                      </Button>
                                       <Button size="sm" className="bg-green-600 text-white hover:bg-green-700 text-xs" onClick={() => setActionDialog({ app, action: "officer_approved" })}>
                                         <CheckCircle className="h-3.5 w-3.5 mr-1" /> {t("common.approve")}
                                       </Button>
@@ -548,6 +558,16 @@ export default function OfficerPending() {
                                       </Button>
                                       <Button size="sm" variant="outline" className="text-red-600 border-red-300 text-xs" onClick={() => setActionDialog({ app, action: "rejected" })}>
                                         <XCircle className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </>
+                                  )}
+                                  {(app.status === "pending_verification" || app.status === "pending_inspection") && (
+                                    <>
+                                      <Button size="sm" variant="outline" className="text-blue-700 border-blue-300 text-xs" onClick={() => setActionDialog({ app, action: "under_review" })}>
+                                        <ArrowUpRight className="h-3.5 w-3.5 mr-1" /> {isTh ? "กลับสู่พิจารณา" : "Back to Review"}
+                                      </Button>
+                                      <Button size="sm" className="bg-green-600 text-white hover:bg-green-700 text-xs" onClick={() => setActionDialog({ app, action: "officer_approved" })}>
+                                        <CheckCircle className="h-3.5 w-3.5 mr-1" /> {t("common.approve")}
                                       </Button>
                                     </>
                                   )}
@@ -652,6 +672,23 @@ export default function OfficerPending() {
               <Textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={3}
                 placeholder={isTh ? "ระบุความเห็นประกอบการพิจารณา" : "Enter review comments"} />
             </div>
+
+            {/* Gate blocking warning for officer_approved */}
+            {actionDialog?.action === "officer_approved" && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Shield className="h-4 w-4 text-blue-600" />
+                  <p className="text-sm font-medium text-blue-800">
+                    {isTh ? "การตรวจสอบก่อนอนุมัติ (Verification Gates)" : "Pre-approval Verification Gates"}
+                  </p>
+                </div>
+                <p className="text-xs text-blue-700">
+                  {isTh
+                    ? "ระบบจะตรวจสอบว่าผลการตรวจสอบจากหน่วยงานภายนอก, การตรวจสอบพื้นที่, และเอกสารครบถ้วนก่อนอนุมัติ หากยังไม่ผ่านจะไม่สามารถอนุมัติได้"
+                    : "The system verifies external agency checks, field inspection, and document verification are complete before approval. If any gate is not passed, approval will be blocked."}
+                </p>
+              </div>
+            )}
 
             {/* Warning if checklist not complete */}
             {!legalCheckPassed && (

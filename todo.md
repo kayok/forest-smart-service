@@ -1810,4 +1810,66 @@
 
 ### Testing & Delivery
 - [x] 11. Write vitest tests for Offline features (73 tests in offline.test.ts)
-- [ ] 12. Save checkpoint and sync to GitHub
+- [x] 12. Save checkpoint and sync to GitHub (version: 71093fc0)
+
+## Phase 192: Admin API Keys Settings + ThaID + Push Notification Sync + Offline Attachment Caching
+
+### Admin API Keys Settings Page
+- [x] 1. Create api_integrations database table for storing external API credentials
+- [x] 2. Create tRPC procedures for CRUD on integration settings (admin-only)
+- [x] 3. Build Admin API Integrations settings page with forms for ThaID, DBD, Court, LED, etc.
+- [x] 4. Encrypt/mask stored API secrets in database and UI
+
+### ThaID Digital ID Integration (uses stored API keys)
+- [x] 5. Create ThaID OAuth server-side endpoints (authorize, callback, verify) reading keys from DB
+- [x] 6. Add thaid_verifications table for storing verification results
+- [x] 7. ThaID module reads credentials from both env vars and api_integrations DB table
+- [x] 8. ThaID verification status with source indicator (env/database/none)
+
+### Push Notification for Sync Completion
+- [x] 9. Add sync notification logic in Service Worker (notify on successful sync)
+- [x] 10. Show in-app toast/notification when offline submissions are synced
+
+### Offline Attachment Caching in IndexedDB
+- [x] 11. Extend offlineStorage.ts with file attachment store (binary blobs in IndexedDB)
+- [x] 12. fileToOfflineAttachment helper + saveAttachment/getAttachment/syncAttachments functions
+- [x] 13. Auto-upload cached attachments when back online during sync (syncAttachments)
+- [x] 14. Show attachment sync progress in SavedDrafts page
+
+### Testing & Delivery
+- [x] 15. Write vitest tests for Phase 192 features (45 tests in phase192-features.test.ts)
+- [ ] 16. Save checkpoint and sync to GitHub
+
+## Phase 193-194: Verification Gates, Flow Blocking, Encryption (COMPLETED)
+
+### Database & Backend
+- [x] 1. Create external_verifications table (agency tracking, status, request/response data)
+- [x] 2. Create verification_gates table (gate types: external_verification, field_inspection, governor_approval, committee_approval)
+- [x] 3. Add pending_verification and pending_inspection to application status enum
+- [x] 4. Create tRPC procedures for external verification CRUD
+- [x] 5. Create tRPC procedures for verification gates management
+- [x] 6. Implement gate blocking logic in updateStatus (PRECONDITION_FAILED if gates not passed)
+- [x] 7. Auto-create verification gates when application enters under_review
+
+### Encryption & Masking
+- [x] 8. Create AES-256-GCM encryption module with PBKDF2 key derivation from JWT_SECRET
+- [x] 9. Encrypt API keys/secrets before storing in DB
+- [x] 10. Decrypt only when needed for API calls (ThaID reads from DB)
+- [x] 11. Mask secrets in API responses (show only last 4 chars)
+- [x] 12. ApiIntegrations UI shows masked values with lock icon
+
+### UI Components
+- [x] 13. VerificationGatesPanel component (external agency verification tracking)
+- [x] 14. FieldInspectionPanel component (inspection assignment, scheduling, results)
+- [x] 15. Panels integrated into ApplicationDetail sidebar
+- [x] 16. pending_verification and pending_inspection actions in OfficerPending
+- [x] 17. Gate blocking warning in action dialog for officer_approved
+- [x] 18. WorkflowProgress updated with pending statuses in all 7 service workflows
+- [x] 19. StatusBadge with new status styles
+- [x] 20. i18n translations for new statuses
+- [x] 21. Status filter options in OfficerPending
+
+### Testing & Delivery
+- [x] 22. Write vitest tests (45 tests in phase193-features.test.ts)
+- [x] 23. All 1067 tests passing across 51 test files
+- [ ] 24. Save checkpoint and sync to GitHub

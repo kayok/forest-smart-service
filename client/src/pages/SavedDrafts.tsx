@@ -5,8 +5,9 @@
  * Allows users to resume, delete, or view drafts.
  */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useDraftsList, usePendingSync, useOnlineStatus } from "@/hooks/useOffline";
+import { getStorageStats } from "@/lib/offlineStorage";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -21,6 +22,8 @@ import {
   AlertCircle,
   CheckCircle2,
   WifiOff,
+  Paperclip,
+  HardDrive,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,6 +57,19 @@ export default function SavedDrafts() {
   const { drafts, loading, remove } = useDraftsList();
   const { pendingCount, submissions, syncing, syncAll } = usePendingSync();
   const online = useOnlineStatus();
+  const [attachStats, setAttachStats] = useState({ attachments: 0, attachmentSizeBytes: 0 });
+
+  useEffect(() => {
+    getStorageStats().then(stats => {
+      setAttachStats({ attachments: stats.attachments, attachmentSizeBytes: stats.attachmentSizeBytes });
+    });
+  }, []);
+
+  const formatBytes = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1048576).toFixed(1)} MB`;
+  };
 
   if (!user) {
     return (
@@ -234,6 +250,38 @@ export default function SavedDrafts() {
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Attachment Stats */}
+      {attachStats.attachments > 0 && (
+        <Card className="mb-6 border-purple-200 bg-purple-50/50">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-purple-100 rounded-lg">
+                  <Paperclip className="w-5 h-5 text-purple-600" />
+                </div>
+                <div>
+                  <p className="font-medium text-purple-800">
+                    ไฟล์แนบที่ยังไม่ได้อัปโหลด
+                  </p>
+                  <p className="text-sm text-purple-600">
+                    {attachStats.attachments} ไฟล์ ({formatBytes(attachStats.attachmentSizeBytes)})
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-purple-600">
+                <HardDrive className="w-4 h-4" />
+                <span>เก็บไว้ในเครื่อง</span>
+              </div>
+            </div>
+            {online && (
+              <p className="text-xs text-purple-500 mt-2">
+                ไฟล์แนบจะถูกอัปโหลดอัตโนมัติเมื่อส่งคำขอ
+              </p>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Info Section */}

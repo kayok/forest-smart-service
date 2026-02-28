@@ -6,6 +6,7 @@ import {
   FileText, CheckCircle2, XCircle, Send, UserCheck, AlertTriangle,
   CreditCard, ArrowRight, Loader2, GitBranch, Shield, ChevronDown, ChevronUp,
   CircleDot, Circle, Ban, RotateCcw, RefreshCw, Clock, Timer, AlertCircle,
+  Building2, TreePine,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ServiceType } from "../../../shared/services";
@@ -24,6 +25,8 @@ const ALL_STEPS: WorkflowStepDef[] = [
   { status: "draft", labelTh: "ร่างคำขอ", labelEn: "Draft", icon: FileText, color: "bg-slate-500", dimColor: "bg-slate-200" },
   { status: "submitted", labelTh: "ยื่นคำขอ", labelEn: "Submitted", icon: Send, color: "bg-blue-500", dimColor: "bg-blue-100" },
   { status: "under_review", labelTh: "ตรวจสอบเอกสาร", labelEn: "Document Review", icon: Shield, color: "bg-indigo-500", dimColor: "bg-indigo-100" },
+  { status: "pending_verification", labelTh: "รอตรวจสอบหน่วยงานภายนอก", labelEn: "External Verification", icon: Building2, color: "bg-teal-500", dimColor: "bg-teal-100" },
+  { status: "pending_inspection", labelTh: "รอตรวจสอบพื้นที่", labelEn: "Field Inspection", icon: TreePine, color: "bg-emerald-400", dimColor: "bg-emerald-100" },
   { status: "officer_approved", labelTh: "เจ้าหน้าที่อนุมัติ", labelEn: "Officer Approved", icon: UserCheck, color: "bg-emerald-500", dimColor: "bg-emerald-100" },
   { status: "governor_review", labelTh: "ส่งผู้ว่าราชการจังหวัด", labelEn: "Governor Review", icon: ArrowRight, color: "bg-purple-500", dimColor: "bg-purple-100" },
   { status: "governor_approved", labelTh: "ผู้ว่าฯ อนุมัติ", labelEn: "Governor Approved", icon: CheckCircle2, color: "bg-purple-600", dimColor: "bg-purple-100" },
@@ -43,40 +46,54 @@ const REVISION_STEPS: Record<string, { labelTh: string; labelEn: string; icon: t
 
 const SERVICE_WORKFLOW: Record<ServiceType, string[]> = {
   section_4_1_bangkok: [
-    "draft", "submitted", "under_review", "officer_approved",
+    "draft", "submitted", "under_review",
+    "pending_verification", "pending_inspection",
+    "officer_approved",
     "committee_review", "committee_approved",
     "payment_pending", "payment_completed", "permit_issued",
   ],
   section_4_1_regional: [
-    "draft", "submitted", "under_review", "officer_approved",
+    "draft", "submitted", "under_review",
+    "pending_verification", "pending_inspection",
+    "officer_approved",
     "governor_review", "governor_approved",
     "committee_review", "committee_approved",
     "payment_pending", "payment_completed", "permit_issued",
   ],
   section_13_1: [
-    "draft", "submitted", "under_review", "officer_approved",
+    "draft", "submitted", "under_review",
+    "pending_verification", "pending_inspection",
+    "officer_approved",
     "governor_review", "governor_approved",
     "committee_review", "committee_approved",
     "permit_issued",
   ],
   section_16: [
-    "draft", "submitted", "under_review", "officer_approved",
+    "draft", "submitted", "under_review",
+    "pending_verification", "pending_inspection",
+    "officer_approved",
     "governor_review", "governor_approved",
     "committee_review", "committee_approved",
     "payment_pending", "payment_completed", "permit_issued",
   ],
   section_17: [
-    "draft", "submitted", "under_review", "officer_approved",
+    "draft", "submitted", "under_review",
+    "pending_verification", "pending_inspection",
+    "officer_approved",
     "permit_issued",
   ],
   section_18: [
-    "draft", "submitted", "under_review", "officer_approved",
+    "draft", "submitted", "under_review",
+    "pending_verification", "pending_inspection",
+    "officer_approved",
     "governor_review", "governor_approved",
     "committee_review", "committee_approved",
     "payment_pending", "payment_completed", "permit_issued",
   ],
   section_20: [
-    "draft", "submitted", "under_review", "officer_approved",
+    "draft", "submitted", "under_review",
+    "pending_verification", "pending_inspection",
+    "officer_approved",
     "governor_review", "governor_approved",
     "payment_pending", "payment_completed", "permit_issued",
   ],

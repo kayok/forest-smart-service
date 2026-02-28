@@ -22,6 +22,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DigitalSignaturePad, SignatureVerificationBadge } from "@/components/DigitalSignaturePad";
+import VerificationGatesPanel from "@/components/VerificationGatesPanel";
+import FieldInspectionPanel from "@/components/FieldInspectionPanel";
 import { toast } from "sonner";
 
 export default function ApplicationDetail() {
@@ -402,6 +404,28 @@ export default function ApplicationDetail() {
               onClick={() => setLocation(`/payments?app=${app.id}`)}>
               {t("payment.title")}
             </Button>
+          )}
+
+          {/* Verification Gates Panel - shows for officers when app is under review */}
+          {isOfficerView && isOfficer && app.status !== "draft" && app.status !== "submitted" && (
+            <VerificationGatesPanel
+              applicationId={app.id}
+              applicantType={app.applicantType || undefined}
+              serviceType={app.serviceType}
+              citizenId={(app.formData as any)?.citizenId}
+              fullName={app.applicantName || undefined}
+              isOfficer={isOfficer}
+              isAdmin={user?.role ? isAdminRole(user.role) : false}
+            />
+          )}
+
+          {/* Field Inspection Panel */}
+          {isOfficerView && isOfficer && app.status !== "draft" && app.status !== "submitted" && (
+            <FieldInspectionPanel
+              applicationId={app.id}
+              isOfficer={isOfficer}
+              isAdmin={user?.role ? isAdminRole(user.role) : false}
+            />
           )}
 
           {/* Current Assignment Info */}

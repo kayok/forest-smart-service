@@ -190,6 +190,20 @@
       "when": 1771726162085,
       "tag": "0026_red_hardball",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1772249099646,
+      "tag": "0027_wooden_silver_samurai",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1772250679299,
+      "tag": "0028_giant_warbird",
+      "breakpoints": true
     }
   ]
 }

@@ -53,6 +53,7 @@ import Complaints from "./pages/Complaints";
 import QueueBooking from "./pages/QueueBooking";
 import DigitalLicense from "./pages/DigitalLicense";
 import SavedDrafts from "./pages/SavedDrafts";
+import ApiIntegrations from "./pages/ApiIntegrations";
 import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -130,6 +131,7 @@ function Router() {
       <Route path={"/admin/audit-log"}>{() => <OfficerRoute component={AuditLog} />}</Route>
       <Route path={"/admin/security-audit"}>{() => <OfficerRoute component={SecurityAuditDashboard} />}</Route>
       <Route path={"/admin/faq"}>{() => <OfficerRoute component={FaqAdmin} />}</Route>
+      <Route path={"/admin/api-integrations"}>{() => <OfficerRoute component={ApiIntegrations} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>
       <Route path={"/inspections/report"}>{() => <OfficerRoute component={ReportsHub} />}</Route>

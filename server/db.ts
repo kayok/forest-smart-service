@@ -7,9 +7,12 @@ import {
   permissions, rolePermissions, orgUnits, roleChangeRequests, inspectionAttachments,
   faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
   documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments, permissionTemplates,
+  apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
+  type InsertApiIntegration, type InsertThaIDVerification,
+  type InsertExternalVerification, type InsertVerificationGate,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -3095,4 +3098,290 @@ export async function bulkCreateUsers(usersData: Array<{
     failed: results.filter(r => !r.success).length,
     results,
   };
+}
+
+
+// ─── API Integrations Helpers ───
+
+export async function getAllApiIntegrations() {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(apiIntegrations).orderBy(apiIntegrations.serviceName);
+}
+
+export async function getApiIntegrationByCode(serviceCode: string) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(apiIntegrations).where(eq(apiIntegrations.serviceCode, serviceCode));
+  return rows[0] || null;
+}
+
+export async function upsertApiIntegration(data: {
+  serviceCode: string;
+  serviceName: string;
+  serviceNameTh?: string;
+  description?: string;
+  descriptionTh?: string;
+  provider?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  apiSecret?: string;
+  clientId?: string;
+  clientSecret?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  additionalConfig?: any;
+  isActive?: boolean;
+  updatedBy?: number;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.insert(apiIntegrations).values({
+    serviceCode: data.serviceCode,
+    serviceName: data.serviceName,
+    serviceNameTh: data.serviceNameTh,
+    description: data.description,
+    descriptionTh: data.descriptionTh,
+    provider: data.provider,
+    baseUrl: data.baseUrl,
+    apiKey: data.apiKey,
+    apiSecret: data.apiSecret,
+    clientId: data.clientId,
+    clientSecret: data.clientSecret,
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+    additionalConfig: data.additionalConfig,
+    isActive: data.isActive ?? false,
+    updatedBy: data.updatedBy,
+  }).onDuplicateKeyUpdate({
+    set: {
+      serviceName: data.serviceName,
+      serviceNameTh: data.serviceNameTh,
+      description: data.description,
+      descriptionTh: data.descriptionTh,
+      provider: data.provider,
+      baseUrl: data.baseUrl,
+      apiKey: data.apiKey,
+      apiSecret: data.apiSecret,
+      clientId: data.clientId,
+      clientSecret: data.clientSecret,
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+      additionalConfig: data.additionalConfig,
+      isActive: data.isActive ?? false,
+      updatedBy: data.updatedBy,
+    },
+  });
+}
+
+export async function updateApiIntegrationTestResult(serviceCode: string, result: "success" | "failed", message?: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(apiIntegrations)
+    .set({ lastTestedAt: new Date(), lastTestResult: result, lastTestMessage: message })
+    .where(eq(apiIntegrations.serviceCode, serviceCode));
+}
+
+export async function toggleApiIntegration(serviceCode: string, isActive: boolean, updatedBy?: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(apiIntegrations)
+    .set({ isActive, updatedBy })
+    .where(eq(apiIntegrations.serviceCode, serviceCode));
+}
+
+export async function deleteApiIntegration(serviceCode: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.delete(apiIntegrations).where(eq(apiIntegrations.serviceCode, serviceCode));
+}
+
+// ─── ThaID Verification Helpers ───
+
+export async function createThaIDVerification(data: InsertThaIDVerification) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const result = await db.insert(thaidVerifications).values(data);
+  return result[0].insertId;
+}
+
+export async function getThaIDVerificationByApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(thaidVerifications)
+    .where(eq(thaidVerifications.applicationId, applicationId))
+    .orderBy(desc(thaidVerifications.createdAt));
+  return rows[0] || null;
+}
+
+export async function getThaIDVerificationsByUser(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(thaidVerifications)
+    .where(eq(thaidVerifications.userId, userId))
+    .orderBy(desc(thaidVerifications.createdAt));
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// External Verifications (Agency Checks)
+// ═══════════════════════════════════════════════════════════════
+
+export async function createExternalVerification(data: InsertExternalVerification) {
+  const db = await getDb(); if (!db) return 0;
+  const result = await db.insert(externalVerifications).values(data);
+  return result[0].insertId;
+}
+
+export async function getExternalVerificationsByApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(externalVerifications)
+    .where(eq(externalVerifications.applicationId, applicationId))
+    .orderBy(externalVerifications.agencyCode);
+}
+
+export async function getExternalVerificationByAgency(applicationId: number, agencyCode: string) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(externalVerifications)
+    .where(and(
+      eq(externalVerifications.applicationId, applicationId),
+      eq(externalVerifications.agencyCode, agencyCode),
+    ))
+    .orderBy(desc(externalVerifications.createdAt))
+    .limit(1);
+  return rows[0] || null;
+}
+
+export async function updateExternalVerification(id: number, data: Partial<InsertExternalVerification>) {
+  const db = await getDb(); if (!db) return;
+  await db.update(externalVerifications).set(data).where(eq(externalVerifications.id, id));
+}
+
+export async function initializeExternalVerifications(applicationId: number, applicantType: string, requestedById: number, requestedByName?: string) {
+  const db = await getDb(); if (!db) return;
+  // Required agencies for all applications
+  const agencies = [
+    { agencyCode: "thaid", agencyName: "ThaID (สำนักงานพัฒนารัฐบาลดิจิทัล)" },
+    { agencyCode: "court", agencyName: "ศาลยุติธรรม (Court of Justice)" },
+    { agencyCode: "led", agencyName: "กรมบังคับคดี (Legal Execution Department)" },
+  ];
+  // DBD only for juristic persons
+  if (applicantType === "juristic") {
+    agencies.push({ agencyCode: "dbd", agencyName: "กรมพัฒนาธุรกิจการค้า (DBD)" });
+  }
+  for (const agency of agencies) {
+    // Check if already exists
+    const existing = await getExternalVerificationByAgency(applicationId, agency.agencyCode);
+    if (!existing) {
+      await createExternalVerification({
+        applicationId,
+        agencyCode: agency.agencyCode,
+        agencyName: agency.agencyName,
+        status: "pending",
+        requestedAt: new Date(),
+        requestedById,
+        requestedByName,
+      });
+    }
+  }
+}
+
+export async function checkAllExternalVerificationsPassed(applicationId: number): Promise<{ allPassed: boolean; total: number; passed: number; failed: number; pending: number }> {
+  const db = await getDb(); if (!db) return { allPassed: false, total: 0, passed: 0, failed: 0, pending: 0 };
+  const verifications = await getExternalVerificationsByApplication(applicationId);
+  const total = verifications.length;
+  const passed = verifications.filter(v => v.status === "passed" || v.status === "not_required").length;
+  const failed = verifications.filter(v => v.status === "failed" || v.status === "error").length;
+  const pending = verifications.filter(v => v.status === "pending" || v.status === "in_progress").length;
+  return { allPassed: total > 0 && passed === total, total, passed, failed, pending };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Verification Gates
+// ═══════════════════════════════════════════════════════════════
+
+export async function createVerificationGate(data: InsertVerificationGate) {
+  const db = await getDb(); if (!db) return 0;
+  const result = await db.insert(verificationGates).values(data);
+  return result[0].insertId;
+}
+
+export async function getVerificationGatesByApplication(applicationId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(verificationGates)
+    .where(eq(verificationGates.applicationId, applicationId))
+    .orderBy(verificationGates.gateType);
+}
+
+export async function getVerificationGate(applicationId: number, gateType: string) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(verificationGates)
+    .where(and(
+      eq(verificationGates.applicationId, applicationId),
+      eq(verificationGates.gateType, gateType as any),
+    ))
+    .limit(1);
+  return rows[0] || null;
+}
+
+export async function updateVerificationGate(id: number, data: Partial<InsertVerificationGate>) {
+  const db = await getDb(); if (!db) return;
+  await db.update(verificationGates).set(data).where(eq(verificationGates.id, id));
+}
+
+export async function initializeVerificationGates(applicationId: number, serviceType: string, applicantType: string) {
+  const db = await getDb(); if (!db) return;
+  
+  // All service types require external verification and field inspection
+  const gates: { gateType: "external_verification" | "field_inspection" | "governor_approval" | "committee_approval"; requiredAgencies?: string[] }[] = [
+    {
+      gateType: "external_verification",
+      requiredAgencies: applicantType === "juristic"
+        ? ["thaid", "dbd", "court", "led"]
+        : ["thaid", "court", "led"],
+    },
+    { gateType: "field_inspection" },
+  ];
+
+  // Governor approval required for regional services
+  const needsGovernor = ["section_4_1_regional", "section_13_1", "section_16", "section_18", "section_20"].includes(serviceType);
+  if (needsGovernor) {
+    gates.push({ gateType: "governor_approval" });
+  }
+
+  // Committee approval required for most services
+  const needsCommittee = !["section_17"].includes(serviceType);
+  if (needsCommittee) {
+    gates.push({ gateType: "committee_approval" });
+  }
+
+  for (const gate of gates) {
+    const existing = await getVerificationGate(applicationId, gate.gateType);
+    if (!existing) {
+      await createVerificationGate({
+        applicationId,
+        gateType: gate.gateType,
+        status: "pending",
+        requiredAgencies: gate.requiredAgencies || null,
+      });
+    }
+  }
+}
+
+export async function checkGateStatus(applicationId: number, gateType: string): Promise<{ passed: boolean; status: string }> {
+  const gate = await getVerificationGate(applicationId, gateType);
+  if (!gate) return { passed: false, status: "not_found" };
+  return {
+    passed: gate.status === "passed" || gate.status === "waived" || gate.status === "not_required",
+    status: gate.status,
+  };
+}
+
+export async function canProgressToOfficerApproved(applicationId: number): Promise<{ canProgress: boolean; blockers: string[] }> {
+  const blockers: string[] = [];
+  
+  // Check external verification gate
+  const extGate = await checkGateStatus(applicationId, "external_verification");
+  if (!extGate.passed) {
+    blockers.push("ยังไม่ผ่านการตรวจสอบคุณสมบัติจากหน่วยงานภายนอก (External Verification)");
+  }
+  
+  // Check field inspection gate
+  const inspGate = await checkGateStatus(applicationId, "field_inspection");
+  if (!inspGate.passed) {
+    blockers.push("ยังไม่ผ่านการตรวจสอบพื้นที่ (Field Inspection)");
+  }
+  
+  return { canProgress: blockers.length === 0, blockers };
 }

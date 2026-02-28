@@ -5,7 +5,8 @@
  * via Thailand's Digital ID system (imauth.bora.dopa.go.th).
  * 
  * Features:
- * - Real OIDC flow when THAID_CLIENT_ID is configured
+ * - Real OIDC flow when THAID_CLIENT_ID is configured (env or DB)
+ * - Reads credentials from api_integrations DB table if env vars are empty
  * - Simulation mode for development/testing
  * - JWT ID Token validation via JWKS
  * - Citizen ID (PID) extraction from verified tokens
@@ -13,6 +14,7 @@
 
 import { ENV } from "./_core/env";
 import crypto from "crypto";
+import { getApiIntegrationByCode } from "./db";
 
 // ─── Types ───
 
@@ -58,6 +60,59 @@ let cachedConfig: ThaIDConfig | null = null;
 let configFetchedAt = 0;
 const CONFIG_TTL = 3600000; // 1 hour
 
+// ─── Credential Resolution (env → DB fallback) ───
+
+interface ThaIDCredentials {
+  clientId: string;
+  clientSecret: string;
+  wellKnownUrl: string;
+  scope: string;
+  isActive: boolean;
+}
+
+let cachedCredentials: ThaIDCredentials | null = null;
+let credentialsFetchedAt = 0;
+const CREDENTIALS_TTL = 300000; // 5 minutes
+
+async function resolveCredentials(): Promise<ThaIDCredentials> {
+  // If env vars are set, prefer them
+  if (ENV.thaidClientId) {
+    return {
+      clientId: ENV.thaidClientId,
+      clientSecret: ENV.thaidClientSecret,
+      wellKnownUrl: ENV.thaidWellKnownUrl,
+      scope: ENV.thaidScope,
+      isActive: true,
+    };
+  }
+
+  // Check cache
+  const now = Date.now();
+  if (cachedCredentials && (now - credentialsFetchedAt) < CREDENTIALS_TTL) {
+    return cachedCredentials;
+  }
+
+  // Fallback to DB
+  try {
+    const integration = await getApiIntegrationByCode("thaid");
+    if (integration && integration.isActive && integration.clientId) {
+      cachedCredentials = {
+        clientId: integration.clientId,
+        clientSecret: integration.clientSecret || "",
+        wellKnownUrl: integration.baseUrl || ENV.thaidWellKnownUrl,
+        scope: (integration.additionalConfig as any)?.scope || ENV.thaidScope,
+        isActive: integration.isActive,
+      };
+      credentialsFetchedAt = now;
+      return cachedCredentials;
+    }
+  } catch {
+    // DB not available, fall through
+  }
+
+  return { clientId: "", clientSecret: "", wellKnownUrl: ENV.thaidWellKnownUrl, scope: ENV.thaidScope, isActive: false };
+}
+
 /**
  * Check if ThaID is in simulation mode
  */
@@ -66,16 +121,27 @@ export function isSimulationMode(): boolean {
 }
 
 /**
+ * Async check for simulation mode (checks DB credentials too)
+ */
+export async function isSimulationModeAsync(): Promise<boolean> {
+  if (ENV.thaidSimulationMode === "true") return true;
+  const creds = await resolveCredentials();
+  return !creds.clientId;
+}
+
+/**
  * Fetch OpenID Configuration from well-known endpoint
  */
-async function fetchOIDCConfig(): Promise<ThaIDConfig> {
+async function fetchOIDCConfig(wellKnownUrl?: string): Promise<ThaIDConfig> {
   const now = Date.now();
   if (cachedConfig && (now - configFetchedAt) < CONFIG_TTL) {
     return cachedConfig;
   }
 
+  const url = wellKnownUrl || ENV.thaidWellKnownUrl;
+
   try {
-    const res = await fetch(ENV.thaidWellKnownUrl);
+    const res = await fetch(url);
     if (!res.ok) throw new Error(`OIDC config fetch failed: ${res.status}`);
     const data = await res.json();
     
@@ -108,7 +174,9 @@ export async function generateAuthUrl(callbackUrl: string, stateData?: string): 
   state: string;
   nonce: string;
 }> {
-  if (isSimulationMode()) {
+  const creds = await resolveCredentials();
+
+  if (!creds.clientId || ENV.thaidSimulationMode === "true") {
     const state = stateData || crypto.randomBytes(16).toString("hex");
     const nonce = crypto.randomBytes(16).toString("hex");
     return {
@@ -118,15 +186,15 @@ export async function generateAuthUrl(callbackUrl: string, stateData?: string): 
     };
   }
 
-  const config = await fetchOIDCConfig();
+  const config = await fetchOIDCConfig(creds.wellKnownUrl);
   const state = stateData || crypto.randomBytes(16).toString("hex");
   const nonce = crypto.randomBytes(16).toString("hex");
 
   const params = new URLSearchParams({
     response_type: "code",
-    client_id: ENV.thaidClientId,
+    client_id: creds.clientId,
     redirect_uri: callbackUrl,
-    scope: ENV.thaidScope,
+    scope: creds.scope,
     state,
     nonce,
   });
@@ -142,9 +210,10 @@ export async function generateAuthUrl(callbackUrl: string, stateData?: string): 
  * Exchange authorization code for tokens (real mode)
  */
 async function exchangeCodeForTokens(code: string, redirectUri: string): Promise<ThaIDTokenResponse> {
-  const config = await fetchOIDCConfig();
+  const creds = await resolveCredentials();
+  const config = await fetchOIDCConfig(creds.wellKnownUrl);
   
-  const basicAuth = Buffer.from(`${ENV.thaidClientId}:${ENV.thaidClientSecret}`).toString("base64");
+  const basicAuth = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString("base64");
   
   const body = new URLSearchParams({
     grant_type: "authorization_code",
@@ -192,8 +261,10 @@ export async function verifyIdentity(params: {
   fullName?: string;
 }): Promise<ThaIDVerificationResult> {
   
+  const isSimulation = await isSimulationModeAsync();
+
   // ─── Simulation Mode ───
-  if (isSimulationMode()) {
+  if (isSimulation) {
     return simulateVerification(params.citizenId || "", params.fullName || "");
   }
 
@@ -287,13 +358,15 @@ function simulateVerification(citizenId: string, fullName: string): ThaIDVerific
  * Introspect an access token (check if still valid)
  */
 export async function introspectToken(accessToken: string): Promise<{ active: boolean; pid?: string }> {
-  if (isSimulationMode()) {
+  const isSimulation = await isSimulationModeAsync();
+  if (isSimulation) {
     return { active: true };
   }
 
   try {
-    const config = await fetchOIDCConfig();
-    const basicAuth = Buffer.from(`${ENV.thaidClientId}:${ENV.thaidClientSecret}`).toString("base64");
+    const creds = await resolveCredentials();
+    const config = await fetchOIDCConfig(creds.wellKnownUrl);
+    const basicAuth = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString("base64");
 
     const res = await fetch(config.introspectionEndpoint, {
       method: "POST",
@@ -316,11 +389,13 @@ export async function introspectToken(accessToken: string): Promise<{ active: bo
  * Revoke a ThaID token
  */
 export async function revokeToken(token: string): Promise<boolean> {
-  if (isSimulationMode()) return true;
+  const isSimulation = await isSimulationModeAsync();
+  if (isSimulation) return true;
 
   try {
-    const config = await fetchOIDCConfig();
-    const basicAuth = Buffer.from(`${ENV.thaidClientId}:${ENV.thaidClientSecret}`).toString("base64");
+    const creds = await resolveCredentials();
+    const config = await fetchOIDCConfig(creds.wellKnownUrl);
+    const basicAuth = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString("base64");
 
     const res = await fetch(config.revocationEndpoint, {
       method: "POST",
@@ -338,18 +413,24 @@ export async function revokeToken(token: string): Promise<boolean> {
 }
 
 /**
- * Get ThaID integration status
+ * Get ThaID integration status (checks both env and DB)
  */
-export function getIntegrationStatus(): {
+export async function getIntegrationStatus(): Promise<{
   mode: "real" | "simulation";
   configured: boolean;
   wellKnownUrl: string;
   clientIdSet: boolean;
-} {
+  source: "env" | "database" | "none";
+}> {
+  const creds = await resolveCredentials();
+  const isSimulation = ENV.thaidSimulationMode === "true" || !creds.clientId;
+  const source = ENV.thaidClientId ? "env" : (creds.clientId ? "database" : "none");
+
   return {
-    mode: isSimulationMode() ? "simulation" : "real",
-    configured: !!ENV.thaidClientId && !!ENV.thaidClientSecret,
-    wellKnownUrl: ENV.thaidWellKnownUrl,
-    clientIdSet: !!ENV.thaidClientId,
+    mode: isSimulation ? "simulation" : "real",
+    configured: !!creds.clientId && !!creds.clientSecret,
+    wellKnownUrl: creds.wellKnownUrl,
+    clientIdSet: !!creds.clientId,
+    source,
   };
 }

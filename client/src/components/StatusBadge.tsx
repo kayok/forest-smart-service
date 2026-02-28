@@ -6,6 +6,8 @@ const statusStyles: Record<string, string> = {
   pending_documents: "bg-orange-50 text-orange-700 border-orange-200",
   submitted: "bg-blue-50 text-blue-700 border-blue-200",
   under_review: "bg-amber-50 text-amber-700 border-amber-200",
+  pending_verification: "bg-teal-50 text-teal-700 border-teal-200",
+  pending_inspection: "bg-emerald-50 text-emerald-700 border-emerald-200",
   additional_docs_required: "bg-orange-50 text-orange-700 border-orange-200",
   officer_approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
   governor_review: "bg-purple-50 text-purple-700 border-purple-200",

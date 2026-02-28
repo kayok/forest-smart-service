@@ -61,6 +61,8 @@ export const applications = mysqlTable("applications", {
     "pending_documents",
     "submitted",
     "under_review",
+    "pending_verification",
+    "pending_inspection",
     "additional_docs_required",
     "officer_approved",
     "governor_review",
@@ -651,3 +653,95 @@ export const permissionTemplates = mysqlTable("permission_templates", {
 });
 
 export type InsertPermissionTemplate = typeof permissionTemplates.$inferInsert;
+
+
+// ─── API Integrations (External System Credentials) ───
+export const apiIntegrations = mysqlTable("api_integrations", {
+  id: int("id").autoincrement().primaryKey(),
+  serviceCode: varchar("serviceCode", { length: 50 }).notNull().unique(),
+  serviceName: varchar("serviceName", { length: 200 }).notNull(),
+  serviceNameTh: varchar("serviceNameTh", { length: 200 }),
+  description: text("description"),
+  descriptionTh: text("descriptionTh"),
+  provider: varchar("provider", { length: 200 }),
+  baseUrl: text("baseUrl"),
+  apiKey: text("apiKey"),
+  apiSecret: text("apiSecret"),
+  clientId: varchar("clientId", { length: 500 }),
+  clientSecret: text("clientSecret"),
+  accessToken: text("accessToken"),
+  refreshToken: text("refreshToken"),
+  tokenExpiresAt: timestamp("tokenExpiresAt"),
+  additionalConfig: json("additionalConfig"), // JSON for extra fields like scope, well-known URL, etc.
+  isActive: boolean("isActive").default(false).notNull(),
+  lastTestedAt: timestamp("lastTestedAt"),
+  lastTestResult: mysqlEnum("lastTestResult", ["success", "failed", "untested"]).default("untested"),
+  lastTestMessage: text("lastTestMessage"),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ApiIntegration = typeof apiIntegrations.$inferSelect;
+export type InsertApiIntegration = typeof apiIntegrations.$inferInsert;
+
+// ─── ThaID Verification Records ───
+export const thaidVerifications = mysqlTable("thaid_verifications", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId"),
+  userId: int("userId"),
+  citizenId: varchar("citizenId", { length: 13 }),
+  fullName: varchar("fullName", { length: 255 }),
+  verificationMethod: mysqlEnum("verificationMethod", ["thaid_real", "thaid_simulation"]).notNull(),
+  verified: boolean("verified").default(false).notNull(),
+  rawResponse: json("rawResponse"),
+  sessionState: text("sessionState"),
+  errorMessage: text("errorMessage"),
+  verifiedAt: timestamp("verifiedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ThaIDVerification = typeof thaidVerifications.$inferSelect;
+export type InsertThaIDVerification = typeof thaidVerifications.$inferInsert;
+
+// ─── External Verifications (Agency Checks) ───
+export const externalVerifications = mysqlTable("external_verifications", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  agencyCode: varchar("agencyCode", { length: 50 }).notNull(), // thaid, dbd, court, led
+  agencyName: varchar("agencyName", { length: 255 }).notNull(),
+  status: mysqlEnum("status", ["pending", "in_progress", "passed", "failed", "error", "expired", "not_required"]).default("pending").notNull(),
+  requestedAt: timestamp("requestedAt"),
+  respondedAt: timestamp("respondedAt"),
+  requestData: json("requestData"), // data sent to external agency
+  responseData: json("responseData"), // data received from external agency
+  expiresAt: timestamp("expiresAt"), // verification result expiry
+  requestedById: int("requestedById"),
+  requestedByName: varchar("requestedByName", { length: 255 }),
+  errorMessage: text("errorMessage"),
+  retryCount: int("retryCount").default(0),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type ExternalVerification = typeof externalVerifications.$inferSelect;
+export type InsertExternalVerification = typeof externalVerifications.$inferInsert;
+
+// ─── Verification Gates (tracks which gates an application must pass) ───
+export const verificationGates = mysqlTable("verification_gates", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  gateType: mysqlEnum("gateType", ["external_verification", "field_inspection", "governor_approval", "committee_approval"]).notNull(),
+  status: mysqlEnum("status", ["pending", "in_progress", "passed", "failed", "waived", "not_required"]).default("pending").notNull(),
+  requiredAgencies: json("requiredAgencies"), // e.g. ["thaid", "court", "led"] for external_verification gate
+  passedAt: timestamp("passedAt"),
+  failedAt: timestamp("failedAt"),
+  waivedById: int("waivedById"),
+  waivedByName: varchar("waivedByName", { length: 255 }),
+  waivedReason: text("waivedReason"),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VerificationGate = typeof verificationGates.$inferSelect;
+export type InsertVerificationGate = typeof verificationGates.$inferInsert;

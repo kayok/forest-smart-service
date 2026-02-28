@@ -1,0 +1,43 @@
+CREATE TABLE `api_integrations` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`serviceCode` varchar(50) NOT NULL,
+	`serviceName` varchar(200) NOT NULL,
+	`serviceNameTh` varchar(200),
+	`description` text,
+	`descriptionTh` text,
+	`provider` varchar(200),
+	`baseUrl` text,
+	`apiKey` text,
+	`apiSecret` text,
+	`clientId` varchar(500),
+	`clientSecret` text,
+	`accessToken` text,
+	`refreshToken` text,
+	`tokenExpiresAt` timestamp,
+	`additionalConfig` json,
+	`isActive` boolean NOT NULL DEFAULT false,
+	`lastTestedAt` timestamp,
+	`lastTestResult` enum('success','failed','untested') DEFAULT 'untested',
+	`lastTestMessage` text,
+	`updatedBy` int,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `api_integrations_id` PRIMARY KEY(`id`),
+	CONSTRAINT `api_integrations_serviceCode_unique` UNIQUE(`serviceCode`)
+);
+--> statement-breakpoint
+CREATE TABLE `thaid_verifications` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`applicationId` int,
+	`userId` int,
+	`citizenId` varchar(13),
+	`fullName` varchar(255),
+	`verificationMethod` enum('thaid_real','thaid_simulation') NOT NULL,
+	`verified` boolean NOT NULL DEFAULT false,
+	`rawResponse` json,
+	`sessionState` text,
+	`errorMessage` text,
+	`verifiedAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	CONSTRAINT `thaid_verifications_id` PRIMARY KEY(`id`)
+);

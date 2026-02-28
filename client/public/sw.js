@@ -245,6 +245,23 @@ async function syncPendingForms() {
   for (const client of clients) {
     client.postMessage({ type: "SYNC_PENDING_SUBMISSIONS" });
   }
+
+  // Show push notification for sync completion
+  try {
+    const permission = await self.registration.pushManager.permissionState({ userVisibleOnly: true });
+    if (permission === "granted") {
+      await self.registration.showNotification("กรมป่าไม้ - ซิงค์ข้อมูล", {
+        body: "กำลังซิงค์คำขอที่บันทึกไว้ขณะออฟไลน์...",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: "sync-progress",
+        data: { url: "/saved-drafts", type: "sync" },
+        silent: false,
+      });
+    }
+  } catch (e) {
+    // Notification permission not available, skip silently
+  }
 }
 
 // ─── Message Handling (from main thread) ───
@@ -256,5 +273,24 @@ self.addEventListener("message", (event) => {
     caches.keys().then((names) => {
       names.forEach((name) => caches.delete(name));
     });
+  }
+  // Handle sync result notification from main thread
+  if (event.data?.type === "SYNC_RESULT") {
+    const { success, failed, total } = event.data;
+    const title = success > 0 ? "ซิงค์สำเร็จ" : "ซิงค์ล้มเหลว";
+    const body = success > 0
+      ? `ส่งคำขอสำเร็จ ${success}/${total} รายการ${failed > 0 ? ` (ล้มเหลว ${failed})` : ""}`
+      : `ไม่สามารถส่งคำขอได้ ${total} รายการ กรุณาลองใหม่ภายหลัง`;
+    self.registration.showNotification(`กรมป่าไม้ - ${title}`, {
+      body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: "sync-result",
+      data: { url: "/saved-drafts", type: "sync-result" },
+      actions: [
+        { action: "view", title: "ดูรายการ" },
+        { action: "close", title: "ปิด" },
+      ],
+    }).catch(() => {});
   }
 });

@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { toast } from "sonner";
 import {
   isOnline,
   onOnlineStatusChange,
@@ -197,6 +198,14 @@ export function usePendingSync() {
       const result = await syncPendingSubmissions(submitFn);
       await refresh();
       setSyncing(false);
+      // Show in-app toast notification
+      if (result.synced > 0 && result.failed === 0) {
+        toast.success(`ซิงค์สำเร็จ ${result.synced} รายการ`, { description: "คำขอที่บันทึกไว้ขณะออฟไลน์ถูกส่งเรียบร้อยแล้ว" });
+      } else if (result.synced > 0 && result.failed > 0) {
+        toast.warning(`ซิงค์บางส่วน: สำเร็จ ${result.synced}, ล้มเหลว ${result.failed}`);
+      } else if (result.failed > 0) {
+        toast.error(`ซิงค์ล้มเหลว ${result.failed} รายการ`, { description: "กรุณาลองใหม่ภายหลัง" });
+      }
       return result;
     },
     [online, syncing, refresh]
