@@ -8,7 +8,7 @@ import {
   faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
   documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments, permissionTemplates,
   apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
-  recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents,
+  recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents, permitConditionTemplates,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
@@ -4304,5 +4304,92 @@ export async function revokePdpaConsent(userId: number, consentType?: string) {
   const conditions = [eq(pdpaConsents.userId, userId), sql`${pdpaConsents.revokedAt} IS NULL`];
   if (consentType) conditions.push(eq(pdpaConsents.consentType, consentType as any));
   await db.update(pdpaConsents).set({ revokedAt: new Date() }).where(and(...conditions));
+  return { success: true };
+}
+
+
+// ─── Permit Condition Template Helpers ───
+export async function getPermitConditionTemplates(serviceType?: string) {
+  const db = await getDb(); if (!db) return [];
+  const conditions = [eq(permitConditionTemplates.isActive, true)];
+  if (serviceType) conditions.push(eq(permitConditionTemplates.serviceType, serviceType));
+  return db.select().from(permitConditionTemplates).where(and(...conditions)).orderBy(desc(permitConditionTemplates.updatedAt));
+}
+
+export async function getDefaultPermitConditionTemplate(serviceType: string) {
+  const db = await getDb(); if (!db) return null;
+  const result = await db.select().from(permitConditionTemplates)
+    .where(and(
+      eq(permitConditionTemplates.serviceType, serviceType),
+      eq(permitConditionTemplates.isDefault, true),
+      eq(permitConditionTemplates.isActive, true),
+    )).limit(1);
+  return result[0] || null;
+}
+
+export async function getPermitConditionTemplateById(id: number) {
+  const db = await getDb(); if (!db) return null;
+  const result = await db.select().from(permitConditionTemplates).where(eq(permitConditionTemplates.id, id)).limit(1);
+  return result[0] || null;
+}
+
+export async function createPermitConditionTemplate(data: {
+  name: string; serviceType: string; conditions: any[];
+  headerTh?: string; headerEn?: string; isDefault?: boolean; createdBy?: number;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  // If setting as default, unset other defaults for this service type
+  if (data.isDefault) {
+    await db.update(permitConditionTemplates)
+      .set({ isDefault: false })
+      .where(and(
+        eq(permitConditionTemplates.serviceType, data.serviceType),
+        eq(permitConditionTemplates.isDefault, true),
+      ));
+  }
+  await db.insert(permitConditionTemplates).values({
+    name: data.name,
+    serviceType: data.serviceType,
+    conditions: data.conditions,
+    headerTh: data.headerTh,
+    headerEn: data.headerEn,
+    isDefault: data.isDefault || false,
+    createdBy: data.createdBy,
+  });
+  return { success: true };
+}
+
+export async function updatePermitConditionTemplate(id: number, data: {
+  name?: string; conditions?: any[]; headerTh?: string; headerEn?: string;
+  isDefault?: boolean; isActive?: boolean; updatedBy?: number;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const existing = await getPermitConditionTemplateById(id);
+  if (!existing) throw new Error("Template not found");
+  // If setting as default, unset other defaults for this service type
+  if (data.isDefault) {
+    await db.update(permitConditionTemplates)
+      .set({ isDefault: false })
+      .where(and(
+        eq(permitConditionTemplates.serviceType, existing.serviceType),
+        eq(permitConditionTemplates.isDefault, true),
+        ne(permitConditionTemplates.id, id),
+      ));
+  }
+  const updateSet: Record<string, any> = {};
+  if (data.name !== undefined) updateSet.name = data.name;
+  if (data.conditions !== undefined) updateSet.conditions = data.conditions;
+  if (data.headerTh !== undefined) updateSet.headerTh = data.headerTh;
+  if (data.headerEn !== undefined) updateSet.headerEn = data.headerEn;
+  if (data.isDefault !== undefined) updateSet.isDefault = data.isDefault;
+  if (data.isActive !== undefined) updateSet.isActive = data.isActive;
+  if (data.updatedBy !== undefined) updateSet.updatedBy = data.updatedBy;
+  await db.update(permitConditionTemplates).set(updateSet).where(eq(permitConditionTemplates.id, id));
+  return { success: true };
+}
+
+export async function deletePermitConditionTemplate(id: number) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(permitConditionTemplates).set({ isActive: false }).where(eq(permitConditionTemplates.id, id));
   return { success: true };
 }

@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `permit_condition_templates` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`name` varchar(200) NOT NULL,\n\t`serviceType` varchar(100) NOT NULL,\n\t`conditions` json NOT NULL,\n\t`headerTh` varchar(500) DEFAULT 'ผู้รับอนุญาตจะต้องปฏิบัติตามเงื่อนไขที่แนบท้ายหนังสืออนุญาตนี้',\n\t`headerEn` varchar(500) DEFAULT 'The permit holder must comply with the conditions attached to this permit.',\n\t`isDefault` boolean NOT NULL DEFAULT false,\n\t`isActive` boolean NOT NULL DEFAULT true,\n\t`createdBy` int,\n\t`updatedBy` int,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `permit_condition_templates_id` PRIMARY KEY(`id`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute CREATE TABLE `permit_condition_templates` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`name` varchar(200) NOT NULL,\n\t`serviceType` varchar(100) NOT NULL,\n\t`conditions` json NOT NULL,\n\t`headerTh` varchar(500) DEFAULT 'ผู้รับอนุญาตจะต้องปฏิบัติตามเงื่อนไขที่แนบท้ายหนังสืออนุญาตนี้',\n\t`headerEn` varchar(500) DEFAULT 'The permit holder must comply with the conditions attached to this permit.',\n\t`isDefault` boolean NOT NULL DEFAULT false,\n\t`isActive` boolean NOT NULL DEFAULT true,\n\t`createdBy` int,\n\t`updatedBy` int,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `permit_condition_templates_id` PRIMARY KEY(`id`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1699
+}

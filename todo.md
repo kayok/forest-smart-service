@@ -2107,3 +2107,32 @@
 - [x] Add back button to ForestAI page to return to previous page
 - [x] Fix permit preview dialog: make wider, improve zoom/full-page controls
 - [x] Fix dotted lines in permit document: align to baseline, fill full width, reduce dot size
+
+## Phase 206: Real-time Dashboard, LINE Notify, Dynamic Permit Templates
+
+### Feature 1: Real-time Dashboard (SSE/Polling)
+- [x] 1. Create SSE endpoint for real-time dashboard events
+- [x] 2. Build useRealtimeUpdates hook for auto-refreshing data
+- [x] 3. Add live status indicators (green pulse) on dashboard cards
+- [x] 4. Auto-refresh application list when status changes
+- [x] 5. Show toast notifications for new events in real-time
+
+### Feature 2: LINE Notify Integration
+- [x] 6. Create LINE Notify service module on server
+- [x] 7. Add LINE token configuration in system settings
+- [x] 8. Send LINE notification on application approval/rejection
+- [x] 9. Send LINE notification on permit issuance
+- [x] 10. Add LINE notification preferences in user settings
+- [x] 11. LINE notification history/log
+
+### Feature 3: Dynamic Permit Templates
+- [x] 12. Create permit_condition_templates table (template name, conditions, header, etc.)
+- [x] 13. Build template editor UI for officers (PermitConditionTemplates page)
+- [x] 14. Allow officers to customize conditions text per service type
+- [x] 15. Template versioning and preview before applying
+- [x] 16. Apply custom template when generating permit documents
+
+### Testing & Delivery
+- [x] 17. Write vitest tests for all 3 features
+- [x] 18. Run full test suite and save checkpoint
+- [x] 19. Sync to GitHub

@@ -832,3 +832,21 @@ export const pdpaConsents = mysqlTable("pdpa_consents", {
 });
 export type PdpaConsentType = typeof pdpaConsents.$inferSelect;
 export type InsertPdpaConsent = typeof pdpaConsents.$inferInsert;
+
+// ─── Dynamic Permit Condition Templates ───
+export const permitConditionTemplates = mysqlTable("permit_condition_templates", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  serviceType: varchar("serviceType", { length: 100 }).notNull(),
+  conditions: json("conditions").notNull(), // Array of { textTh: string, textEn: string }
+  headerTh: varchar("headerTh", { length: 500 }).default("ผู้รับอนุญาตจะต้องปฏิบัติตามเงื่อนไขที่แนบท้ายหนังสืออนุญาตนี้"),
+  headerEn: varchar("headerEn", { length: 500 }).default("The permit holder must comply with the conditions attached to this permit."),
+  isDefault: boolean("isDefault").default(false).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdBy: int("createdBy"),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type PermitConditionTemplateType = typeof permitConditionTemplates.$inferSelect;
+export type InsertPermitConditionTemplate = typeof permitConditionTemplates.$inferInsert;

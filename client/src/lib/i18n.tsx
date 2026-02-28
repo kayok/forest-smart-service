@@ -31,6 +31,7 @@ const translations: TranslationMap = {
   "nav.faqManagement": { th: "จัดการ FAQ Bot", en: "FAQ Bot Management" },
   "nav.apiIntegrations": { th: "เชื่อมต่อระบบภายนอก", en: "API Integrations" },
   "nav.verificationDashboard": { th: "แดชบอร์ดการตรวจสอบ", en: "Verification Dashboard" },
+  "nav.permitTemplates": { th: "แม่แบบเงื่อนไขใบอนุญาต", en: "Permit Condition Templates" },
   "nav.settings": { th: "ตั้งค่าระบบ", en: "System Settings" },
   "nav.reports": { th: "รายงาน", en: "Reports" },
   "nav.citizenPortal": { th: "ระบบประชาชน", en: "Citizen Portal" },

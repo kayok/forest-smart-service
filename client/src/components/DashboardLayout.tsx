@@ -122,6 +122,7 @@ const menuGroups: MenuGroup[] = [
       { icon: Bot, labelKey: "nav.faqManagement", path: "/admin/faq", roles: USER_MANAGEMENT_ROLES },
       { icon: Plug, labelKey: "nav.apiIntegrations", path: "/admin/api-integrations", roles: USER_MANAGEMENT_ROLES },
       { icon: ShieldCheck, labelKey: "nav.verificationDashboard", path: "/admin/verification-dashboard", roles: USER_MANAGEMENT_ROLES },
+      { icon: FileText, labelKey: "nav.permitTemplates", path: "/admin/permit-templates", roles: USER_MANAGEMENT_ROLES },
     ],
   },
 ];

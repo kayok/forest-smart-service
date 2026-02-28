@@ -19,6 +19,8 @@ import {
 } from "recharts";
 import { useState, useMemo, useCallback } from "react";
 import { toast } from "sonner";
+import { useRealtimeUpdates } from "@/hooks/useRealtimeUpdates";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 const COLORS = ["#059669", "#0d9488", "#0891b2", "#2563eb", "#7c3aed", "#c026d3", "#e11d48", "#ea580c", "#ca8a04", "#65a30d"];
 
@@ -71,18 +73,37 @@ export default function Dashboard() {
     setFilterDateRange("all");
   }, []);
 
-  // ─── Data Queries ───
-  const { data: stats, isLoading: statsLoading } = trpc.dashboard.stats.useQuery();
-  const { data: byService } = trpc.dashboard.byServiceType.useQuery();
-  const { data: trend } = trpc.dashboard.monthlyTrend.useQuery();
-  const { data: byStatus } = trpc.dashboard.byStatus.useQuery();
-  const { data: byProvince } = trpc.dashboard.byProvince.useQuery();
-  const { data: serviceByProvince } = trpc.dashboard.serviceByProvince.useQuery();
+  const utils = trpc.useUtils();
+  const { user } = useAuth();
+
+  // ─── Real-time SSE Updates ───
+  const { isConnected, eventCount } = useRealtimeUpdates({
+    enabled: true,
+    userId: user?.id,
+    onEvent: useCallback((event: { type: string }) => {
+      if (["application_status_changed", "new_application", "payment_received", "permit_issued", "dashboard_refresh"].includes(event.type)) {
+        utils.dashboard.stats.invalidate();
+        utils.dashboard.byServiceType.invalidate();
+        utils.dashboard.byStatus.invalidate();
+        utils.dashboard.byProvince.invalidate();
+        utils.executive.kpis.invalidate();
+      }
+    }, [utils]),
+    showToasts: true,
+  });
+
+  // ─── Data Queries (with auto-refresh fallback) ───
+  const { data: stats, isLoading: statsLoading } = trpc.dashboard.stats.useQuery(undefined, { refetchInterval: 60000 });
+  const { data: byService } = trpc.dashboard.byServiceType.useQuery(undefined, { refetchInterval: 60000 });
+  const { data: trend } = trpc.dashboard.monthlyTrend.useQuery(undefined, { refetchInterval: 120000 });
+  const { data: byStatus } = trpc.dashboard.byStatus.useQuery(undefined, { refetchInterval: 60000 });
+  const { data: byProvince } = trpc.dashboard.byProvince.useQuery(undefined, { refetchInterval: 120000 });
+  const { data: serviceByProvince } = trpc.dashboard.serviceByProvince.useQuery(undefined, { refetchInterval: 120000 });
   const { data: exportData } = trpc.export.dashboardData.useQuery();
-  const { data: kpis } = trpc.executive.kpis.useQuery();
-  const { data: topOfficers } = trpc.executive.topOfficers.useQuery();
-  const { data: yearlyData } = trpc.executive.yearlyComparison.useQuery();
-  const { data: sla } = trpc.executive.slaCompliance.useQuery();
+  const { data: kpis } = trpc.executive.kpis.useQuery(undefined, { refetchInterval: 60000 });
+  const { data: topOfficers } = trpc.executive.topOfficers.useQuery(undefined, { refetchInterval: 120000 });
+  const { data: yearlyData } = trpc.executive.yearlyComparison.useQuery(undefined, { refetchInterval: 120000 });
+  const { data: sla } = trpc.executive.slaCompliance.useQuery(undefined, { refetchInterval: 60000 });
 
   // ─── Derived Data ───
   const appChange = kpis && kpis.lastMonthApps > 0
@@ -266,8 +287,17 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold text-foreground">
             {isTh ? "แดชบอร์ดภาพรวม" : "Dashboard Overview"}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
             {isTh ? "ภาพรวมผลการดำเนินงานระบบบริการอัจฉริยะ กรมป่าไม้" : "Forest Smart Service Performance Overview"}
+            {isConnected && (
+              <span className="inline-flex items-center gap-1 text-xs text-green-600 bg-green-50 dark:bg-green-950 px-2 py-0.5 rounded-full">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                </span>
+                {isTh ? "อัปเดตสด" : "Live"}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">

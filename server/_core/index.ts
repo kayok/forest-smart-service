@@ -35,6 +35,18 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
+
+  // SSE endpoint for real-time dashboard events
+  const { eventBus } = await import("../realtimeEvents");
+  app.get("/api/events", (req, res) => {
+    const clientId = `sse-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
+    eventBus.addClient(clientId, res, userId);
+    req.on("close", () => eventBus.removeClient(clientId));
+  });
+  app.get("/api/events/recent", (_req, res) => {
+    res.json(eventBus.getRecentEvents(20));
+  });
   // tRPC API
   app.use(
     "/api/trpc",

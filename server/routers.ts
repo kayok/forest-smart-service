@@ -91,6 +91,8 @@ import {
   createPermitRenewal, getPermitRenewals, approvePermitRenewal, rejectPermitRenewal,
   getExpiringPermits, getPermitRenewalStats,
   recordPdpaConsent, getUserConsentStatus, getUserConsentHistory, revokePdpaConsent,
+  getPermitConditionTemplates, getDefaultPermitConditionTemplate, getPermitConditionTemplateById,
+  createPermitConditionTemplate, updatePermitConditionTemplate, deletePermitConditionTemplate,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -156,6 +158,16 @@ export const appRouter = router({
         action: "create", resource: "application", resourceId: result.applicationNumber,
         details: { serviceType: input.serviceType },
       });
+      // ─── Real-time SSE Event ───
+      try {
+        const { emitNewApplication } = await import("./realtimeEvents");
+        emitNewApplication({
+          applicationId: result.id,
+          applicationNumber: result.applicationNumber,
+          serviceType: input.serviceType,
+          applicantName: input.applicantName,
+        });
+      } catch (e) { console.warn("[SSE] Failed:", e); }
       return result;
     }),
 
@@ -369,6 +381,18 @@ export const appRouter = router({
           });
         }
       } catch (e) { console.warn("[SLA Auto-Track] Failed:", e); }
+
+      // ─── Real-time SSE Event ───
+      try {
+        const { emitApplicationStatusChanged } = await import("./realtimeEvents");
+        emitApplicationStatusChanged({
+          applicationId: input.id,
+          applicationNumber: app.applicationNumber,
+          newStatus: input.status,
+          oldStatus,
+          updatedBy: ctx.user.name || String(ctx.user.id),
+        });
+      } catch (e) { console.warn("[SSE] Failed:", e); }
 
       return result;
     }),
@@ -783,6 +807,16 @@ export const appRouter = router({
         action: "confirm_payment", resource: "payment", resourceId: payment.paymentNumber,
         details: { method: input.paymentMethod, amount: payment.totalAmount, receiptNumber },
       });
+      // ─── Real-time SSE Event ───
+      try {
+        const { emitPaymentReceived } = await import("./realtimeEvents");
+        emitPaymentReceived({
+          applicationId: payment.applicationId,
+          applicationNumber: app?.applicationNumber || "",
+          amount: Number(payment.totalAmount),
+          paymentNumber: payment.paymentNumber,
+        });
+      } catch (e) { console.warn("[SSE] Failed:", e); }
       return { success: true, receiptNumber, paymentNumber: payment.paymentNumber };
     }),
 
@@ -917,6 +951,34 @@ export const appRouter = router({
         action: "sign_permit", resource: "permit", resourceId: input.permitId.toString(),
         details: { verificationCode, signedBy: input.signerName },
       });
+
+      // ─── LINE Notify on Permit Issuance ───
+      try {
+        const { applications } = await import("../drizzle/schema");
+        const [app] = await dbInstance.select().from(applications).where(eq(applications.id, permit.applicationId)).limit(1);
+        if (app) {
+          const prefs = await getNotificationPreferences(app.applicantId);
+          if (prefs?.lineNotifyEnabled && prefs?.lineNotifyToken) {
+            const { sendLinePermitNotify } = await import("./lineNotify");
+            await sendLinePermitNotify({
+              token: prefs.lineNotifyToken,
+              applicationNumber: app.applicationNumber,
+              permitNumber: permit.permitNumber,
+            });
+          }
+        }
+      } catch (e) { console.warn("[LINE Notify] Failed on permit sign:", e); }
+
+      // ─── Real-time SSE Event ───
+      try {
+        const { emitPermitIssued } = await import("./realtimeEvents");
+        emitPermitIssued({
+          permitId: permit.id,
+          permitNumber: permit.permitNumber,
+          applicationNumber: permit.permitNumber,
+          holderName: permit.holderName,
+        });
+      } catch (e) { console.warn("[SSE] Failed:", e); }
 
       return { success: true, verificationCode, signatureHash };
     }),
@@ -2411,6 +2473,11 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => {
       const result = await approvePermitRenewal(input.id, ctx.user.id, input.newExpiryDate, input.reviewNotes);
       await createAuditLog({ userId: ctx.user.id, action: "permit_renewal_approved", resource: "permit_renewal", resourceId: input.id.toString(), details: `Approved with new expiry: ${input.newExpiryDate.toISOString()}` });
+      // LINE Notify + SSE for renewal approval
+      try {
+        const { emitRenewalRequested } = await import("./realtimeEvents");
+        emitRenewalRequested({ renewalId: input.id, permitNumber: (result as any)?.permitNumber || "", status: "approved" });
+      } catch (e) { console.warn("[SSE] Failed:", e); }
       return result;
     }),
 
@@ -2420,6 +2487,11 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => {
       const result = await rejectPermitRenewal(input.id, ctx.user.id, input.reviewNotes);
       await createAuditLog({ userId: ctx.user.id, action: "permit_renewal_rejected", resource: "permit_renewal", resourceId: input.id.toString(), details: `Rejected: ${input.reviewNotes}` });
+      // SSE for renewal rejection
+      try {
+        const { emitRenewalRequested } = await import("./realtimeEvents");
+        emitRenewalRequested({ renewalId: input.id, permitNumber: (result as any)?.permitNumber || "", status: "rejected" });
+      } catch (e) { console.warn("[SSE] Failed:", e); }
       return result;
     }),
 
@@ -4974,6 +5046,92 @@ export const appRouter = router({
         resource: "pdpa_consent",
         resourceId: input?.consentType || "all",
         details: { consentType: input?.consentType || "all" },
+      });
+      return result;
+    }),
+  }),
+
+  // ─── Permit Condition Templates ───
+  permitConditionTemplate: router({
+    list: protectedProcedure.input(z.object({
+      serviceType: z.string().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getPermitConditionTemplates(input?.serviceType);
+    }),
+
+    getDefault: protectedProcedure.input(z.object({
+      serviceType: z.string(),
+    })).query(async ({ input }) => {
+      return getDefaultPermitConditionTemplate(input.serviceType);
+    }),
+
+    getById: protectedProcedure.input(z.object({
+      id: z.number(),
+    })).query(async ({ input }) => {
+      return getPermitConditionTemplateById(input.id);
+    }),
+
+    create: adminProcedure.input(z.object({
+      name: z.string().min(1),
+      serviceType: z.string(),
+      conditions: z.array(z.object({
+        textTh: z.string(),
+        textEn: z.string(),
+      })),
+      headerTh: z.string().optional(),
+      headerEn: z.string().optional(),
+      isDefault: z.boolean().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await createPermitConditionTemplate({
+        ...input,
+        createdBy: ctx.user.id,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "create_permit_condition_template",
+        resource: "permit_condition_template",
+        resourceId: input.name,
+        details: { serviceType: input.serviceType, conditionCount: input.conditions.length },
+      });
+      return result;
+    }),
+
+    update: adminProcedure.input(z.object({
+      id: z.number(),
+      name: z.string().optional(),
+      conditions: z.array(z.object({
+        textTh: z.string(),
+        textEn: z.string(),
+      })).optional(),
+      headerTh: z.string().optional(),
+      headerEn: z.string().optional(),
+      isDefault: z.boolean().optional(),
+      isActive: z.boolean().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input;
+      const result = await updatePermitConditionTemplate(id, {
+        ...data,
+        updatedBy: ctx.user.id,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_permit_condition_template",
+        resource: "permit_condition_template",
+        resourceId: id.toString(),
+        details: data,
+      });
+      return result;
+    }),
+
+    delete: adminProcedure.input(z.object({
+      id: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await deletePermitConditionTemplate(input.id);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "delete_permit_condition_template",
+        resource: "permit_condition_template",
+        resourceId: input.id.toString(),
       });
       return result;
     }),
