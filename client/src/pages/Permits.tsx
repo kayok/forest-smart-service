@@ -2,12 +2,13 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink, Shield, QrCode, Search, Filter, PenLine } from "lucide-react";
+import { Award, Download, Loader2, FileText, Calendar, Printer, Eye, ExternalLink, Shield, QrCode, Search, Filter, PenLine, CheckSquare, Package, ZoomIn, ZoomOut, Maximize2, Minimize2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useCallback } from "react";
 import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
 import { ExportFilteredData } from "@/components/ExportFilteredData";
@@ -23,7 +24,6 @@ const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_20: { th: "ขออนุญาตปลูกสร้างสวนป่า - ม.20", en: "Forest Plantation Permit - Sec.20" },
 };
 
-// Official form numbers based on real Royal Forest Department forms
 const FORM_NUMBERS: Record<string, string> = {
   section_4_1_bangkok: "ป.๘๔-๓",
   section_4_1_regional: "ป.๘๔-๔",
@@ -34,72 +34,27 @@ const FORM_NUMBERS: Record<string, string> = {
   section_20: "ป.ส.๒๓",
 };
 
-// Official legal references
 const LEGAL_REFS: Record<string, { th: string; en: string }> = {
-  section_4_1_bangkok: {
-    th: "อาศัยอำนาจตามความในมาตรา ๕๔ แห่งพระราชบัญญัติป่าไม้ พุทธศักราช ๒๔๘๔",
-    en: "By virtue of Section 54 of the Forest Act B.E. 2484 (1941)",
-  },
-  section_4_1_regional: {
-    th: "อาศัยอำนาจตามความในมาตรา ๕๔ แห่งพระราชบัญญัติป่าไม้ พุทธศักราช ๒๔๘๔",
-    en: "By virtue of Section 54 of the Forest Act B.E. 2484 (1941)",
-  },
-  section_13_1: {
-    th: "อาศัยอำนาจตามความในมาตรา ๑๓/๑ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗",
-    en: "By virtue of Section 13/1 of the National Reserved Forest Act B.E. 2507 (1964)",
-  },
-  section_16: {
-    th: "อาศัยอำนาจตามความในมาตรา ๑๖ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗",
-    en: "By virtue of Section 16 of the National Reserved Forest Act B.E. 2507 (1964)",
-  },
-  section_17: {
-    th: "อาศัยอำนาจตามความในมาตรา ๑๗ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗",
-    en: "By virtue of Section 17 of the National Reserved Forest Act B.E. 2507 (1964)",
-  },
-  section_18: {
-    th: "อาศัยอำนาจตามความในมาตรา ๑๘ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗",
-    en: "By virtue of Section 18 of the National Reserved Forest Act B.E. 2507 (1964)",
-  },
-  section_20: {
-    th: "อาศัยอำนาจตามความในมาตรา ๒๐ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗",
-    en: "By virtue of Section 20 of the National Reserved Forest Act B.E. 2507 (1964)",
-  },
+  section_4_1_bangkok: { th: "อาศัยอำนาจตามความในมาตรา ๕๔ แห่งพระราชบัญญัติป่าไม้ พุทธศักราช ๒๔๘๔", en: "By virtue of Section 54 of the Forest Act B.E. 2484 (1941)" },
+  section_4_1_regional: { th: "อาศัยอำนาจตามความในมาตรา ๕๔ แห่งพระราชบัญญัติป่าไม้ พุทธศักราช ๒๔๘๔", en: "By virtue of Section 54 of the Forest Act B.E. 2484 (1941)" },
+  section_13_1: { th: "อาศัยอำนาจตามความในมาตรา ๑๓/๑ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗", en: "By virtue of Section 13/1 of the National Reserved Forest Act B.E. 2507 (1964)" },
+  section_16: { th: "อาศัยอำนาจตามความในมาตรา ๑๖ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗", en: "By virtue of Section 16 of the National Reserved Forest Act B.E. 2507 (1964)" },
+  section_17: { th: "อาศัยอำนาจตามความในมาตรา ๑๗ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗", en: "By virtue of Section 17 of the National Reserved Forest Act B.E. 2507 (1964)" },
+  section_18: { th: "อาศัยอำนาจตามความในมาตรา ๑๘ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗", en: "By virtue of Section 18 of the National Reserved Forest Act B.E. 2507 (1964)" },
+  section_20: { th: "อาศัยอำนาจตามความในมาตรา ๒๐ แห่งพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗", en: "By virtue of Section 20 of the National Reserved Forest Act B.E. 2507 (1964)" },
 };
 
-// Official permit titles
 const PERMIT_TITLES: Record<string, { th: string; en: string }> = {
-  section_4_1_bangkok: {
-    th: "ใบอนุญาตทำประโยชน์ในเขตป่า",
-    en: "Forest Area Utilization Permit",
-  },
-  section_4_1_regional: {
-    th: "ใบอนุญาตทำประโยชน์ในเขตป่า",
-    en: "Forest Area Utilization Permit",
-  },
-  section_13_1: {
-    th: "หนังสืออนุญาตให้ส่วนราชการใช้พื้นที่ป่าสงวนแห่งชาติ",
-    en: "Government Agency National Forest Reserve Use Permit",
-  },
-  section_16: {
-    th: "หนังสืออนุญาตให้เข้าทำประโยชน์หรืออยู่อาศัยภายในเขตป่าสงวนแห่งชาติ",
-    en: "National Forest Reserve Utilization and Habitation Permit",
-  },
-  section_17: {
-    th: "หนังสืออนุญาตให้เข้าไปศึกษาหรือวิจัยทางวิชาการภายในเขตป่าสงวนแห่งชาติ",
-    en: "National Forest Reserve Academic Research Permit",
-  },
-  section_18: {
-    th: "หนังสืออนุญาตให้ใช้ประโยชน์ภายในเขตป่าสงวนแห่งชาติ",
-    en: "National Forest Reserve Use Permit",
-  },
-  section_20: {
-    th: "หนังสืออนุญาตให้ปลูกสร้างสวนป่าภายในเขตป่าสงวนแห่งชาติ",
-    en: "National Forest Reserve Plantation Permit",
-  },
+  section_4_1_bangkok: { th: "ใบอนุญาตทำประโยชน์ในเขตป่า", en: "Forest Area Utilization Permit" },
+  section_4_1_regional: { th: "ใบอนุญาตทำประโยชน์ในเขตป่า", en: "Forest Area Utilization Permit" },
+  section_13_1: { th: "หนังสืออนุญาตให้ส่วนราชการใช้พื้นที่ป่าสงวนแห่งชาติ", en: "Government Agency National Forest Reserve Use Permit" },
+  section_16: { th: "หนังสืออนุญาตให้เข้าทำประโยชน์หรืออยู่อาศัยภายในเขตป่าสงวนแห่งชาติ", en: "National Forest Reserve Utilization and Habitation Permit" },
+  section_17: { th: "หนังสืออนุญาตให้เข้าไปศึกษาหรือวิจัยทางวิชาการภายในเขตป่าสงวนแห่งชาติ", en: "National Forest Reserve Academic Research Permit" },
+  section_18: { th: "หนังสืออนุญาตให้ใช้ประโยชน์ภายในเขตป่าสงวนแห่งชาติ", en: "National Forest Reserve Use Permit" },
+  section_20: { th: "หนังสืออนุญาตให้ปลูกสร้างสวนป่าภายในเขตป่าสงวนแห่งชาติ", en: "National Forest Reserve Plantation Permit" },
 };
 
 const GARUDA_URL = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/nbXxyHsbmkvthfTR.png";
-const FOREST_LOGO_URL = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG";
 
 function toThaiDate(dateStr: string | number | null | undefined): string {
   if (!dateStr) return "....................";
@@ -121,6 +76,8 @@ export default function Permits() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkExporting, setBulkExporting] = useState(false);
 
   const { data: permits, isLoading } = trpc.permit.listFiltered.useQuery({
     serviceType: serviceFilter !== "all" ? serviceFilter : undefined,
@@ -129,6 +86,8 @@ export default function Permits() {
   });
   const [previewPermit, setPreviewPermit] = useState<any>(null);
   const [signPermitDialog, setSignPermitDialog] = useState<any>(null);
+  const [previewZoom, setPreviewZoom] = useState(100);
+  const [previewFullPage, setPreviewFullPage] = useState(false);
 
   const signMutation = trpc.permit.signPermit.useMutation({
     onSuccess: (data) => {
@@ -195,6 +154,89 @@ export default function Permits() {
     toast.success(isTh ? "ดาวน์โหลดใบเสร็จสำเร็จ" : "Receipt downloaded");
   };
 
+  // Bulk selection
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    if (selectedIds.size === filteredPermits.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredPermits.map((p: any) => p.id)));
+    }
+  }, [selectedIds.size, filteredPermits]);
+
+  // Bulk export as ZIP of HTML files
+  const handleBulkExport = useCallback(async () => {
+    const selected = filteredPermits.filter((p: any) => selectedIds.has(p.id));
+    if (!selected.length) {
+      toast.error(isTh ? "กรุณาเลือกใบอนุญาตอย่างน้อย 1 ใบ" : "Please select at least 1 permit");
+      return;
+    }
+    setBulkExporting(true);
+    try {
+      // Generate individual HTML files and bundle them
+      const files: { name: string; content: string }[] = [];
+      for (const p of selected) {
+        const html = generatePermitHTML(p, language);
+        files.push({ name: `permit_${p.permitNumber || p.id}.html`, content: html });
+        const receipt = generateReceiptHTML(p, language);
+        files.push({ name: `receipt_${p.permitNumber || p.id}.html`, content: receipt });
+      }
+
+      // If only 1 permit, download directly
+      if (selected.length === 1) {
+        const blob = new Blob([files[0].content], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = files[0].name;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success(isTh ? "ดาวน์โหลดใบอนุญาตสำเร็จ" : "Permit downloaded");
+      } else {
+        // Use JSZip-like approach with Blob for multiple files
+        // Create a combined HTML with all permits
+        const combinedHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>${isTh ? "ใบอนุญาตทั้งหมด" : "All Permits"} (${selected.length})</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
+  @page { size: A4; margin: 20mm; }
+  body { font-family: 'Sarabun', serif; margin: 0; padding: 0; }
+  .page-break { page-break-after: always; break-after: page; }
+  .permit-wrapper { padding: 30px; max-width: 800px; margin: 0 auto; }
+  @media print { .permit-wrapper { padding: 0; } }
+</style></head><body>
+${selected.map((p: any, i: number) => {
+  const permitHtml = generatePermitBodyHTML(p, language);
+  return `<div class="permit-wrapper ${i < selected.length - 1 ? 'page-break' : ''}">${permitHtml}</div>`;
+}).join('\n')}
+</body></html>`;
+
+        const blob = new Blob([combinedHtml], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `permits_bulk_${selected.length}_${Date.now()}.html`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success(isTh
+          ? `ส่งออกใบอนุญาต ${selected.length} ใบสำเร็จ`
+          : `Exported ${selected.length} permits successfully`);
+      }
+      setSelectedIds(new Set());
+    } catch (err) {
+      toast.error(isTh ? "เกิดข้อผิดพลาดในการส่งออก" : "Export failed");
+    } finally {
+      setBulkExporting(false);
+    }
+  }, [filteredPermits, selectedIds, isTh, language]);
+
   if (isLoading) {
     return <div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-green-600" /></div>;
   }
@@ -225,28 +267,41 @@ export default function Permits() {
             onDateRangeChange={setDateRange}
             language={language}
           />
-          <ExportFilteredData
-            data={filteredPermits}
-            columns={[
-              { key: "permitNumber", label: isTh ? "เลขใบอนุญาต" : "Permit No." },
-              { key: "holderName", label: isTh ? "ชื่อผู้ถือ" : "Holder" },
-              { key: "serviceType", label: isTh ? "ประเภท" : "Type" },
-              { key: "issueDate", label: isTh ? "วันที่ออก" : "Issue Date" },
-              { key: "expiryDate", label: isTh ? "วันหมดอายุ" : "Expiry Date" },
-              { key: "status", label: isTh ? "สถานะ" : "Status" },
-            ]}
-            filename="permits"
-            language={language}
-            dateRange={dateRange}
-            rowMapper={(p: any) => [
-              p.permitNumber || "",
-              p.holderName || p.applicantName || "",
-              SERVICE_LABELS[p.serviceType]?.[language] || p.serviceType || "",
-              p.issueDate ? new Date(p.issueDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
-              p.expiryDate ? new Date(p.expiryDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
-              p.status || "",
-            ]}
-          />
+          <div className="flex items-center gap-2">
+            {selectedIds.size > 0 && (
+              <Button
+                size="sm"
+                onClick={handleBulkExport}
+                disabled={bulkExporting}
+                className="bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                {bulkExporting ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Package className="h-3.5 w-3.5 mr-1" />}
+                {isTh ? `ส่งออก (${selectedIds.size})` : `Export (${selectedIds.size})`}
+              </Button>
+            )}
+            <ExportFilteredData
+              data={filteredPermits}
+              columns={[
+                { key: "permitNumber", label: isTh ? "เลขใบอนุญาต" : "Permit No." },
+                { key: "holderName", label: isTh ? "ชื่อผู้ถือ" : "Holder" },
+                { key: "serviceType", label: isTh ? "ประเภท" : "Type" },
+                { key: "issueDate", label: isTh ? "วันที่ออก" : "Issue Date" },
+                { key: "expiryDate", label: isTh ? "วันหมดอายุ" : "Expiry Date" },
+                { key: "status", label: isTh ? "สถานะ" : "Status" },
+              ]}
+              filename="permits"
+              language={language}
+              dateRange={dateRange}
+              rowMapper={(p: any) => [
+                p.permitNumber || "",
+                p.holderName || p.applicantName || "",
+                SERVICE_LABELS[p.serviceType]?.[language] || p.serviceType || "",
+                p.issueDate ? new Date(p.issueDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
+                p.expiryDate ? new Date(p.expiryDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "",
+                p.status || "",
+              ]}
+            />
+          </div>
         </div>
         <SavedFilters
           storageKey="permits"
@@ -298,6 +353,26 @@ export default function Permits() {
         </Select>
       </div>
 
+      {/* Bulk select bar */}
+      {filteredPermits.length > 0 && (
+        <div className="flex items-center gap-3 mb-4 p-2 bg-gray-50 rounded-lg border">
+          <Checkbox
+            checked={selectedIds.size === filteredPermits.length && filteredPermits.length > 0}
+            onCheckedChange={toggleSelectAll}
+          />
+          <span className="text-sm text-gray-600">
+            {selectedIds.size > 0
+              ? (isTh ? `เลือกแล้ว ${selectedIds.size} จาก ${filteredPermits.length} ใบ` : `${selectedIds.size} of ${filteredPermits.length} selected`)
+              : (isTh ? "เลือกทั้งหมด" : "Select all")}
+          </span>
+          {selectedIds.size > 0 && (
+            <Button size="sm" variant="ghost" className="text-xs text-gray-500" onClick={() => setSelectedIds(new Set())}>
+              {isTh ? "ยกเลิกทั้งหมด" : "Clear"}
+            </Button>
+          )}
+        </div>
+      )}
+
       {!filteredPermits?.length ? (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
@@ -311,12 +386,18 @@ export default function Permits() {
           {filteredPermits.map((p: any) => {
             const isExpired = p.expiryDate && new Date(p.expiryDate) < new Date();
             const formNo = FORM_NUMBERS[p.serviceType] || "ป.ส.๒๓";
+            const isSelected = selectedIds.has(p.id);
             return (
-              <Card key={p.id} className={`overflow-hidden ${isExpired ? "border-red-200" : "border-green-200"}`}>
+              <Card key={p.id} className={`overflow-hidden transition-all ${isSelected ? "ring-2 ring-blue-500 border-blue-300" : isExpired ? "border-red-200" : "border-green-200"}`}>
                 <div className={`h-1.5 ${isExpired ? "bg-red-500" : "bg-gradient-to-r from-green-500 to-emerald-600"}`} />
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => toggleSelect(p.id)}
+                        className="mt-0.5"
+                      />
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isExpired ? "bg-red-100" : "bg-green-100"}`}>
                         <Award className={`h-5 w-5 ${isExpired ? "text-red-600" : "text-green-600"}`} />
                       </div>
@@ -336,15 +417,14 @@ export default function Permits() {
                   </div>
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2 text-gray-500">
-                      <Calendar className="h-3.5 w-3.5" />
+                      <Calendar className="h-3.5 w-3.5 shrink-0" />
                       <span>{isTh ? "วันออก:" : "Issued:"} {p.issueDate ? new Date(p.issueDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "-"}</span>
                     </div>
                     <div className="flex items-center gap-2 text-gray-500">
-                      <Calendar className="h-3.5 w-3.5" />
+                      <Calendar className="h-3.5 w-3.5 shrink-0" />
                       <span>{isTh ? "วันหมดอายุ:" : "Expires:"} {p.expiryDate ? new Date(p.expiryDate).toLocaleDateString(isTh ? "th-TH" : "en-US") : "-"}</span>
                     </div>
                   </div>
-                  {/* Digital Signature Badge */}
                   <div className="mt-3">
                     <SignatureVerificationBadge permit={p} language={language} />
                   </div>
@@ -356,7 +436,7 @@ export default function Permits() {
                       </Button>
                     )}
                     <Button size="sm" variant="outline" className="flex-1 text-green-700 border-green-300"
-                      onClick={() => setPreviewPermit(p)}>
+                      onClick={() => { setPreviewPermit(p); setPreviewZoom(100); setPreviewFullPage(false); }}>
                       <Eye className="h-3.5 w-3.5 mr-1" /> {isTh ? "ดูตัวอย่าง" : "Preview"}
                     </Button>
                     <Button size="sm" variant="outline" className="flex-1"
@@ -375,18 +455,54 @@ export default function Permits() {
         </div>
       )}
 
-      {/* Permit Preview Dialog */}
-      <Dialog open={!!previewPermit} onOpenChange={() => setPreviewPermit(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-white">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Award className="h-5 w-5 text-green-600" />
-              {isTh ? "ตัวอย่างใบอนุญาต" : "Permit Preview"}
-            </DialogTitle>
-          </DialogHeader>
-          {previewPermit && <OfficialPermitPreview permit={previewPermit} language={language} />}
-          <div className="flex justify-end gap-2 mt-4">
-            <Button variant="outline" onClick={() => setPreviewPermit(null)}>
+      {/* Permit Preview Dialog — with Zoom & Full Page */}
+      <Dialog open={!!previewPermit} onOpenChange={() => { setPreviewPermit(null); setPreviewFullPage(false); }}>
+        <DialogContent className={`bg-white ${previewFullPage ? "max-w-[100vw] w-[100vw] h-[100vh] max-h-[100vh] rounded-none m-0 p-0" : "max-w-6xl w-[90vw] max-h-[92vh]"} overflow-hidden flex flex-col`}>
+          {!previewFullPage && (
+            <DialogHeader className="shrink-0 px-6 pt-6">
+              <DialogTitle className="flex items-center gap-2">
+                <Award className="h-5 w-5 text-green-600" />
+                {isTh ? "ตัวอย่างใบอนุญาต" : "Permit Preview"}
+              </DialogTitle>
+            </DialogHeader>
+          )}
+          {/* Zoom & Full Page Controls */}
+          <div className={`flex items-center justify-between gap-2 shrink-0 ${previewFullPage ? "px-4 py-2 border-b bg-gray-50" : "px-6 py-2"}`}>
+            <div className="flex items-center gap-1">
+              <Button size="sm" variant="outline" className="h-8 w-8 p-0" onClick={() => setPreviewZoom(z => Math.max(50, z - 10))}>
+                <ZoomOut className="h-3.5 w-3.5" />
+              </Button>
+              <span className="text-xs font-medium w-12 text-center">{previewZoom}%</span>
+              <Button size="sm" variant="outline" className="h-8 w-8 p-0" onClick={() => setPreviewZoom(z => Math.min(200, z + 10))}>
+                <ZoomIn className="h-3.5 w-3.5" />
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 px-2 ml-1" onClick={() => setPreviewZoom(100)}>
+                <span className="text-xs">100%</span>
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" className="h-8 px-3" onClick={() => setPreviewFullPage(f => !f)}>
+                {previewFullPage ? <Minimize2 className="h-3.5 w-3.5 mr-1" /> : <Maximize2 className="h-3.5 w-3.5 mr-1" />}
+                <span className="text-xs">{previewFullPage ? (isTh ? "ย่อ" : "Exit") : (isTh ? "เต็มหน้า" : "Full Page")}</span>
+              </Button>
+              {previewFullPage && (
+                <Button size="sm" variant="outline" className="h-8 px-3" onClick={() => { setPreviewPermit(null); setPreviewFullPage(false); }}>
+                  <span className="text-xs">{isTh ? "ปิด" : "Close"}</span>
+                </Button>
+              )}
+            </div>
+          </div>
+          {/* Scrollable Preview Area */}
+          <div className={`flex-1 overflow-auto ${previewFullPage ? "p-4" : "px-6 pb-2"} bg-gray-100`}>
+            <div className="flex justify-center" style={{ minHeight: "100%" }}>
+              <div style={{ transform: `scale(${previewZoom / 100})`, transformOrigin: "top center", transition: "transform 0.2s ease" }}>
+                {previewPermit && <OfficialPermitPreview permit={previewPermit} language={language} />}
+              </div>
+            </div>
+          </div>
+          {/* Footer Actions */}
+          <div className={`flex justify-end gap-2 shrink-0 ${previewFullPage ? "px-4 py-3 border-t bg-white" : "px-6 pb-6 pt-2"}`}>
+            <Button variant="outline" onClick={() => { setPreviewPermit(null); setPreviewFullPage(false); }}>
               {isTh ? "ปิด" : "Close"}
             </Button>
             <Button onClick={() => { handlePrintPermit(previewPermit); }} className="bg-green-600 hover:bg-green-700 text-white">
@@ -420,7 +536,7 @@ export default function Permits() {
 
 /**
  * Official Government Permit Preview Component
- * Designed to match real Royal Forest Department document format
+ * Redesigned: reduced borders, aligned signatures, no word-break issues
  */
 function OfficialPermitPreview({ permit, language }: { permit: any; language: string }) {
   const isTh = language === "th";
@@ -432,145 +548,166 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
   const holderName = permit.holderName || permit.applicantName || "....................";
 
   return (
-    <div className="bg-white text-black p-6 sm:p-8 relative" style={{ fontFamily: "'Sarabun', 'TH Sarabun New', serif", lineHeight: 1.8 }}>
+    <div
+      className="bg-white text-black relative shadow-lg"
+      style={{
+        fontFamily: "'Sarabun', 'TH Sarabun New', serif",
+        lineHeight: 1.8,
+        width: "210mm",
+        minHeight: "297mm",
+        padding: "18mm 16mm",
+        border: "0.5px solid rgba(22,101,52,0.4)",
+        wordBreak: "keep-all",
+        overflowWrap: "anywhere",
+        whiteSpace: "normal",
+      }}
+    >
+      {/* Thin inner border */}
+      <div className="absolute pointer-events-none" style={{ top: "2px", left: "2px", right: "2px", bottom: "2px", border: "0.5px solid rgba(22,101,52,0.15)" }} />
+
+      {/* Security Cross-Hatch Pattern */}
+      <div className="absolute inset-0 pointer-events-none" style={{ opacity: 0.012, backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 40px, #166534 40px, #166534 41px), repeating-linear-gradient(-45deg, transparent, transparent 40px, #166534 40px, #166534 41px)' }} />
+
       {/* Watermark */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03] select-none">
-        <span className="text-[100px] font-bold text-gray-800 rotate-[-30deg] whitespace-nowrap">
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none" style={{ opacity: 0.025 }}>
+        <span className="text-[90px] font-bold text-gray-800" style={{ transform: "rotate(-30deg)", whiteSpace: "nowrap" }}>
           {isTh ? "กรมป่าไม้" : "ROYAL FOREST DEPT"}
         </span>
       </div>
 
-      {/* Form Number - top right */}
-      <div className="text-right text-sm text-gray-600 mb-2">
+      {/* Holographic Security Strip */}
+      <div className="absolute top-2 right-2 bottom-2 w-5 pointer-events-none overflow-hidden rounded-sm" style={{ opacity: 0.6 }}>
+        <div className="w-full h-full" style={{ background: 'linear-gradient(180deg, rgba(22,101,52,0.08) 0%, rgba(234,179,8,0.12) 25%, rgba(22,101,52,0.08) 50%, rgba(59,130,246,0.1) 75%, rgba(22,101,52,0.08) 100%)', animation: 'holographic 3s ease-in-out infinite' }} />
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[5px] text-green-900/20 font-mono tracking-[2px]" style={{ writingMode: "vertical-rl" }}>RFD-SECURE</span>
+        </div>
+      </div>
+
+      {/* Serial Number */}
+      <div className="absolute text-gray-400 font-mono" style={{ top: "6px", left: "8px", fontSize: "7px", letterSpacing: "0.5px" }}>
+        {permit.permitNumber} | {permit.verificationCode || 'N/A'}
+      </div>
+
+      <style>{`@keyframes holographic { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }`}</style>
+
+      {/* Form Number */}
+      <div style={{ textAlign: "right", fontSize: "13px", color: "#4b5563", marginBottom: "8px" }}>
         {isTh ? `แบบ ${formNo}` : `Form ${formNo}`}
       </div>
 
       {/* Garuda Emblem */}
-      <div className="text-center mb-4">
-        <img
-          src={GARUDA_URL}
-          alt="ตราครุฑ"
-          className="w-20 h-20 mx-auto object-contain"
-          style={{ filter: "grayscale(100%)" }}
-        />
+      <div style={{ textAlign: "center", marginBottom: "12px" }}>
+        <img src={GARUDA_URL} alt="ตราครุฑ" style={{ width: "72px", height: "72px", margin: "0 auto", objectFit: "contain", filter: "grayscale(100%)", display: "block" }} />
       </div>
 
       {/* Document Title */}
-      <div className="text-center mb-6">
-        <h1 className="text-xl font-bold tracking-wide">{permitTitle}</h1>
-        {permit.serviceType?.startsWith("section_4") ? (
-          <p className="text-sm text-gray-600 mt-1">
-            {isTh ? "ตามมาตรา ๕๔ แห่งพระราชบัญญัติป่าไม้ พุทธศักราช ๒๔๘๔" : "Under Section 54 of the Forest Act B.E. 2484"}
-          </p>
-        ) : (
-          <p className="text-sm text-gray-600 mt-1">
-            {isTh ? "ตามพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗" : "Under the National Reserved Forest Act B.E. 2507"}
-          </p>
-        )}
-        <div className="mt-2 border-b border-gray-400 w-48 mx-auto" />
+      <div style={{ textAlign: "center", marginBottom: "16px" }}>
+        <h1 style={{ fontSize: "18px", fontWeight: 700, letterSpacing: "0.5px", margin: 0, lineHeight: 1.4 }}>{permitTitle}</h1>
+        <p style={{ fontSize: "12px", color: "#4b5563", marginTop: "4px" }}>
+          {permit.serviceType?.startsWith("section_4")
+            ? (isTh ? "ตามมาตรา ๕๔ แห่งพระราชบัญญัติป่าไม้ พุทธศักราช ๒๔๘๔" : "Under Section 54 of the Forest Act B.E. 2484")
+            : (isTh ? "ตามพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗" : "Under the National Reserved Forest Act B.E. 2507")}
+        </p>
+        <div style={{ width: "180px", borderBottom: "1px solid #374151", margin: "8px auto 0" }} />
       </div>
 
       {/* Book/Volume and Office Info */}
-      <div className="flex justify-between text-sm mb-4">
-        <div>
-          <span>{isTh ? "เล่มที่" : "Vol."}</span>
-          <span className="border-b border-dotted border-gray-400 inline-block w-16 text-center mx-1">
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
+        <div style={{ whiteSpace: "nowrap" }}>
+          {isTh ? "เล่มที่" : "Vol."}
+          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "50px", textAlign: "center", margin: "0 4px" }}>
             {permit.permitNumber?.split("-")[1] || "......"}
           </span>
         </div>
-        <div>
-          <span>{isTh ? "ที่ทำการ" : "Office"}</span>
-          <span className="border-b border-dotted border-gray-400 inline-block w-40 text-center mx-1">
+        <div style={{ whiteSpace: "nowrap" }}>
+          {isTh ? "ที่ทำการ" : "Office"}
+          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "140px", textAlign: "center", margin: "0 4px" }}>
             {isTh ? "กรมป่าไม้" : "Royal Forest Department"}
           </span>
         </div>
       </div>
-      <div className="flex justify-between text-sm mb-6">
-        <div>
-          <span>{isTh ? "ฉบับที่" : "No."}</span>
-          <span className="border-b border-dotted border-gray-400 inline-block w-24 text-center mx-1 font-semibold">
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "16px" }}>
+        <div style={{ whiteSpace: "nowrap" }}>
+          {isTh ? "ฉบับที่" : "No."}
+          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "90px", textAlign: "center", margin: "0 4px", fontWeight: 600 }}>
             {permit.permitNumber}
           </span>
         </div>
-        <div>
-          <span>{isTh ? "วันที่" : "Date"}</span>
-          <span className="border-b border-dotted border-gray-400 inline-block w-40 text-center mx-1">
+        <div style={{ whiteSpace: "nowrap" }}>
+          {isTh ? "วันที่" : "Date"}
+          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "140px", textAlign: "center", margin: "0 4px" }}>
             {issueDate}
           </span>
         </div>
       </div>
 
       {/* Legal Reference */}
-      <p className="text-sm mb-4 indent-12 text-justify">
+      <p style={{ fontSize: "13px", marginBottom: "10px", textIndent: "3em", textAlign: "justify" }}>
         {legalRef}
       </p>
 
       {/* Authorization Body */}
-      <p className="text-sm mb-2 indent-12 text-justify">
-        {isTh
-          ? `อธิบดีกรมป่าไม้อนุญาตให้`
-          : `The Director-General of the Royal Forest Department hereby grants permission to`}
-        <span className="border-b border-dotted border-gray-400 inline-block w-48 text-center mx-1 font-semibold">
+      <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
+        {isTh ? "อธิบดีกรมป่าไม้อนุญาตให้" : "The Director-General of the Royal Forest Department hereby grants permission to"}
+        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px", fontWeight: 600 }}>
           {holderName}
         </span>
       </p>
 
       {/* Purpose */}
-      <p className="text-sm mb-2 indent-12 text-justify">
+      <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
         {isTh ? "กระทำการ" : "To carry out"}
-        <span className="border-b border-dotted border-gray-400 inline-block min-w-[200px] text-center mx-1">
+        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px" }}>
           {permit.purpose || (SERVICE_LABELS[permit.serviceType]?.[language] || "........................")}
         </span>
       </p>
 
-      {/* Location */}
-      <p className="text-sm mb-2 indent-12 text-justify">
-        {isTh ? "ในท้องที่" : "In the area of"}
-        {" "}
-        {isTh ? "ตำบล/แขวง" : "Sub-district"}
-        <span className="border-b border-dotted border-gray-400 inline-block w-28 text-center mx-1">
+      {/* Location — single line with nowrap for labels */}
+      <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
+        <span style={{ whiteSpace: "nowrap" }}>{isTh ? "ในท้องที่" : "In the area of"}{" "}{isTh ? "ตำบล/แขวง" : "Sub-district"}</span>
+        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px" }}>
           {permit.locationSubdistrict || "...................."}
         </span>
-        {isTh ? "อำเภอ/เขต" : "District"}
-        <span className="border-b border-dotted border-gray-400 inline-block w-28 text-center mx-1">
+        <span style={{ whiteSpace: "nowrap" }}>{isTh ? "อำเภอ/เขต" : "District"}</span>
+        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px" }}>
           {permit.locationDistrict || "...................."}
         </span>
-        {isTh ? "จังหวัด" : "Province"}
-        <span className="border-b border-dotted border-gray-400 inline-block w-28 text-center mx-1">
+        <span style={{ whiteSpace: "nowrap" }}>{isTh ? "จังหวัด" : "Province"}</span>
+        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px" }}>
           {permit.locationProvince || "...................."}
         </span>
       </p>
 
       {/* Area Size */}
-      <p className="text-sm mb-2 indent-12 text-justify">
-        {isTh ? "เนื้อที่" : "Area"}
-        <span className="border-b border-dotted border-gray-400 inline-block w-20 text-center mx-1">
+      <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
+        <span style={{ whiteSpace: "nowrap" }}>{isTh ? "เนื้อที่" : "Area"}</span>
+        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "60px", textAlign: "center", margin: "0 3px" }}>
           {permit.areaSize || ".........."}
         </span>
         <span>{permit.areaSizeUnit || (isTh ? "ไร่" : "rai")}</span>
         {" "}
-        {isTh ? "จนถึงวันที่" : "Until"}
-        <span className="border-b border-dotted border-gray-400 inline-block w-40 text-center mx-1">
+        <span style={{ whiteSpace: "nowrap" }}>{isTh ? "จนถึงวันที่" : "Until"}</span>
+        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "130px", textAlign: "center", margin: "0 3px" }}>
           {expiryDate}
         </span>
       </p>
 
       {/* Forest Area Name */}
       {permit.forestAreaName && (
-        <p className="text-sm mb-2 indent-12 text-justify">
+        <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
           {isTh ? "ในเขตป่าสงวนแห่งชาติ ป่า" : "In the National Forest Reserve"}
-          <span className="border-b border-dotted border-gray-400 inline-block min-w-[200px] text-center mx-1 font-semibold">
+          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px", fontWeight: 600 }}>
             {permit.forestAreaName}
           </span>
         </p>
       )}
 
       {/* Boundary Table */}
-      <p className="text-sm mb-3 indent-12">
+      <p style={{ fontSize: "13px", marginBottom: "8px", textIndent: "3em" }}>
         {isTh ? "ตามแผนที่แนบท้ายใบอนุญาต โดยมีอาณาเขตดังนี้" : "As per the map attached to this permit, with the following boundaries:"}
       </p>
 
-      <table className="w-full border-collapse text-sm mb-6">
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "16px" }}>
         <tbody>
           {[
             { th: "ทิศเหนือ", en: "North" },
@@ -578,125 +715,184 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
             { th: "ทิศใต้", en: "South" },
             { th: "ทิศตะวันตก", en: "West" },
           ].map((dir) => (
-            <tr key={dir.en} className="border-b border-gray-300">
-              <td className="py-2 pr-4 w-32 font-medium">{isTh ? dir.th : dir.en}</td>
-              <td className="py-2 px-2">{isTh ? "จด" : "Borders"}</td>
-              <td className="py-2 border-b border-dotted border-gray-400 w-40 text-center">
+            <tr key={dir.en} style={{ borderBottom: "1px solid #d1d5db" }}>
+              <td style={{ padding: "6px 8px", width: "100px", fontWeight: 500, whiteSpace: "nowrap" }}>{isTh ? dir.th : dir.en}</td>
+              <td style={{ padding: "6px 4px", whiteSpace: "nowrap" }}>{isTh ? "จด" : "Borders"}</td>
+              <td style={{ padding: "6px 4px", borderBottom: "1px dotted #9ca3af", width: "130px", textAlign: "center" }}>
                 {permit[`boundary${dir.en}`] || "...................."}
               </td>
-              <td className="py-2 px-2">{isTh ? "วัดได้" : "Measured"}</td>
-              <td className="py-2 border-b border-dotted border-gray-400 w-24 text-center">
+              <td style={{ padding: "6px 4px", whiteSpace: "nowrap" }}>{isTh ? "วัดได้" : "Measured"}</td>
+              <td style={{ padding: "6px 4px", borderBottom: "1px dotted #9ca3af", width: "70px", textAlign: "center" }}>
                 {permit[`boundary${dir.en}Distance`] || ".........."}
               </td>
-              <td className="py-2 pl-1">{isTh ? "เมตร" : "m"}</td>
+              <td style={{ padding: "6px 2px", whiteSpace: "nowrap" }}>{isTh ? "เมตร" : "m"}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
       {/* Conditions */}
-      <div className="mb-6">
-        <p className="text-sm font-semibold mb-2">
+      <div style={{ marginBottom: "16px" }}>
+        <p style={{ fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>
           {isTh ? "เงื่อนไข" : "Conditions"}
         </p>
-        <p className="text-sm indent-12 mb-2">
-          {isTh
-            ? "ผู้รับอนุญาตจะต้องปฏิบัติตามเงื่อนไขที่แนบท้ายหนังสืออนุญาตนี้"
-            : "The permit holder must comply with the conditions attached to this permit."}
+        <p style={{ fontSize: "12px", textIndent: "3em", marginBottom: "6px" }}>
+          {isTh ? "ผู้รับอนุญาตจะต้องปฏิบัติตามเงื่อนไขที่แนบท้ายหนังสืออนุญาตนี้" : "The permit holder must comply with the conditions attached to this permit."}
         </p>
-        <ol className="list-decimal list-inside text-sm space-y-1 pl-4">
-          <li>{isTh ? "ผู้ได้รับอนุญาตต้องปฏิบัติตามเงื่อนไขที่กำหนดอย่างเคร่งครัด" : "The permit holder must strictly comply with all prescribed conditions."}</li>
-          <li>{isTh ? "ห้ามโอนสิทธิ์การอนุญาตให้ผู้อื่นโดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษร" : "Transfer of permit rights is prohibited without written authorization."}</li>
-          <li>{isTh ? "ต้องรายงานผลการดำเนินงานตามกำหนดเวลาที่ระบุ" : "Progress reports must be submitted on schedule as specified."}</li>
-          <li>{isTh ? "ต้องดำเนินการฟื้นฟูสภาพป่าหลังสิ้นสุดระยะเวลาอนุญาต" : "Forest rehabilitation must be conducted after the permit period ends."}</li>
-          <li>{isTh ? "หากฝ่าฝืนเงื่อนไข อาจถูกเพิกถอนใบอนุญาตและดำเนินคดีตามกฎหมาย" : "Violation of conditions may result in permit revocation and legal action."}</li>
+        <ol style={{ listStyleType: "decimal", paddingLeft: "24px", fontSize: "12px" }}>
+          <li style={{ marginBottom: "3px" }}>{isTh ? "ผู้ได้รับอนุญาตต้องปฏิบัติตามเงื่อนไขที่กำหนดอย่างเคร่งครัด" : "The permit holder must strictly comply with all prescribed conditions."}</li>
+          <li style={{ marginBottom: "3px" }}>{isTh ? "ห้ามโอนสิทธิ์การอนุญาตให้ผู้อื่นโดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษร" : "Transfer of permit rights is prohibited without written authorization."}</li>
+          <li style={{ marginBottom: "3px" }}>{isTh ? "ต้องรายงานผลการดำเนินงานตามกำหนดเวลาที่ระบุ" : "Progress reports must be submitted on schedule as specified."}</li>
+          <li style={{ marginBottom: "3px" }}>{isTh ? "ต้องดำเนินการฟื้นฟูสภาพป่าหลังสิ้นสุดระยะเวลาอนุญาต" : "Forest rehabilitation must be conducted after the permit period ends."}</li>
+          <li style={{ marginBottom: "3px" }}>{isTh ? "หากฝ่าฝืนเงื่อนไข อาจถูกเพิกถอนใบอนุญาตและดำเนินคดีตามกฎหมาย" : "Violation of conditions may result in permit revocation and legal action."}</li>
         </ol>
       </div>
 
       {/* Digital Signature Status */}
       {permit.digitalSignatureHash && (
-        <div className="border border-gray-300 rounded p-4 mb-6 text-sm">
-          <div className="flex items-center gap-2 mb-2">
+        <div style={{ border: "1px solid #d1d5db", borderRadius: "4px", padding: "12px", marginBottom: "16px", fontSize: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px" }}>
             <Shield className="h-4 w-4 text-green-700" />
-            <span className="font-semibold">{isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
+            <span style={{ fontWeight: 600 }}>{isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", fontSize: "11px" }}>
             <div>
-              <span className="text-gray-500">{isTh ? "ผู้ลงนาม:" : "Signed by:"}</span>{" "}
-              <span className="font-medium">{permit.signedBy || "-"}</span>
+              <span style={{ color: "#6b7280" }}>{isTh ? "ผู้ลงนาม:" : "Signed by:"}</span>{" "}
+              <span style={{ fontWeight: 500 }}>{permit.signedBy || "-"}</span>
             </div>
             <div>
-              <span className="text-gray-500">{isTh ? "วันที่ลงนาม:" : "Signed on:"}</span>{" "}
-              <span className="font-medium">
+              <span style={{ color: "#6b7280" }}>{isTh ? "วันที่ลงนาม:" : "Signed on:"}</span>{" "}
+              <span style={{ fontWeight: 500 }}>
                 {permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" }) : "-"}
               </span>
             </div>
             <div>
-              <span className="text-gray-500">{isTh ? "รหัสยืนยัน:" : "Verification:"}</span>{" "}
-              <span className="font-mono font-semibold tracking-wider">{permit.verificationCode || "-"}</span>
+              <span style={{ color: "#6b7280" }}>{isTh ? "รหัสยืนยัน:" : "Verification:"}</span>{" "}
+              <span style={{ fontFamily: "monospace", fontWeight: 600, letterSpacing: "1px" }}>{permit.verificationCode || "-"}</span>
             </div>
             <div>
-              <span className="text-gray-500">{isTh ? "Hash:" : "Hash:"}</span>{" "}
-              <span className="font-mono text-[10px]">{permit.digitalSignatureHash?.substring(0, 24)}...</span>
+              <span style={{ color: "#6b7280" }}>Hash:</span>{" "}
+              <span style={{ fontFamily: "monospace", fontSize: "9px" }}>{permit.digitalSignatureHash?.substring(0, 24)}...</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Signature Blocks */}
-      <div className="flex justify-between mt-12 pt-4">
-        <div className="text-center w-52">
-          <div className="mt-16">
-            <div className="border-b border-gray-400 mb-1" />
-            <p className="text-sm">{isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</p>
-            <p className="text-xs text-gray-500 mt-1">
-              {isTh ? "วันที่ ...................." : "Date ...................."}
-            </p>
-          </div>
+      {/* Signature Blocks — ALIGNED at same level using CSS Grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "40px", marginTop: "40px", paddingTop: "16px", alignItems: "end" }}>
+        {/* Left: Permit Holder */}
+        <div style={{ textAlign: "center" }}>
+          <p style={{ fontSize: "12px", margin: "0 0 4px 0" }}>{isTh ? "(ลงชื่อ)" : "(Signed)"}</p>
+          <div style={{ height: "40px" }} />
+          <div style={{ borderBottom: "1px solid #374151", marginBottom: "4px", width: "200px", margin: "0 auto 4px" }} />
+          <p style={{ fontSize: "13px", margin: 0, whiteSpace: "nowrap" }}>{isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</p>
+          <p style={{ fontSize: "11px", color: "#9ca3af", marginTop: "2px", whiteSpace: "nowrap" }}>
+            {isTh ? "วันที่ ...................." : "Date ...................."}
+          </p>
         </div>
-        <div className="text-center w-52">
+        {/* Right: Authorizer */}
+        <div style={{ textAlign: "center" }}>
           {permit.signedBy ? (
-            <div className="mt-8">
-              <p className="text-sm">{isTh ? "(ลงชื่อ)" : "(Signed)"}</p>
-              <p className="text-lg italic font-medium mt-2" style={{ fontFamily: "'Sarabun', serif" }}>
+            <>
+              <p style={{ fontSize: "12px", margin: "0 0 4px 0" }}>{isTh ? "(ลงชื่อ)" : "(Signed)"}</p>
+              <p style={{ fontSize: "16px", fontStyle: "italic", fontWeight: 500, margin: "8px 0", fontFamily: "'Sarabun', serif", whiteSpace: "nowrap" }}>
                 {permit.signedBy}
               </p>
-              <div className="border-b border-gray-400 mb-1 mt-2" />
-              <p className="text-sm">{isTh ? "ผู้อนุญาต" : "Authorizer"}</p>
-              <p className="text-xs text-gray-600">{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
-              <p className="text-xs text-gray-500 mt-1">
+              <div style={{ borderBottom: "1px solid #374151", marginBottom: "4px", width: "200px", margin: "0 auto 4px" }} />
+              <p style={{ fontSize: "13px", margin: 0, whiteSpace: "nowrap" }}>{isTh ? "ผู้อนุญาต" : "Authorizer"}</p>
+              <p style={{ fontSize: "11px", color: "#4b5563", margin: 0, whiteSpace: "nowrap" }}>{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
+              <p style={{ fontSize: "10px", color: "#9ca3af", marginTop: "2px" }}>
                 {permit.signedAt ? (isTh ? toThaiDate(permit.signedAt) : toEnDate(permit.signedAt)) : ""}
               </p>
-            </div>
+            </>
           ) : (
-            <div className="mt-8">
-              <p className="text-sm mb-8">{isTh ? "(ลงชื่อ)" : "(Signed)"}</p>
-              <div className="border-b border-gray-400 mb-1" />
-              <p className="text-sm">{isTh ? "ผู้อนุญาต" : "Authorizer"}</p>
-              <p className="text-xs text-gray-600">{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
-              <p className="text-xs text-gray-500 mt-1">
+            <>
+              <p style={{ fontSize: "12px", margin: "0 0 4px 0" }}>{isTh ? "(ลงชื่อ)" : "(Signed)"}</p>
+              <div style={{ height: "40px" }} />
+              <div style={{ borderBottom: "1px solid #374151", marginBottom: "4px", width: "200px", margin: "0 auto 4px" }} />
+              <p style={{ fontSize: "13px", margin: 0, whiteSpace: "nowrap" }}>{isTh ? "ผู้อนุญาต" : "Authorizer"}</p>
+              <p style={{ fontSize: "11px", color: "#4b5563", margin: 0, whiteSpace: "nowrap" }}>{isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</p>
+              <p style={{ fontSize: "10px", color: "#9ca3af", marginTop: "2px" }}>
                 {isTh ? "วันที่ ...................." : "Date ...................."}
               </p>
-            </div>
+            </>
           )}
         </div>
       </div>
 
-      {/* Official Seal placeholder */}
-      <div className="text-center mt-8 opacity-30">
-        <div className="inline-block border-2 border-dashed border-gray-400 rounded-full w-20 h-20 flex items-center justify-center">
-          <span className="text-[8px] text-gray-500 text-center leading-tight">
+      {/* Official Seal */}
+      <div style={{ textAlign: "center", marginTop: "24px", opacity: 0.3 }}>
+        <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "70px", height: "70px", border: "2px dashed #9ca3af", borderRadius: "50%" }}>
+          <span style={{ fontSize: "8px", color: "#6b7280", textAlign: "center", lineHeight: 1.2 }}>
             {isTh ? "ตราประทับ\nกรมป่าไม้" : "Official\nSeal"}
           </span>
         </div>
       </div>
 
       {/* Footer */}
-      <div className="text-center mt-6 pt-3 border-t border-gray-200 text-[10px] text-gray-400">
+      <div style={{ textAlign: "center", marginTop: "16px", paddingTop: "8px", borderTop: "1px solid #e5e7eb", fontSize: "9px", color: "#9ca3af" }}>
         {isTh ? "เอกสารนี้ออกโดยระบบบริการอัจฉริยะ กรมป่าไม้" : "This document is issued by Forest Smart Service Platform"} | {new Date().toLocaleDateString(isTh ? "th-TH" : "en-US")}
       </div>
     </div>
   );
+}
+
+/**
+ * Generate permit body HTML (for bulk export — no outer html/head/body wrapper)
+ */
+function generatePermitBodyHTML(permit: any, language: string): string {
+  const isTh = language === "th";
+  const formNo = FORM_NUMBERS[permit.serviceType] || "ป.ส.๒๓";
+  const permitTitle = PERMIT_TITLES[permit.serviceType]?.[isTh ? "th" : "en"] || (isTh ? "ใบอนุญาต" : "Permit");
+  const legalRef = LEGAL_REFS[permit.serviceType]?.[isTh ? "th" : "en"] || "";
+  const issueDate = isTh ? toThaiDate(permit.issueDate) : toEnDate(permit.issueDate);
+  const expiryDate = isTh ? toThaiDate(permit.expiryDate) : toEnDate(permit.expiryDate);
+  const holderName = permit.holderName || permit.applicantName || "....................";
+  const serviceLabel = SERVICE_LABELS[permit.serviceType]?.[language] || permit.serviceType;
+
+  const boundaryRows = ["North", "East", "South", "West"].map(dir => {
+    const thDir: Record<string, string> = { North: "ทิศเหนือ", East: "ทิศตะวันออก", South: "ทิศใต้", West: "ทิศตะวันตก" };
+    return `<tr>
+      <td style="padding:6px 8px;border-bottom:1px solid #d1d5db;font-weight:500;width:100px;white-space:nowrap">${isTh ? thDir[dir] : dir}</td>
+      <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "จด" : "Borders"}</td>
+      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:130px">${permit[`boundary${dir}`] || "...................."}</td>
+      <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "วัดได้" : "Measured"}</td>
+      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:70px">${permit[`boundary${dir}Distance`] || ".........."}</td>
+      <td style="padding:6px 2px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "เมตร" : "m"}</td>
+    </tr>`;
+  }).join("");
+
+  return `
+<div style="border:0.5px solid rgba(22,101,52,0.4);padding:36px;position:relative;word-break:keep-all;overflow-wrap:anywhere">
+  <div style="position:absolute;top:2px;left:2px;right:2px;bottom:2px;border:0.5px solid rgba(22,101,52,0.15);pointer-events:none"></div>
+  <div style="text-align:right;font-size:13px;color:#4b5563;margin-bottom:8px">${isTh ? "แบบ" : "Form"} ${formNo}</div>
+  <div style="text-align:center;margin-bottom:12px"><img src="${GARUDA_URL}" alt="ตราครุฑ" style="width:72px;height:72px;object-fit:contain;filter:grayscale(100%)" /></div>
+  <div style="text-align:center;margin-bottom:16px">
+    <div style="font-size:18px;font-weight:700;letter-spacing:0.5px">${permitTitle}</div>
+    <div style="font-size:12px;color:#4b5563;margin-top:4px">${permit.serviceType?.startsWith("section_4")
+      ? (isTh ? "ตามมาตรา ๕๔ แห่งพระราชบัญญัติป่าไม้ พุทธศักราช ๒๔๘๔" : "Under Section 54 of the Forest Act B.E. 2484")
+      : (isTh ? "ตามพระราชบัญญัติป่าสงวนแห่งชาติ พ.ศ. ๒๕๐๗" : "Under the National Reserved Forest Act B.E. 2507")}</div>
+    <div style="width:180px;border-bottom:1px solid #374151;margin:8px auto 0"></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+    <div>${isTh ? "เล่มที่" : "Vol."} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:50px;text-align:center">${permit.permitNumber?.split("-")[1] || "......"}</span></div>
+    <div>${isTh ? "ที่ทำการ" : "Office"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:140px;text-align:center">${isTh ? "กรมป่าไม้" : "Royal Forest Department"}</span></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:16px">
+    <div>${isTh ? "ฉบับที่" : "No."} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:90px;text-align:center;font-weight:600">${permit.permitNumber}</span></div>
+    <div>${isTh ? "วันที่" : "Date"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:140px;text-align:center">${issueDate}</span></div>
+  </div>
+  <p style="font-size:13px;margin-bottom:10px;text-indent:3em;text-align:justify">${legalRef}</p>
+  <p style="font-size:13px;margin-bottom:6px;text-indent:3em;text-align:justify">${isTh ? "อธิบดีกรมป่าไม้อนุญาตให้" : "The Director-General hereby grants permission to"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;min-width:180px;text-align:center;font-weight:600">${holderName}</span></p>
+  <p style="font-size:13px;margin-bottom:6px;text-indent:3em;text-align:justify">${isTh ? "กระทำการ" : "To carry out"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;min-width:180px;text-align:center">${permit.purpose || serviceLabel || "........................"}</span></p>
+  <p style="font-size:13px;margin-bottom:8px;text-indent:3em">${isTh ? "ตามแผนที่แนบท้ายใบอนุญาต โดยมีอาณาเขตดังนี้" : "As per the map attached, with the following boundaries:"}</p>
+  <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px">${boundaryRows}</table>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;align-items:end">
+    <div style="text-align:center"><div style="font-size:12px">(${isTh ? "ลงชื่อ" : "Signed"})</div><div style="height:40px"></div><div style="border-bottom:1px solid #374151;margin-bottom:4px;width:200px;margin:0 auto 4px"></div><div style="font-size:13px;white-space:nowrap">${isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</div></div>
+    <div style="text-align:center"><div style="font-size:12px">(${isTh ? "ลงชื่อ" : "Signed"})</div><div style="height:40px"></div><div style="border-bottom:1px solid #374151;margin-bottom:4px;width:200px;margin:0 auto 4px"></div><div style="font-size:13px;white-space:nowrap">${isTh ? "ผู้อนุญาต" : "Authorizer"}</div><div style="font-size:11px;color:#4b5563;white-space:nowrap">${isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</div></div>
+  </div>
+  <div style="text-align:center;margin-top:16px;padding-top:8px;border-top:1px solid #e5e7eb;font-size:9px;color:#9ca3af">${permit.permitNumber} | ${isTh ? "ระบบบริการอัจฉริยะ กรมป่าไม้" : "Forest Smart Service"}</div>
+</div>`;
 }
 
 function generatePermitHTML(permit: any, language: string): string {
@@ -712,24 +908,24 @@ function generatePermitHTML(permit: any, language: string): string {
   const boundaryRows = ["North", "East", "South", "West"].map(dir => {
     const thDir: Record<string, string> = { North: "ทิศเหนือ", East: "ทิศตะวันออก", South: "ทิศใต้", West: "ทิศตะวันตก" };
     return `<tr>
-      <td style="padding:8px 12px;border-bottom:1px solid #d1d5db;font-weight:500;width:120px">${isTh ? thDir[dir] : dir}</td>
-      <td style="padding:8px 4px;border-bottom:1px solid #d1d5db">${isTh ? "จด" : "Borders"}</td>
-      <td style="padding:8px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:160px">${permit[`boundary${dir}`] || "...................."}</td>
-      <td style="padding:8px 4px;border-bottom:1px solid #d1d5db">${isTh ? "วัดได้" : "Measured"}</td>
-      <td style="padding:8px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:80px">${permit[`boundary${dir}Distance`] || ".........."}</td>
-      <td style="padding:8px 4px;border-bottom:1px solid #d1d5db">${isTh ? "เมตร" : "m"}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #d1d5db;font-weight:500;width:100px;white-space:nowrap">${isTh ? thDir[dir] : dir}</td>
+      <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "จด" : "Borders"}</td>
+      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:130px">${permit[`boundary${dir}`] || "...................."}</td>
+      <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "วัดได้" : "Measured"}</td>
+      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:70px">${permit[`boundary${dir}Distance`] || ".........."}</td>
+      <td style="padding:6px 2px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "เมตร" : "m"}</td>
     </tr>`;
   }).join("");
 
   const digitalSigSection = permit.digitalSignatureHash ? `
-    <div style="border:1px solid #d1d5db;border-radius:4px;padding:16px;margin:24px 0;font-size:12px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <div style="border:1px solid #d1d5db;border-radius:4px;padding:12px;margin:16px 0;font-size:12px">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
         <span style="font-weight:600">🛡️ ${isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px">
         <div><span style="color:#6b7280">${isTh ? "ผู้ลงนาม:" : "Signed by:"}</span> <strong>${permit.signedBy || "-"}</strong></div>
         <div><span style="color:#6b7280">${isTh ? "วันที่ลงนาม:" : "Signed on:"}</span> <strong>${permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US") : "-"}</strong></div>
-        <div><span style="color:#6b7280">${isTh ? "รหัสยืนยัน:" : "Verification:"}</span> <strong style="font-family:monospace;letter-spacing:2px">${permit.verificationCode || "-"}</strong></div>
+        <div><span style="color:#6b7280">${isTh ? "รหัสยืนยัน:" : "Verification:"}</span> <strong style="font-family:monospace;letter-spacing:1px">${permit.verificationCode || "-"}</strong></div>
         <div><span style="color:#6b7280">Hash:</span> <span style="font-family:monospace;font-size:9px">${permit.digitalSignatureHash?.substring(0, 24)}...</span></div>
       </div>
     </div>` : "";
@@ -738,32 +934,42 @@ function generatePermitHTML(permit: any, language: string): string {
 <title>${permitTitle} - ${permit.permitNumber}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
-  @page { size: A4; margin: 25mm; }
+  @page { size: A4; margin: 20mm; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Sarabun', 'TH Sarabun New', serif; padding: 50px; color: #1a1a1a; max-width: 800px; margin: 0 auto; line-height: 1.8; font-size: 14px; }
-  .watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 100px; color: rgba(0,0,0,0.03); font-weight: 700; pointer-events: none; z-index: -1; white-space: nowrap; }
+  body { font-family: 'Sarabun', 'TH Sarabun New', serif; padding: 40px; color: #1a1a1a; max-width: 800px; margin: 0 auto; line-height: 1.8; font-size: 14px; word-break: keep-all; overflow-wrap: break-word; }
+  .watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 90px; color: rgba(0,0,0,0.025); font-weight: 700; pointer-events: none; z-index: -1; white-space: nowrap; }
+  .copy-watermark { position: fixed; top: 30%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg); font-size: 120px; color: rgba(220,38,38,0.07); font-weight: 900; pointer-events: none; z-index: 9999; white-space: nowrap; letter-spacing: 16px; display: none; }
+  .security-pattern { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: -2; opacity: 0.012; background-image: repeating-linear-gradient(45deg, transparent, transparent 40px, #166534 40px, #166534 41px), repeating-linear-gradient(-45deg, transparent, transparent 40px, #166534 40px, #166534 41px); }
+  .doc-border { border: 0.5px solid rgba(22,101,52,0.4); padding: 36px; position: relative; }
+  .doc-border::before { content: ''; position: absolute; top: 2px; left: 2px; right: 2px; bottom: 2px; border: 0.5px solid rgba(22,101,52,0.15); pointer-events: none; }
+  .serial-strip { position: absolute; top: 6px; right: 8px; font-size: 7px; color: #9ca3af; font-family: monospace; letter-spacing: 0.5px; writing-mode: vertical-rl; }
+  @media print { .copy-watermark { display: block !important; } }
   .form-no { text-align: right; font-size: 13px; color: #4b5563; margin-bottom: 8px; }
-  .garuda { display: block; width: 80px; height: 80px; margin: 0 auto 12px; object-fit: contain; filter: grayscale(100%); }
-  .doc-title { text-align: center; font-size: 20px; font-weight: 700; margin-bottom: 4px; }
-  .doc-subtitle { text-align: center; font-size: 13px; color: #4b5563; margin-bottom: 8px; }
-  .separator { width: 200px; border-bottom: 1px solid #374151; margin: 8px auto 20px; }
-  .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
-  .dotted { border-bottom: 1px dotted #9ca3af; display: inline-block; text-align: center; min-width: 80px; }
-  .body-text { text-indent: 3em; text-align: justify; margin-bottom: 8px; font-size: 14px; }
-  .boundary-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-  .conditions { margin: 20px 0; }
+  .garuda { display: block; width: 72px; height: 72px; margin: 0 auto 12px; object-fit: contain; filter: grayscale(100%); }
+  .doc-title { text-align: center; font-size: 18px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .doc-subtitle { text-align: center; font-size: 12px; color: #4b5563; margin-bottom: 8px; }
+  .separator { width: 180px; border-bottom: 1px solid #374151; margin: 8px auto 16px; }
+  .info-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
+  .dotted { border-bottom: 1px dotted #9ca3af; display: inline-block; text-align: center; }
+  .body-text { text-indent: 3em; text-align: justify; margin-bottom: 6px; font-size: 13px; }
+  .boundary-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  .conditions { margin: 16px 0; }
   .conditions ol { padding-left: 24px; }
-  .conditions li { margin: 4px 0; font-size: 13px; }
-  .sig-area { display: flex; justify-content: space-between; margin-top: 60px; }
-  .sig-block { text-align: center; width: 220px; }
+  .conditions li { margin: 3px 0; font-size: 12px; }
+  .sig-area { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; align-items: end; }
+  .sig-block { text-align: center; }
   .sig-line { border-top: 1px solid #374151; margin-top: 60px; padding-top: 4px; }
-  .seal-placeholder { text-align: center; margin-top: 30px; opacity: 0.3; }
-  .seal-circle { display: inline-block; width: 80px; height: 80px; border: 2px dashed #9ca3af; border-radius: 50%; line-height: 80px; font-size: 9px; color: #6b7280; }
-  .footer { text-align: center; margin-top: 24px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: 9px; color: #9ca3af; }
-  @media print { body { padding: 0; } .watermark { display: none; } }
+  .seal-placeholder { text-align: center; margin-top: 24px; opacity: 0.3; }
+  .seal-circle { display: inline-flex; align-items: center; justify-content: center; width: 70px; height: 70px; border: 2px dashed #9ca3af; border-radius: 50%; font-size: 8px; color: #6b7280; text-align: center; line-height: 1.2; }
+  .footer { text-align: center; margin-top: 16px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: 9px; color: #9ca3af; }
+  @media print { body { padding: 0; } }
 </style></head><body>
+<div class="security-pattern"></div>
 <div class="watermark">${isTh ? "กรมป่าไม้" : "ROYAL FOREST DEPT"}</div>
+<div class="copy-watermark">${isTh ? "สำเนา" : "COPY"}</div>
 
+<div class="doc-border">
+<div class="serial-strip">${permit.permitNumber} | ${permit.verificationCode || ''}</div>
 <div class="form-no">${isTh ? "แบบ" : "Form"} ${formNo}</div>
 
 <img class="garuda" src="${GARUDA_URL}" alt="ตราครุฑ" />
@@ -775,33 +981,32 @@ function generatePermitHTML(permit: any, language: string): string {
 <div class="separator"></div>
 
 <div class="info-row">
-  <div>${isTh ? "เล่มที่" : "Vol."} <span class="dotted" style="width:60px">${permit.permitNumber?.split("-")[1] || "......"}</span></div>
-  <div>${isTh ? "ที่ทำการ" : "Office"} <span class="dotted" style="width:160px">${isTh ? "กรมป่าไม้" : "Royal Forest Department"}</span></div>
+  <div style="white-space:nowrap">${isTh ? "เล่มที่" : "Vol."} <span class="dotted" style="width:50px">${permit.permitNumber?.split("-")[1] || "......"}</span></div>
+  <div style="white-space:nowrap">${isTh ? "ที่ทำการ" : "Office"} <span class="dotted" style="width:140px">${isTh ? "กรมป่าไม้" : "Royal Forest Department"}</span></div>
 </div>
 <div class="info-row">
-  <div>${isTh ? "ฉบับที่" : "No."} <span class="dotted" style="width:100px;font-weight:600">${permit.permitNumber}</span></div>
-  <div>${isTh ? "วันที่" : "Date"} <span class="dotted" style="width:160px">${issueDate}</span></div>
+  <div style="white-space:nowrap">${isTh ? "ฉบับที่" : "No."} <span class="dotted" style="width:90px;font-weight:600">${permit.permitNumber}</span></div>
+  <div style="white-space:nowrap">${isTh ? "วันที่" : "Date"} <span class="dotted" style="width:140px">${issueDate}</span></div>
 </div>
 
-<p class="body-text" style="margin-top:16px">${legalRef}</p>
+<p class="body-text" style="margin-top:12px">${legalRef}</p>
 
-<p class="body-text">${isTh ? "อธิบดีกรมป่าไม้อนุญาตให้" : "The Director-General of the Royal Forest Department hereby grants permission to"} <span class="dotted" style="width:200px;font-weight:600">${holderName}</span></p>
+<p class="body-text">${isTh ? "อธิบดีกรมป่าไม้อนุญาตให้" : "The Director-General hereby grants permission to"} <span class="dotted" style="min-width:180px;font-weight:600">${holderName}</span></p>
 
-<p class="body-text">${isTh ? "กระทำการ" : "To carry out"} <span class="dotted" style="min-width:200px">${permit.purpose || serviceLabel || "........................"}</span></p>
+<p class="body-text">${isTh ? "กระทำการ" : "To carry out"} <span class="dotted" style="min-width:180px">${permit.purpose || serviceLabel || "........................"}</span></p>
 
-<p class="body-text">${isTh ? "ในท้องที่" : "In the area of"} ${isTh ? "ตำบล/แขวง" : "Sub-district"} <span class="dotted" style="width:100px">${permit.locationSubdistrict || "...................."}</span> ${isTh ? "อำเภอ/เขต" : "District"} <span class="dotted" style="width:100px">${permit.locationDistrict || "...................."}</span> ${isTh ? "จังหวัด" : "Province"} <span class="dotted" style="width:100px">${permit.locationProvince || "...................."}</span></p>
+<p class="body-text"><span style="white-space:nowrap">${isTh ? "ในท้องที่ ตำบล/แขวง" : "In Sub-district"}</span> <span class="dotted" style="width:100px">${permit.locationSubdistrict || "...................."}</span> <span style="white-space:nowrap">${isTh ? "อำเภอ/เขต" : "District"}</span> <span class="dotted" style="width:100px">${permit.locationDistrict || "...................."}</span> <span style="white-space:nowrap">${isTh ? "จังหวัด" : "Province"}</span> <span class="dotted" style="width:100px">${permit.locationProvince || "...................."}</span></p>
 
-<p class="body-text">${isTh ? "เนื้อที่" : "Area"} <span class="dotted" style="width:80px">${permit.areaSize || ".........."}</span> ${permit.areaSizeUnit || (isTh ? "ไร่" : "rai")} ${isTh ? "จนถึงวันที่" : "Until"} <span class="dotted" style="width:160px">${expiryDate}</span></p>
+<p class="body-text"><span style="white-space:nowrap">${isTh ? "เนื้อที่" : "Area"}</span> <span class="dotted" style="width:60px">${permit.areaSize || ".........."}</span> ${permit.areaSizeUnit || (isTh ? "ไร่" : "rai")} <span style="white-space:nowrap">${isTh ? "จนถึงวันที่" : "Until"}</span> <span class="dotted" style="width:130px">${expiryDate}</span></p>
 
-${permit.forestAreaName ? `<p class="body-text">${isTh ? "ในเขตป่าสงวนแห่งชาติ ป่า" : "In the National Forest Reserve"} <span class="dotted" style="min-width:200px;font-weight:600">${permit.forestAreaName}</span></p>` : ""}
+${permit.forestAreaName ? `<p class="body-text">${isTh ? "ในเขตป่าสงวนแห่งชาติ ป่า" : "In the National Forest Reserve"} <span class="dotted" style="min-width:180px;font-weight:600">${permit.forestAreaName}</span></p>` : ""}
 
-<p class="body-text">${isTh ? "ตามแผนที่แนบท้ายใบอนุญาต โดยมีอาณาเขตดังนี้" : "As per the map attached to this permit, with the following boundaries:"}</p>
+<p class="body-text">${isTh ? "ตามแผนที่แนบท้ายใบอนุญาต โดยมีอาณาเขตดังนี้" : "As per the map attached, with the following boundaries:"}</p>
 
 <table class="boundary-table">${boundaryRows}</table>
 
 <div class="conditions">
-  <p style="font-weight:600;margin-bottom:8px">${isTh ? "เงื่อนไข" : "Conditions"}</p>
-  <p class="body-text">${isTh ? "ผู้รับอนุญาตจะต้องปฏิบัติตามเงื่อนไขที่แนบท้ายหนังสืออนุญาตนี้" : "The permit holder must comply with the conditions attached to this permit."}</p>
+  <p style="font-weight:600;margin-bottom:6px;font-size:13px">${isTh ? "เงื่อนไข" : "Conditions"}</p>
   <ol>
     <li>${isTh ? "ผู้ได้รับอนุญาตต้องปฏิบัติตามเงื่อนไขที่กำหนดอย่างเคร่งครัด" : "The permit holder must strictly comply with all prescribed conditions."}</li>
     <li>${isTh ? "ห้ามโอนสิทธิ์การอนุญาตให้ผู้อื่นโดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษร" : "Transfer of permit rights is prohibited without written authorization."}</li>
@@ -815,28 +1020,32 @@ ${digitalSigSection}
 
 <div class="sig-area">
   <div class="sig-block">
-    <div class="sig-line">
-      <div style="font-size:13px">${isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</div>
-      <div style="font-size:11px;color:#9ca3af;margin-top:4px">${isTh ? "วันที่ ...................." : "Date ...................."}</div>
+    <div style="font-size:12px">(${isTh ? "ลงชื่อ" : "Signed"})</div>
+    <div style="height:40px"></div>
+    <div style="border-top:1px solid #374151;padding-top:4px;width:200px;margin:0 auto">
+      <div style="font-size:13px;white-space:nowrap">${isTh ? "ผู้ได้รับอนุญาต" : "Permit Holder"}</div>
+      <div style="font-size:10px;color:#9ca3af;margin-top:2px">${isTh ? "วันที่ ...................." : "Date ...................."}</div>
     </div>
   </div>
   <div class="sig-block">
     ${permit.signedBy ? `
-      <div style="margin-top:20px">
-        <div style="font-size:13px">${isTh ? "(ลงชื่อ)" : "(Signed)"}</div>
-        <div style="font-size:18px;font-style:italic;margin:12px 0">${permit.signedBy}</div>
-        <div style="border-top:1px solid #374151;padding-top:4px">
-          <div style="font-size:13px">${isTh ? "ผู้อนุญาต" : "Authorizer"}</div>
-          <div style="font-size:11px;color:#4b5563">${isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</div>
+      <div>
+        <div style="font-size:12px">(${isTh ? "ลงชื่อ" : "Signed"})</div>
+        <div style="font-size:16px;font-style:italic;margin:8px 0;white-space:nowrap">${permit.signedBy}</div>
+        <div style="border-top:1px solid #374151;padding-top:4px;width:200px;margin:0 auto">
+          <div style="font-size:13px;white-space:nowrap">${isTh ? "ผู้อนุญาต" : "Authorizer"}</div>
+          <div style="font-size:11px;color:#4b5563;white-space:nowrap">${isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</div>
+          <div style="font-size:10px;color:#9ca3af;margin-top:2px">${permit.signedAt ? (isTh ? toThaiDate(permit.signedAt) : toEnDate(permit.signedAt)) : ""}</div>
         </div>
       </div>
     ` : `
-      <div style="margin-top:20px">
-        <div style="font-size:13px;margin-bottom:40px">${isTh ? "(ลงชื่อ)" : "(Signed)"}</div>
-        <div style="border-top:1px solid #374151;padding-top:4px">
-          <div style="font-size:13px">${isTh ? "ผู้อนุญาต" : "Authorizer"}</div>
-          <div style="font-size:11px;color:#4b5563">${isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</div>
-          <div style="font-size:10px;color:#9ca3af;margin-top:4px">${isTh ? "วันที่ ...................." : "Date ...................."}</div>
+      <div>
+        <div style="font-size:12px">(${isTh ? "ลงชื่อ" : "Signed"})</div>
+        <div style="height:40px"></div>
+        <div style="border-top:1px solid #374151;padding-top:4px;width:200px;margin:0 auto">
+          <div style="font-size:13px;white-space:nowrap">${isTh ? "ผู้อนุญาต" : "Authorizer"}</div>
+          <div style="font-size:11px;color:#4b5563;white-space:nowrap">${isTh ? "อธิบดีกรมป่าไม้" : "Director-General, RFD"}</div>
+          <div style="font-size:10px;color:#9ca3af;margin-top:2px">${isTh ? "วันที่ ...................." : "Date ...................."}</div>
         </div>
       </div>
     `}
@@ -848,6 +1057,7 @@ ${digitalSigSection}
 </div>
 
 <div class="footer">${isTh ? "เอกสารนี้ออกโดยระบบบริการอัจฉริยะ กรมป่าไม้" : "This document is issued by Forest Smart Service Platform"} | ${isTh ? "พิมพ์เมื่อ" : "Printed on"} ${new Date().toLocaleDateString(isTh ? "th-TH" : "en-US")}</div>
+</div>
 
 </body></html>`;
 }
@@ -876,9 +1086,9 @@ function generateReceiptHTML(permit: any, language: string): string {
   th { background: #f3f4f6; padding: 8px 12px; text-align: left; font-size: 12px; border: 1px solid #d1d5db; font-weight: 600; }
   td { padding: 8px 12px; font-size: 12px; border: 1px solid #d1d5db; }
   .total { font-weight: 700; font-size: 14px; text-align: right; margin-top: 8px; }
-  .sig-area { display: flex; justify-content: space-between; margin-top: 40px; }
+  .sig-area { display: flex; justify-content: space-between; margin-top: 40px; align-items: flex-end; }
   .sig-block { text-align: center; width: 180px; }
-  .sig-line { border-top: 1px solid #374151; margin-top: 50px; padding-top: 4px; font-size: 11px; }
+  .sig-line { border-top: 1px solid #374151; padding-top: 4px; font-size: 11px; }
   .footer { text-align: center; margin-top: 30px; font-size: 9px; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 8px; }
 </style></head><body>
 
@@ -923,9 +1133,11 @@ function generateReceiptHTML(permit: any, language: string): string {
 
 <div class="sig-area">
   <div class="sig-block">
+    <div style="height:50px"></div>
     <div class="sig-line">${isTh ? "ผู้ชำระเงิน" : "Payer"}</div>
   </div>
   <div class="sig-block">
+    <div style="height:50px"></div>
     <div class="sig-line">${isTh ? "ผู้รับเงิน" : "Receiver"}</div>
   </div>
 </div>

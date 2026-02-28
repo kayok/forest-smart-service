@@ -88,6 +88,9 @@ import {
   setInspectorAvailability, getInspectorAvailabilityRange, deleteInspectorAvailability, bulkSetInspectorAvailability,
   checkInspectorConflicts, checkBulkInspectorConflicts,
   getInspectionAnalytics,
+  createPermitRenewal, getPermitRenewals, approvePermitRenewal, rejectPermitRenewal,
+  getExpiringPermits, getPermitRenewalStats,
+  recordPdpaConsent, getUserConsentStatus, getUserConsentHistory, revokePdpaConsent,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2371,6 +2374,63 @@ export const appRouter = router({
       endDate: z.date().optional(),
     }).optional()).query(async ({ input }) => {
       return getInspectionAnalytics(input?.startDate, input?.endDate);
+    }),
+  }),
+
+  // ─── Permit Renewal ───
+  permitRenewal: router({
+    request: protectedProcedure.input(z.object({
+      permitId: z.number(),
+      reason: z.string().min(1),
+      currentExpiryDate: z.date(),
+      requestedExpiryDate: z.date(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await createPermitRenewal({
+        permitId: input.permitId,
+        requestedBy: ctx.user.id,
+        reason: input.reason,
+        currentExpiryDate: input.currentExpiryDate,
+        requestedExpiryDate: input.requestedExpiryDate,
+      });
+      await createAuditLog({ userId: ctx.user.id, action: "permit_renewal_requested", resource: "permit", resourceId: input.permitId.toString(), details: `Renewal requested: ${input.reason}` });
+      await createNotification({ userId: ctx.user.id, type: "permit_update", titleTh: "ส่งคำขอต่ออายุใบอนุญาตแล้ว", titleEn: "Permit Renewal Requested", messageTh: "คำขอต่ออายุใบอนุญาตของคุณถูกส่งเรียบร้อยแล้ว", messageEn: "Your permit renewal request has been submitted" });
+      return result;
+    }),
+
+    list: protectedProcedure.input(z.object({
+      status: z.string().optional(),
+      permitId: z.number().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getPermitRenewals(input);
+    }),
+
+    approve: adminProcedure.input(z.object({
+      id: z.number(),
+      newExpiryDate: z.date(),
+      reviewNotes: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await approvePermitRenewal(input.id, ctx.user.id, input.newExpiryDate, input.reviewNotes);
+      await createAuditLog({ userId: ctx.user.id, action: "permit_renewal_approved", resource: "permit_renewal", resourceId: input.id.toString(), details: `Approved with new expiry: ${input.newExpiryDate.toISOString()}` });
+      return result;
+    }),
+
+    reject: adminProcedure.input(z.object({
+      id: z.number(),
+      reviewNotes: z.string().min(1),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await rejectPermitRenewal(input.id, ctx.user.id, input.reviewNotes);
+      await createAuditLog({ userId: ctx.user.id, action: "permit_renewal_rejected", resource: "permit_renewal", resourceId: input.id.toString(), details: `Rejected: ${input.reviewNotes}` });
+      return result;
+    }),
+
+    expiring: protectedProcedure.input(z.object({
+      daysAhead: z.number().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getExpiringPermits(input?.daysAhead || 90);
+    }),
+
+    stats: protectedProcedure.query(async () => {
+      return getPermitRenewalStats();
     }),
   }),
 
@@ -4873,6 +4933,49 @@ export const appRouter = router({
         details: { totalOverdue: overdue.length, escalated: escalatedCount },
       });
       return { success: true, totalOverdue: overdue.length, escalated: escalatedCount };
+    }),
+  }),
+
+  // ═══ PDPA Consent ═══
+  pdpaConsent: router({
+    record: protectedProcedure.input(z.object({
+      consentType: z.enum(["privacy_policy", "terms_of_service", "data_collection", "all"]),
+      accepted: z.boolean(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await recordPdpaConsent({
+        userId: ctx.user.id,
+        consentType: input.consentType,
+        accepted: input.accepted,
+        ipAddress: ctx.req.ip || ctx.req.headers["x-forwarded-for"]?.toString(),
+        userAgent: ctx.req.headers["user-agent"],
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: input.accepted ? "pdpa_consent_accepted" : "pdpa_consent_declined",
+        resource: "pdpa_consent",
+        resourceId: input.consentType,
+        details: { consentType: input.consentType, version: result.version },
+      });
+      return result;
+    }),
+    status: protectedProcedure.query(async ({ ctx }) => {
+      return getUserConsentStatus(ctx.user.id);
+    }),
+    history: protectedProcedure.query(async ({ ctx }) => {
+      return getUserConsentHistory(ctx.user.id);
+    }),
+    revoke: protectedProcedure.input(z.object({
+      consentType: z.string().optional(),
+    }).optional()).mutation(async ({ ctx, input }) => {
+      const result = await revokePdpaConsent(ctx.user.id, input?.consentType);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "pdpa_consent_revoked",
+        resource: "pdpa_consent",
+        resourceId: input?.consentType || "all",
+        details: { consentType: input?.consentType || "all" },
+      });
+      return result;
     }),
   }),
 });

@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, FileText, Loader2, Upload, X, CheckCircle2, File, Image, Building2, User, AlertCircle, Info, MapPin, Phone, Mail, Hash, Calendar, Briefcase, Shield, Bookmark, CloudOff } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ForestMapOverlay } from "@/components/ForestMapOverlay";
+import PDPAConsentDialog from "@/components/PDPAConsentDialog";
 import { AddressChainSelect } from "@/components/AddressChainSelect";
 import { FormProgressIndicator } from "@/components/FormProgressIndicator";
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
@@ -458,6 +459,9 @@ export default function ApplicationForm() {
 
   // Template save
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [showPDPAConsent, setShowPDPAConsent] = useState(false);
+  const [pdpaConsented, setPdpaConsented] = useState(false);
+  const recordConsent = trpc.pdpaConsent.record.useMutation();
   const [templateName, setTemplateName] = useState("");
   const saveTemplateMutation = trpc.template.save.useMutation({
     onSuccess: () => {
@@ -495,6 +499,37 @@ export default function ApplicationForm() {
       applicantType: formData.applicantType,
       locationProvince: formData.province || undefined,
     });
+  };
+
+  // PDPA consent gate: show dialog before actual submission
+  const handleSubmitWithConsent = () => {
+    if (!pdpaConsented) {
+      setShowPDPAConsent(true);
+      return;
+    }
+    handleSubmit();
+  };
+
+  const handlePDPAConsent = async () => {
+    try {
+      await recordConsent.mutateAsync({
+        consentType: "all",
+        accepted: true,
+      });
+      setPdpaConsented(true);
+      setShowPDPAConsent(false);
+      // Proceed with submission after consent
+      handleSubmit();
+    } catch {
+      toast.error(isTh ? "ไม่สามารถบันทึกความยินยอมได้" : "Failed to record consent");
+    }
+  };
+
+  const handlePDPADecline = () => {
+    setShowPDPAConsent(false);
+    toast.info(isTh
+      ? "ท่านไม่ได้ให้ความยินยอม ไม่สามารถยื่นคำขอออนไลน์ได้"
+      : "Consent not given. Cannot submit application online.");
   };
 
   const handleSubmit = () => {
@@ -1585,7 +1620,7 @@ export default function ApplicationForm() {
               {isTh ? "บันทึกเป็นแบบร่าง" : "Save as Template"}
             </Button>
             {isOnline ? (
-              <Button onClick={handleSubmit} disabled={createApp.isPending}
+              <Button onClick={handleSubmitWithConsent} disabled={createApp.isPending}
                 className={hasAllRequiredDocs
                   ? "bg-gradient-to-r from-green-600 to-emerald-700 text-white px-8"
                   : "bg-gradient-to-r from-amber-500 to-amber-600 text-white px-8"
@@ -1648,6 +1683,14 @@ export default function ApplicationForm() {
           </DialogContent>
         </Dialog>
       </div>
+
+      {/* PDPA Consent Dialog */}
+      <PDPAConsentDialog
+        open={showPDPAConsent}
+        onConsent={handlePDPAConsent}
+        onDecline={handlePDPADecline}
+        onClose={() => setShowPDPAConsent(false)}
+      />
     </div>
   );
 }

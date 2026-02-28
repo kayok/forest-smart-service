@@ -796,3 +796,39 @@ export const inspectorAvailability = mysqlTable("inspector_availability", {
 });
 export type InspectorAvailabilityType = typeof inspectorAvailability.$inferSelect;
 export type InsertInspectorAvailability = typeof inspectorAvailability.$inferInsert;
+
+
+// ─── Permit Renewals ───────────────────────────────────────────────
+export const permitRenewals = mysqlTable("permit_renewals", {
+  id: int("id").autoincrement().primaryKey(),
+  permitId: int("permitId").notNull(),
+  requestedBy: int("requestedBy").notNull(),
+  reason: text("reason").notNull(),
+  currentExpiryDate: timestamp("currentExpiryDate").notNull(),
+  requestedExpiryDate: timestamp("requestedExpiryDate").notNull(),
+  newExpiryDate: timestamp("newExpiryDate"),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  reviewedBy: int("reviewedBy"),
+  reviewedAt: timestamp("reviewedAt"),
+  reviewNotes: text("reviewNotes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type PermitRenewalType = typeof permitRenewals.$inferSelect;
+export type InsertPermitRenewal = typeof permitRenewals.$inferInsert;
+
+// ─── PDPA Consent Records ──────────────────────────────────────────
+export const pdpaConsents = mysqlTable("pdpa_consents", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  consentType: mysqlEnum("consentType", ["privacy_policy", "terms_of_service", "data_collection", "all"]).notNull(),
+  consentVersion: varchar("consentVersion", { length: 20 }).notNull().default("1.0"),
+  accepted: boolean("accepted").notNull(),
+  ipAddress: varchar("ipAddress", { length: 45 }),
+  userAgent: text("userAgent"),
+  consentedAt: timestamp("consentedAt").defaultNow().notNull(),
+  revokedAt: timestamp("revokedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type PdpaConsentType = typeof pdpaConsents.$inferSelect;
+export type InsertPdpaConsent = typeof pdpaConsents.$inferInsert;

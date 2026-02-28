@@ -322,6 +322,7 @@ const translations: TranslationMap = {
   "nav.inspectorAvailability": { th: "ตารางเจ้าหน้าที่", en: "Inspector Availability" },
   "nav.inspectionMap": { th: "แผนที่ตรวจพื้นที่", en: "Inspection Map" },
   "nav.inspectionAnalytics": { th: "วิเคราะห์การตรวจพื้นที่", en: "Inspection Analytics" },
+  "nav.permitRenewal": { th: "ต่ออายุใบอนุญาต", en: "Permit Renewal" },
   "reports.title": { th: "ศูนย์รายงาน", en: "Reports Center" },
   "reports.subtitle": { th: "รายงานสรุปข้อมูลคำขอ ใบอนุญาต และรายได้ สำหรับผู้บริหาร", en: "Comprehensive reports on applications, permits, and revenue for executives" },
   "reports.overview": { th: "ภาพรวม", en: "Overview" },

@@ -49,6 +49,8 @@ import PrintApplicationView from "./pages/PrintApplicationView";
 import VerifyDocument from "./pages/VerifyDocument";
 import DocumentGuide from "./pages/DocumentGuide";
 import PDPADashboard from "./pages/PDPADashboard";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import TermsOfService from "./pages/TermsOfService";
 import Complaints from "./pages/Complaints";
 import QueueBooking from "./pages/QueueBooking";
 import DigitalLicense from "./pages/DigitalLicense";
@@ -60,6 +62,7 @@ import RecurringInspections from "./pages/RecurringInspections";
 import InspectorAvailability from "./pages/InspectorAvailability";
 import InspectionMapView from "./pages/InspectionMapView";
 import InspectionAnalytics from "./pages/InspectionAnalytics";
+import PermitRenewal from "./pages/PermitRenewal";
 import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -97,6 +100,8 @@ function Router() {
       <Route path="/document-guide/:serviceType" component={DocumentGuide} />
       <Route path="/document-guide" component={DocumentGuide} />
       <Route path="/pdpa" component={PDPADashboard} />
+      <Route path="/privacy-policy" component={PrivacyPolicy} />
+      <Route path="/terms-of-service" component={TermsOfService} />
       {/* Print-friendly Application View */}
       <Route path="/print/application/:id" component={PrintApplicationView} />
 
@@ -147,6 +152,7 @@ function Router() {
       <Route path={"/inspections/availability"}>{() => <OfficerRoute component={InspectorAvailability} />}</Route>
       <Route path={"/inspections/map"}>{() => <OfficerRoute component={InspectionMapView} />}</Route>
       <Route path={"/inspections/analytics"}>{() => <OfficerRoute component={InspectionAnalytics} />}</Route>
+      <Route path={"/permits/renewal"}>{() => <OfficerRoute component={PermitRenewal} />}</Route>
       <Route path={"/officer/chat/:conversationKey"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/chat"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/announcements"}>{() => <OfficerRoute component={Announcements} />}</Route>

@@ -2046,3 +2046,59 @@
 - [x] 8. Write vitest tests (45 tests passing)
 - [x] 9. Full test suite passed (1,409 tests in 58 files)
 - [x] 10. Sync to GitHub
+
+## Phase 202: Watermark & Anti-Forgery, Permit Renewal, Bulk Export
+
+### Feature 1: Watermark & Anti-Forgery
+- [ ] 1. Add "สำเนา" watermark to printed permit documents (generatePermitHTML)
+- [ ] 2. Add holographic/shimmer effect on DigitalLicense card
+- [ ] 3. Add security pattern background on official permit preview
+- [ ] 4. Add "COPY" watermark for non-original prints
+- [ ] 5. Add anti-screenshot overlay option on DigitalLicense
+
+### Feature 2: Permit Renewal Flow
+- [ ] 6. Add permit_renewals table schema (original permit, new dates, status, reason)
+- [ ] 7. Create DB helpers for renewal CRUD and expiry checking
+- [ ] 8. Add tRPC procedures for renewal request, approval, and expiry notifications
+- [ ] 9. Build PermitRenewal UI page with renewal form and status tracking
+- [ ] 10. Add expiry warning notifications (30/60/90 days before)
+- [ ] 11. Add route and navigation link
+
+### Feature 3: Bulk Permit Export
+- [ ] 12. Add backend endpoint for bulk permit PDF generation
+- [ ] 13. Build bulk selection UI in Permits page (checkboxes + select all)
+- [ ] 14. Add export dialog with format options (PDF individual, PDF combined, ZIP)
+- [ ] 15. Generate and download bulk export files
+
+### Testing & Delivery
+- [ ] 16. Write vitest tests for all 3 features
+- [ ] 17. Run full test suite and save checkpoint
+- [ ] 18. Sync to GitHub
+
+
+## Phase 202b: Permit Preview Redesign
+- [x] 1. Add zoom in/out controls to permit preview
+- [x] 2. Add full page view mode for permit preview
+- [x] 3. Align signature blocks (ผู้อนุมัติ/ผู้ได้รับอนุมัติ) at same level left/right
+- [x] 4. Fix text wrapping/word-break issues in permit document
+- [x] 5. Reduce border thickness of permit document
+- [x] 6. Write vitest tests
+- [x] 7. Run full test suite and save checkpoint
+- [x] 8. Sync to GitHub
+
+## Phase 203: PDPA Consent & Privacy Policy
+- [x] PDPA Consent: Database schema for consent records (user consent history, version tracking)
+- [x] PDPA Consent: Backend API for recording/checking consent status
+- [x] PDPA Consent: Privacy Policy page (นโยบายคุ้มครองข้อมูลส่วนบุคคล) with official RFD content
+- [x] PDPA Consent: Terms of Service page (ข้อกำหนดการใช้บริการ) with official RFD content
+- [x] PDPA Consent: Consent Dialog component with read-and-agree flow before application submission
+- [x] PDPA Consent: Integrate consent gate into all 7 service application forms
+- [x] PDPA Consent: Block submission if consent not given, show clear accept/decline options
+- [x] PDPA Consent: Write tests for consent features
+
+## Phase 204: Landing Page Redesign
+- [x] Landing Page: System overview section explaining what the system is and who it's for
+- [x] Landing Page: Permit Wizard (ตัวช่วยเลือกประเภทคำขอ) interactive guide
+- [x] Landing Page: Pre-submission Checklist showing required documents per service type
+- [x] Landing Page: Step-by-step process overview for citizens
+- [x] Enlarge permit preview dialog window

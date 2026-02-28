@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `pdpa_consents` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`userId` int NOT NULL,\n\t`consentType` enum('privacy_policy','terms_of_service','data_collection','all') NOT NULL,\n\t`consentVersion` varchar(20) NOT NULL DEFAULT '1.0',\n\t`accepted` boolean NOT NULL,\n\t`ipAddress` varchar(45),\n\t`userAgent` text,\n\t`consentedAt` timestamp NOT NULL DEFAULT (now()),\n\t`revokedAt` timestamp,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `pdpa_consents_id` PRIMARY KEY(`id`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute CREATE TABLE `pdpa_consents` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`userId` int NOT NULL,\n\t`consentType` enum('privacy_policy','terms_of_service','data_collection','all') NOT NULL,\n\t`consentVersion` varchar(20) NOT NULL DEFAULT '1.0',\n\t`accepted` boolean NOT NULL,\n\t`ipAddress` varchar(45),\n\t`userAgent` text,\n\t`consentedAt` timestamp NOT NULL DEFAULT (now()),\n\t`revokedAt` timestamp,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `pdpa_consents_id` PRIMARY KEY(`id`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1857
+}

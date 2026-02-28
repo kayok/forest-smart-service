@@ -8,7 +8,7 @@ import {
   faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
   documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments, permissionTemplates,
   apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
-  recurringInspections, inspectorAvailability,
+  recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
@@ -4117,4 +4117,192 @@ export async function getAllPermitsWithApplicationDetails(filters?: {
     .orderBy(desc(permits.createdAt))
     .limit(200);
   return rows.map(r => ({ ...r.permit, ...r.application }));
+}
+
+
+// ─── Permit Renewal Helpers ─────────────────────────────────────────
+export async function createPermitRenewal(data: {
+  permitId: number;
+  requestedBy: number;
+  reason: string;
+  currentExpiryDate: Date;
+  requestedExpiryDate: Date;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const result = await db.insert(permitRenewals).values({
+    permitId: data.permitId,
+    requestedBy: data.requestedBy,
+    reason: data.reason,
+    currentExpiryDate: data.currentExpiryDate,
+    requestedExpiryDate: data.requestedExpiryDate,
+    status: "pending",
+  });
+  return { id: result[0].insertId };
+}
+
+export async function getPermitRenewals(filters?: { status?: string; permitId?: number }) {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.select({
+    renewal: permitRenewals,
+    permit: {
+      permitNumber: permits.permitNumber,
+      holderName: permits.holderName,
+      serviceType: permits.serviceType,
+      status: permits.status,
+    },
+    requester: {
+      name: users.name,
+    },
+  })
+  .from(permitRenewals)
+  .leftJoin(permits, eq(permits.id, permitRenewals.permitId))
+  .leftJoin(users, eq(users.id, permitRenewals.requestedBy))
+  .orderBy(desc(permitRenewals.createdAt));
+
+  let result = rows.map(r => ({
+    ...r.renewal,
+    permitNumber: r.permit?.permitNumber,
+    holderName: r.permit?.holderName,
+    serviceType: r.permit?.serviceType,
+    permitStatus: r.permit?.status,
+    requesterName: r.requester?.name,
+  }));
+
+  if (filters?.status && filters.status !== "all") {
+    result = result.filter(r => r.status === filters.status);
+  }
+  if (filters?.permitId) {
+    result = result.filter(r => r.permitId === filters.permitId);
+  }
+  return result;
+}
+
+export async function approvePermitRenewal(id: number, reviewedBy: number, newExpiryDate: Date, reviewNotes?: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(permitRenewals).set({
+    status: "approved",
+    reviewedBy,
+    reviewedAt: new Date(),
+    newExpiryDate,
+    reviewNotes: reviewNotes || null,
+  }).where(eq(permitRenewals.id, id));
+
+  const [renewal] = await db.select().from(permitRenewals).where(eq(permitRenewals.id, id));
+  if (renewal) {
+    await db.update(permits).set({
+      expiryDate: newExpiryDate,
+      status: "active",
+    }).where(eq(permits.id, renewal.permitId));
+  }
+  return { success: true };
+}
+
+export async function rejectPermitRenewal(id: number, reviewedBy: number, reviewNotes: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.update(permitRenewals).set({
+    status: "rejected",
+    reviewedBy,
+    reviewedAt: new Date(),
+    reviewNotes,
+  }).where(eq(permitRenewals.id, id));
+  return { success: true };
+}
+
+export async function getExpiringPermits(daysAhead: number = 90) {
+  const db = await getDb(); if (!db) return [];
+  const now = new Date();
+  const futureDate = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+  return db.select()
+    .from(permits)
+    .where(
+      and(
+        eq(permits.status, "active"),
+        lte(permits.expiryDate, futureDate),
+        gte(permits.expiryDate, now)
+      )
+    )
+    .orderBy(asc(permits.expiryDate));
+}
+
+export async function getPermitRenewalStats() {
+  const db = await getDb(); if (!db) return { pendingRenewals: 0, approvedRenewals: 0, rejectedRenewals: 0, expiringIn30Days: 0, expiringIn90Days: 0 };
+  const [pending] = await db.select({ count: count() }).from(permitRenewals).where(eq(permitRenewals.status, "pending"));
+  const [approved] = await db.select({ count: count() }).from(permitRenewals).where(eq(permitRenewals.status, "approved"));
+  const [rejected] = await db.select({ count: count() }).from(permitRenewals).where(eq(permitRenewals.status, "rejected"));
+  
+  const now = new Date();
+  const thirtyDays = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const ninetyDays = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+  
+  const [expiring30] = await db.select({ count: count() }).from(permits)
+    .where(and(eq(permits.status, "active"), lte(permits.expiryDate, thirtyDays), gte(permits.expiryDate, now)));
+  const [expiring90] = await db.select({ count: count() }).from(permits)
+    .where(and(eq(permits.status, "active"), lte(permits.expiryDate, ninetyDays), gte(permits.expiryDate, now)));
+
+  return {
+    pendingRenewals: pending?.count || 0,
+    approvedRenewals: approved?.count || 0,
+    rejectedRenewals: rejected?.count || 0,
+    expiringIn30Days: expiring30?.count || 0,
+    expiringIn90Days: expiring90?.count || 0,
+  };
+}
+
+// ─── PDPA Consent Helpers ───
+const CURRENT_CONSENT_VERSION = "1.0";
+
+export async function recordPdpaConsent(data: {
+  userId: number;
+  consentType: "privacy_policy" | "terms_of_service" | "data_collection" | "all";
+  accepted: boolean;
+  ipAddress?: string;
+  userAgent?: string;
+}) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  await db.insert(pdpaConsents).values({
+    userId: data.userId,
+    consentType: data.consentType,
+    consentVersion: CURRENT_CONSENT_VERSION,
+    accepted: data.accepted,
+    ipAddress: data.ipAddress || null,
+    userAgent: data.userAgent || null,
+  });
+  return { success: true, version: CURRENT_CONSENT_VERSION };
+}
+
+export async function getUserConsentStatus(userId: number) {
+  const db = await getDb(); if (!db) return { hasConsented: false, consents: [] };
+  const consents = await db.select()
+    .from(pdpaConsents)
+    .where(and(
+      eq(pdpaConsents.userId, userId),
+      eq(pdpaConsents.accepted, true),
+      eq(pdpaConsents.consentVersion, CURRENT_CONSENT_VERSION),
+      sql`${pdpaConsents.revokedAt} IS NULL`
+    ))
+    .orderBy(desc(pdpaConsents.consentedAt));
+  
+  // Check if user has accepted "all" or both privacy_policy + terms_of_service
+  const hasAll = consents.some(c => c.consentType === "all");
+  const hasPrivacy = consents.some(c => c.consentType === "privacy_policy");
+  const hasTerms = consents.some(c => c.consentType === "terms_of_service");
+  const hasConsented = hasAll || (hasPrivacy && hasTerms);
+  
+  return { hasConsented, consents, currentVersion: CURRENT_CONSENT_VERSION };
+}
+
+export async function getUserConsentHistory(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  return db.select()
+    .from(pdpaConsents)
+    .where(eq(pdpaConsents.userId, userId))
+    .orderBy(desc(pdpaConsents.consentedAt));
+}
+
+export async function revokePdpaConsent(userId: number, consentType?: string) {
+  const db = await getDb(); if (!db) throw new Error("Database not available");
+  const conditions = [eq(pdpaConsents.userId, userId), sql`${pdpaConsents.revokedAt} IS NULL`];
+  if (consentType) conditions.push(eq(pdpaConsents.consentType, consentType as any));
+  await db.update(pdpaConsents).set({ revokedAt: new Date() }).where(and(...conditions));
+  return { success: true };
 }

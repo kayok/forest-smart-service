@@ -35,7 +35,7 @@ import {
   ChevronRight, ChevronDown, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
   TrendingUp, CalendarClock, ShieldAlert, FileCheck, MessageSquareWarning, Plug, ShieldCheck,
-  Calendar as CalendarIcon,
+  Calendar as CalendarIcon, RefreshCw,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -79,6 +79,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { icon: ClipboardCheck, labelKey: "nav.pendingReview", path: "/officer", roles: OFFICER_DASHBOARD_ROLES },
       { icon: ScrollText, labelKey: "nav.permits", path: "/permits", roles: PERMIT_ROLES },
+      { icon: RefreshCw, labelKey: "nav.permitRenewal", path: "/permits/renewal", roles: PERMIT_ROLES },
       { icon: MapPin, labelKey: "nav.inspections", path: "/inspections", roles: INSPECTION_ROLES },
       { icon: CalendarIcon, labelKey: "nav.inspectionCalendar", path: "/inspections/calendar", roles: INSPECTION_ROLES },
       { icon: CalendarClock, labelKey: "nav.recurringInspections", path: "/inspections/recurring", roles: INSPECTION_ROLES },

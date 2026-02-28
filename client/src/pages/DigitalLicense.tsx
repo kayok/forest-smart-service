@@ -87,11 +87,22 @@ export default function DigitalLicense() {
           <ArrowLeft className="h-4 w-4 mr-2" /> {isEn ? "Back" : "กลับ"}
         </Button>
 
-        {/* Official Digital License Card - Government Style */}
-        <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-200">
+        {/* Official Digital License Card - Government Style with Holographic Security */}
+        <style>{`
+          @keyframes holoShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+          @keyframes holoStrip { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+          .holo-card { position: relative; }
+          .holo-card::after { content: ''; position: absolute; top: 0; right: 0; width: 24px; height: 100%; background: linear-gradient(180deg, rgba(22,101,52,0.05) 0%, rgba(234,179,8,0.1) 20%, rgba(59,130,246,0.08) 40%, rgba(168,85,247,0.08) 60%, rgba(22,101,52,0.05) 80%, rgba(234,179,8,0.1) 100%); background-size: 100% 200%; animation: holoShift 4s ease-in-out infinite; pointer-events: none; z-index: 10; }
+          .holo-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0.02; background-image: repeating-linear-gradient(45deg, transparent, transparent 20px, #166534 20px, #166534 21px); }
+        `}</style>
+        <div className="bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-green-800 holo-card">
+          {/* Security Overlay Pattern */}
+          <div className="holo-overlay" />
           {/* Top band - green with Garuda */}
           <div className="bg-gradient-to-r from-green-700 to-emerald-800 px-6 py-4 text-white relative">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
+            {/* Holographic shimmer line */}
+            <div className="absolute bottom-0 left-0 right-0 h-[2px]" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), rgba(234,179,8,0.3), rgba(59,130,246,0.3), transparent)', backgroundSize: '200% 100%', animation: 'holoShift 3s ease-in-out infinite' }} />
             <div className="relative flex items-center gap-3">
               <img src={GARUDA_URL} alt="ตราครุฑ" className="w-12 h-12 object-contain brightness-200" />
               <div>
