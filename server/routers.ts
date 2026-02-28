@@ -83,6 +83,9 @@ import {
   getOverdueVerifications, escalateVerification,
   getInspectionsForCalendar, getInspectorWorkloadSummary, getInspectionDaySummary,
   searchApplicationsForCalendar, rescheduleInspection,
+  createRecurringInspection, getRecurringInspections, getRecurringInspectionById,
+  updateRecurringInspection, deleteRecurringInspection, getDueRecurringInspections, calculateNextDate,
+  setInspectorAvailability, getInspectorAvailabilityRange, deleteInspectorAvailability, bulkSetInspectorAvailability,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2097,6 +2100,180 @@ export const appRouter = router({
           newDate: input.newDate.toISOString(),
           reason: input.reason,
         },
+      });
+      return { success: true };
+    }),
+  }),
+
+  // ─── Recurring Inspections ───
+  recurringInspection: router({
+    list: protectedProcedure.input(z.object({
+      isActive: z.boolean().optional(),
+      inspectorId: z.number().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getRecurringInspections(input);
+    }),
+
+    getById: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      return getRecurringInspectionById(input.id);
+    }),
+
+    create: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      applicationNumber: z.string(),
+      inspectorId: z.number(),
+      inspectorName: z.string().optional(),
+      applicantId: z.number(),
+      applicantName: z.string().optional(),
+      frequency: z.enum(["weekly", "biweekly", "monthly", "quarterly", "yearly"]),
+      dayOfWeek: z.number().min(0).max(6).optional(),
+      dayOfMonth: z.number().min(1).max(31).optional(),
+      startDate: z.date(),
+      endDate: z.date().optional(),
+      nextScheduledDate: z.date(),
+      location: z.string().optional(),
+      locationProvince: z.string().optional(),
+      locationDistrict: z.string().optional(),
+      notes: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const id = await createRecurringInspection({
+        ...input,
+        createdById: ctx.user.id,
+        createdByName: ctx.user.name || undefined,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "create", resource: "recurring_inspection",
+        resourceId: String(id),
+        details: { frequency: input.frequency, applicationNumber: input.applicationNumber },
+      });
+      return { id };
+    }),
+
+    update: protectedProcedure.input(z.object({
+      id: z.number(),
+      frequency: z.string().optional(),
+      dayOfWeek: z.number().optional(),
+      dayOfMonth: z.number().optional(),
+      endDate: z.date().optional(),
+      notes: z.string().optional(),
+      isActive: z.boolean().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input;
+      await updateRecurringInspection(id, data);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update", resource: "recurring_inspection",
+        resourceId: String(id), details: data,
+      });
+      return { success: true };
+    }),
+
+    delete: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
+      await deleteRecurringInspection(input.id);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "delete", resource: "recurring_inspection",
+        resourceId: String(input.id),
+      });
+      return { success: true };
+    }),
+
+    generateDue: protectedProcedure.mutation(async ({ ctx }) => {
+      const dueRules = await getDueRecurringInspections();
+      let generated = 0;
+      for (const rule of dueRules) {
+        // Create inspection from recurring rule
+        const inspId = await createSiteInspection({
+          applicationId: rule.applicationId,
+          applicationNumber: rule.applicationNumber,
+          inspectorId: rule.inspectorId,
+          inspectorName: rule.inspectorName || undefined,
+          applicantId: rule.applicantId,
+          applicantName: rule.applicantName || undefined,
+          scheduledDate: rule.nextScheduledDate,
+          location: rule.location || undefined,
+          locationProvince: rule.locationProvince || undefined,
+          locationDistrict: rule.locationDistrict || undefined,
+          notes: rule.notes ? `[นัดตรวจซ้ำ] ${rule.notes}` : "[นัดตรวจซ้ำ]",
+        });
+        // Calculate next date
+        const nextDate = calculateNextDate(
+          rule.nextScheduledDate, rule.frequency, rule.dayOfWeek, rule.dayOfMonth,
+        );
+        // Check if end date is passed
+        const isStillActive = !rule.endDate || nextDate <= rule.endDate;
+        await updateRecurringInspection(rule.id, {
+          nextScheduledDate: nextDate,
+          totalGenerated: (rule.totalGenerated || 0) + 1,
+          lastGeneratedAt: new Date(),
+          isActive: isStillActive,
+        });
+        generated++;
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "generate_due", resource: "recurring_inspection",
+        details: { generated, total: dueRules.length },
+      });
+      return { success: true, generated };
+    }),
+  }),
+
+  // ─── Inspector Availability ───
+  inspectorAvailability: router({
+    list: protectedProcedure.input(z.object({
+      startDate: z.date(),
+      endDate: z.date(),
+      inspectorId: z.number().optional(),
+    })).query(async ({ input }) => {
+      return getInspectorAvailabilityRange(input.startDate, input.endDate, input.inspectorId);
+    }),
+
+    set: protectedProcedure.input(z.object({
+      inspectorId: z.number(),
+      inspectorName: z.string().optional(),
+      date: z.date(),
+      status: z.enum(["available", "busy", "leave", "training", "field_work"]),
+      startTime: z.string().optional(),
+      endTime: z.string().optional(),
+      notes: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const id = await setInspectorAvailability(input);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "set", resource: "inspector_availability",
+        details: { inspectorId: input.inspectorId, date: input.date.toISOString(), status: input.status },
+      });
+      return { id };
+    }),
+
+    bulkSet: protectedProcedure.input(z.object({
+      entries: z.array(z.object({
+        inspectorId: z.number(),
+        inspectorName: z.string().optional(),
+        date: z.date(),
+        status: z.enum(["available", "busy", "leave", "training", "field_work"]),
+        startTime: z.string().optional(),
+        endTime: z.string().optional(),
+        notes: z.string().optional(),
+      })),
+    })).mutation(async ({ ctx, input }) => {
+      const ids = await bulkSetInspectorAvailability(input.entries);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "bulk_set", resource: "inspector_availability",
+        details: { count: ids.length },
+      });
+      return { success: true, count: ids.length };
+    }),
+
+    delete: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
+      await deleteInspectorAvailability(input.id);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "delete", resource: "inspector_availability",
+        resourceId: String(input.id),
       });
       return { success: true };
     }),

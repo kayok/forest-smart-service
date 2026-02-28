@@ -750,3 +750,49 @@ export const verificationGates = mysqlTable("verification_gates", {
 });
 export type VerificationGate = typeof verificationGates.$inferSelect;
 export type InsertVerificationGate = typeof verificationGates.$inferInsert;
+
+// ─── Recurring Inspections ───
+export const recurringInspections = mysqlTable("recurring_inspections", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  applicationNumber: varchar("applicationNumber", { length: 20 }).notNull(),
+  inspectorId: int("inspectorId").notNull(),
+  inspectorName: varchar("inspectorName", { length: 255 }),
+  applicantId: int("applicantId").notNull(),
+  applicantName: varchar("applicantName", { length: 255 }),
+  frequency: mysqlEnum("frequency", ["weekly", "biweekly", "monthly", "quarterly", "yearly"]).notNull(),
+  dayOfWeek: int("dayOfWeek"), // 0-6 for weekly/biweekly
+  dayOfMonth: int("dayOfMonth"), // 1-31 for monthly
+  startDate: timestamp("startDate").notNull(),
+  endDate: timestamp("endDate"),
+  nextScheduledDate: timestamp("nextScheduledDate").notNull(),
+  location: text("location"),
+  locationProvince: varchar("locationProvince", { length: 100 }),
+  locationDistrict: varchar("locationDistrict", { length: 100 }),
+  notes: text("notes"),
+  isActive: boolean("isActive").default(true).notNull(),
+  totalGenerated: int("totalGenerated").default(0).notNull(),
+  lastGeneratedAt: timestamp("lastGeneratedAt"),
+  createdById: int("createdById").notNull(),
+  createdByName: varchar("createdByName", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type RecurringInspection = typeof recurringInspections.$inferSelect;
+export type InsertRecurringInspection = typeof recurringInspections.$inferInsert;
+
+// ─── Inspector Availability ───
+export const inspectorAvailability = mysqlTable("inspector_availability", {
+  id: int("id").autoincrement().primaryKey(),
+  inspectorId: int("inspectorId").notNull(),
+  inspectorName: varchar("inspectorName", { length: 255 }),
+  date: timestamp("date").notNull(),
+  status: mysqlEnum("status", ["available", "busy", "leave", "training", "field_work"]).default("available").notNull(),
+  startTime: varchar("startTime", { length: 5 }), // HH:MM
+  endTime: varchar("endTime", { length: 5 }), // HH:MM
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type InspectorAvailabilityType = typeof inspectorAvailability.$inferSelect;
+export type InsertInspectorAvailability = typeof inspectorAvailability.$inferInsert;

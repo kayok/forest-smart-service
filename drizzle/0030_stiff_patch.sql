@@ -1,0 +1,41 @@
+CREATE TABLE `inspector_availability` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`inspectorId` int NOT NULL,
+	`inspectorName` varchar(255),
+	`date` timestamp NOT NULL,
+	`status` enum('available','busy','leave','training','field_work') NOT NULL DEFAULT 'available',
+	`startTime` varchar(5),
+	`endTime` varchar(5),
+	`notes` text,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `inspector_availability_id` PRIMARY KEY(`id`)
+);
+--> statement-breakpoint
+CREATE TABLE `recurring_inspections` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`applicationId` int NOT NULL,
+	`applicationNumber` varchar(20) NOT NULL,
+	`inspectorId` int NOT NULL,
+	`inspectorName` varchar(255),
+	`applicantId` int NOT NULL,
+	`applicantName` varchar(255),
+	`frequency` enum('weekly','biweekly','monthly','quarterly','yearly') NOT NULL,
+	`dayOfWeek` int,
+	`dayOfMonth` int,
+	`startDate` timestamp NOT NULL,
+	`endDate` timestamp,
+	`nextScheduledDate` timestamp NOT NULL,
+	`location` text,
+	`locationProvince` varchar(100),
+	`locationDistrict` varchar(100),
+	`notes` text,
+	`isActive` boolean NOT NULL DEFAULT true,
+	`totalGenerated` int NOT NULL DEFAULT 0,
+	`lastGeneratedAt` timestamp,
+	`createdById` int NOT NULL,
+	`createdByName` varchar(255),
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `recurring_inspections_id` PRIMARY KEY(`id`)
+);

@@ -8,6 +8,7 @@ import {
   faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
   documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments, permissionTemplates,
   apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
+  recurringInspections, inspectorAvailability,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
@@ -3700,4 +3701,154 @@ export async function rescheduleInspection(id: number, newDate: Date, reschedule
   
   await db.update(siteInspections).set(updateData).where(eq(siteInspections.id, id));
   return { success: true, oldDate: oldStart, newDate, inspection };
+}
+
+
+// ─── Recurring Inspections ───
+
+export async function createRecurringInspection(data: {
+  applicationId: number; applicationNumber: string;
+  inspectorId: number; inspectorName?: string;
+  applicantId: number; applicantName?: string;
+  frequency: "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
+  dayOfWeek?: number; dayOfMonth?: number;
+  startDate: Date; endDate?: Date;
+  nextScheduledDate: Date;
+  location?: string; locationProvince?: string; locationDistrict?: string;
+  notes?: string;
+  createdById: number; createdByName?: string;
+}) {
+  const db = await getDb(); if (!db) return null;
+  const result = await db.insert(recurringInspections).values(data);
+  return result[0].insertId;
+}
+
+export async function getRecurringInspections(filters?: {
+  isActive?: boolean; inspectorId?: number; applicationId?: number;
+}) {
+  const db = await getDb(); if (!db) return [];
+  const conditions: any[] = [];
+  if (filters?.isActive !== undefined) conditions.push(eq(recurringInspections.isActive, filters.isActive));
+  if (filters?.inspectorId) conditions.push(eq(recurringInspections.inspectorId, filters.inspectorId));
+  if (filters?.applicationId) conditions.push(eq(recurringInspections.applicationId, filters.applicationId));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  return db.select().from(recurringInspections).where(where).orderBy(desc(recurringInspections.createdAt));
+}
+
+export async function getRecurringInspectionById(id: number) {
+  const db = await getDb(); if (!db) return null;
+  const rows = await db.select().from(recurringInspections).where(eq(recurringInspections.id, id)).limit(1);
+  return rows[0] || null;
+}
+
+export async function updateRecurringInspection(id: number, data: {
+  frequency?: string; dayOfWeek?: number; dayOfMonth?: number;
+  endDate?: Date; nextScheduledDate?: Date; notes?: string;
+  isActive?: boolean; totalGenerated?: number; lastGeneratedAt?: Date;
+}) {
+  const db = await getDb(); if (!db) return;
+  await db.update(recurringInspections).set(data as any).where(eq(recurringInspections.id, id));
+}
+
+export async function deleteRecurringInspection(id: number) {
+  const db = await getDb(); if (!db) return;
+  await db.delete(recurringInspections).where(eq(recurringInspections.id, id));
+}
+
+export async function getDueRecurringInspections() {
+  const db = await getDb(); if (!db) return [];
+  const now = new Date();
+  return db.select().from(recurringInspections)
+    .where(and(
+      eq(recurringInspections.isActive, true),
+      lte(recurringInspections.nextScheduledDate, now),
+      or(
+        sql`${recurringInspections.endDate} IS NULL`,
+        gte(recurringInspections.endDate, now),
+      ),
+    ))
+    .orderBy(asc(recurringInspections.nextScheduledDate));
+}
+
+export function calculateNextDate(current: Date, frequency: string, dayOfWeek?: number | null, dayOfMonth?: number | null): Date {
+  const next = new Date(current);
+  switch (frequency) {
+    case "weekly":
+      next.setDate(next.getDate() + 7);
+      break;
+    case "biweekly":
+      next.setDate(next.getDate() + 14);
+      break;
+    case "monthly":
+      next.setMonth(next.getMonth() + 1);
+      if (dayOfMonth) next.setDate(Math.min(dayOfMonth, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()));
+      break;
+    case "quarterly":
+      next.setMonth(next.getMonth() + 3);
+      if (dayOfMonth) next.setDate(Math.min(dayOfMonth, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()));
+      break;
+    case "yearly":
+      next.setFullYear(next.getFullYear() + 1);
+      break;
+  }
+  return next;
+}
+
+// ─── Inspector Availability ───
+export async function setInspectorAvailability(data: {
+  inspectorId: number; inspectorName?: string;
+  date: Date; status: "available" | "busy" | "leave" | "training" | "field_work";
+  startTime?: string; endTime?: string; notes?: string;
+}) {
+  const db = await getDb(); if (!db) return null;
+  // Check if entry already exists for this inspector+date
+  const dateStart = new Date(data.date);
+  dateStart.setHours(0, 0, 0, 0);
+  const dateEnd = new Date(data.date);
+  dateEnd.setHours(23, 59, 59, 999);
+  const existing = await db.select().from(inspectorAvailability)
+    .where(and(
+      eq(inspectorAvailability.inspectorId, data.inspectorId),
+      gte(inspectorAvailability.date, dateStart),
+      lte(inspectorAvailability.date, dateEnd),
+    )).limit(1);
+  if (existing.length > 0) {
+    await db.update(inspectorAvailability).set({
+      status: data.status, startTime: data.startTime, endTime: data.endTime, notes: data.notes,
+      inspectorName: data.inspectorName,
+    }).where(eq(inspectorAvailability.id, existing[0].id));
+    return existing[0].id;
+  }
+  const result = await db.insert(inspectorAvailability).values(data);
+  return result[0].insertId;
+}
+
+export async function getInspectorAvailabilityRange(startDate: Date, endDate: Date, inspectorId?: number) {
+  const db = await getDb(); if (!db) return [];
+  const conditions = [
+    gte(inspectorAvailability.date, startDate),
+    lte(inspectorAvailability.date, endDate),
+  ];
+  if (inspectorId) conditions.push(eq(inspectorAvailability.inspectorId, inspectorId));
+  return db.select().from(inspectorAvailability)
+    .where(and(...conditions))
+    .orderBy(asc(inspectorAvailability.date));
+}
+
+export async function deleteInspectorAvailability(id: number) {
+  const db = await getDb(); if (!db) return;
+  await db.delete(inspectorAvailability).where(eq(inspectorAvailability.id, id));
+}
+
+export async function bulkSetInspectorAvailability(entries: Array<{
+  inspectorId: number; inspectorName?: string;
+  date: Date; status: "available" | "busy" | "leave" | "training" | "field_work";
+  startTime?: string; endTime?: string; notes?: string;
+}>) {
+  const results: number[] = [];
+  for (const entry of entries) {
+    const id = await setInspectorAvailability(entry);
+    if (id) results.push(id);
+  }
+  return results;
 }

@@ -81,6 +81,9 @@ const menuGroups: MenuGroup[] = [
       { icon: ScrollText, labelKey: "nav.permits", path: "/permits", roles: PERMIT_ROLES },
       { icon: MapPin, labelKey: "nav.inspections", path: "/inspections", roles: INSPECTION_ROLES },
       { icon: CalendarIcon, labelKey: "nav.inspectionCalendar", path: "/inspections/calendar", roles: INSPECTION_ROLES },
+      { icon: CalendarClock, labelKey: "nav.recurringInspections", path: "/inspections/recurring", roles: INSPECTION_ROLES },
+      { icon: Clock, labelKey: "nav.inspectorAvailability", path: "/inspections/availability", roles: INSPECTION_ROLES },
+      { icon: Map, labelKey: "nav.inspectionMap", path: "/inspections/map", roles: INSPECTION_ROLES },
     ],
   },
   {

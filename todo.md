@@ -1949,3 +1949,34 @@
 - [x] 13. Write vitest tests (56 tests passing)
 - [x] 14. Full test suite passed (1,203 tests in 54 files)
 - [x] 15. Sync to GitHub
+
+## Phase 198: Recurring Inspections, Inspector Availability & Map View
+
+### Feature 1: Recurring Inspections
+- [x] 1. Add recurring_inspections table schema (frequency, nextDate, endDate, etc.)
+- [x] 2. Create DB helpers for CRUD recurring inspection rules
+- [x] 3. Add tRPC procedures for recurring inspections
+- [x] 4. Build RecurringInspections management UI page
+- [x] 5. Auto-generate next inspection from recurring rule (generateDue procedure)
+- [x] 6. Add route and navigation link
+
+### Feature 2: Inspector Availability Calendar
+- [x] 7. Add inspector_availability table schema (date, status, notes)
+- [x] 8. Create DB helpers for availability CRUD
+- [x] 9. Add tRPC procedures for availability management
+- [x] 10. Build InspectorAvailability UI with weekly calendar grid
+- [x] 11. Show inspection count per cell in availability view
+- [x] 12. Add route and navigation link
+
+### Feature 3: Map View Integration
+- [x] 13. Build InspectionMapView page using Map component
+- [x] 14. Show inspection locations as markers with status colors
+- [x] 15. Marker click shows inspection details popup (InfoWindow)
+- [x] 16. Filter by status, date range, inspector
+- [x] 17. Route planning between inspection points (DirectionsService)
+- [x] 18. Add route and navigation link
+
+### Testing & Delivery
+- [x] 19. Write vitest tests for all 3 features (74 tests passing)
+- [x] 20. Full test suite passed (1,277 tests in 55 files)
+- [x] 21. Sync to GitHub
