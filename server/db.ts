@@ -3938,3 +3938,119 @@ export async function checkBulkInspectorConflicts(entries: Array<{ inspectorId: 
   }
   return results;
 }
+
+// ─── Phase 200: Dashboard Analytics ───
+
+export async function getInspectionAnalytics(startDate?: Date, endDate?: Date) {
+  const db = await getDb();
+  if (!db) return {
+    summary: { total: 0, completed: 0, scheduled: 0, inProgress: 0, cancelled: 0, passRate: 0, avgPerMonth: 0, avgCompletionDays: 0 },
+    monthlyTrend: [],
+    resultDistribution: [],
+    statusDistribution: [],
+    provinceDistribution: [],
+    inspectorWorkload: [],
+    weekdayDistribution: [],
+  };
+
+  const conditions = [];
+  if (startDate) conditions.push(gte(siteInspections.scheduledDate, startDate));
+  if (endDate) conditions.push(lte(siteInspections.scheduledDate, endDate));
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [allInspections, monthlyRaw, resultRaw, statusRaw, provinceRaw, weekdayRaw] = await Promise.all([
+    db.select().from(siteInspections).where(whereClause),
+    db.select({
+      month: sql<string>`DATE_FORMAT(scheduledDate, '%Y-%m')`,
+      total: sql<number>`count(*)`,
+      completed: sql<number>`SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)`,
+      passed: sql<number>`SUM(CASE WHEN result = 'passed' THEN 1 ELSE 0 END)`,
+      failed: sql<number>`SUM(CASE WHEN result = 'failed' THEN 1 ELSE 0 END)`,
+      conditional: sql<number>`SUM(CASE WHEN result = 'conditional' THEN 1 ELSE 0 END)`,
+      cancelled: sql<number>`SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END)`,
+    }).from(siteInspections).where(whereClause)
+      .groupBy(sql`DATE_FORMAT(scheduledDate, '%Y-%m')`)
+      .orderBy(sql`DATE_FORMAT(scheduledDate, '%Y-%m')`),
+    db.select({
+      result: siteInspections.result,
+      count: sql<number>`count(*)`,
+    }).from(siteInspections)
+      .where(whereClause ? and(whereClause, eq(siteInspections.status, "completed")) : eq(siteInspections.status, "completed"))
+      .groupBy(siteInspections.result),
+    db.select({
+      status: siteInspections.status,
+      count: sql<number>`count(*)`,
+    }).from(siteInspections).where(whereClause).groupBy(siteInspections.status),
+    db.select({
+      province: siteInspections.locationProvince,
+      total: sql<number>`count(*)`,
+      completed: sql<number>`SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)`,
+      passed: sql<number>`SUM(CASE WHEN result = 'passed' THEN 1 ELSE 0 END)`,
+      failed: sql<number>`SUM(CASE WHEN result = 'failed' THEN 1 ELSE 0 END)`,
+    }).from(siteInspections).where(whereClause).groupBy(siteInspections.locationProvince)
+      .orderBy(sql`count(*) DESC`),
+    db.select({
+      weekday: sql<number>`DAYOFWEEK(scheduledDate)`,
+      count: sql<number>`count(*)`,
+    }).from(siteInspections).where(whereClause).groupBy(sql`DAYOFWEEK(scheduledDate)`),
+  ]);
+
+  // Build inspector workload
+  const inspectorMap = new Map<number, {
+    inspectorId: number; inspectorName: string;
+    total: number; completed: number; passed: number; failed: number; pending: number;
+  }>();
+  for (const insp of allInspections) {
+    if (!inspectorMap.has(insp.inspectorId)) {
+      inspectorMap.set(insp.inspectorId, {
+        inspectorId: insp.inspectorId,
+        inspectorName: insp.inspectorName || `เจ้าหน้าที่ #${insp.inspectorId}`,
+        total: 0, completed: 0, passed: 0, failed: 0, pending: 0,
+      });
+    }
+    const w = inspectorMap.get(insp.inspectorId)!;
+    w.total++;
+    if (insp.status === "completed") w.completed++;
+    if (insp.result === "passed") w.passed++;
+    if (insp.result === "failed") w.failed++;
+    if (["scheduled", "confirmed", "in_progress"].includes(insp.status)) w.pending++;
+  }
+
+  // Avg completion days
+  const completedInspections = allInspections.filter(i => i.status === "completed" && i.completedAt);
+  const avgCompletionDays = completedInspections.length > 0
+    ? completedInspections.reduce((sum, i) => {
+        const created = new Date(i.createdAt).getTime();
+        const completed = new Date(i.completedAt!).getTime();
+        return sum + (completed - created) / (1000 * 60 * 60 * 24);
+      }, 0) / completedInspections.length
+    : 0;
+
+  // Summary
+  const total = allInspections.length;
+  const completed = allInspections.filter(i => i.status === "completed").length;
+  const scheduled = allInspections.filter(i => i.status === "scheduled" || i.status === "confirmed").length;
+  const inProgress = allInspections.filter(i => i.status === "in_progress").length;
+  const cancelled = allInspections.filter(i => i.status === "cancelled").length;
+  const passedCount = allInspections.filter(i => i.result === "passed").length;
+  const passRate = completed > 0 ? Math.round((passedCount / completed) * 100) : 0;
+  const monthCount = monthlyRaw.length || 1;
+  const avgPerMonth = Math.round(total / monthCount);
+
+  return {
+    summary: { total, completed, scheduled, inProgress, cancelled, passRate, avgPerMonth, avgCompletionDays: Math.round(avgCompletionDays * 10) / 10 },
+    monthlyTrend: monthlyRaw.map(r => ({
+      month: r.month, total: Number(r.total), completed: Number(r.completed || 0),
+      passed: Number(r.passed || 0), failed: Number(r.failed || 0),
+      conditional: Number(r.conditional || 0), cancelled: Number(r.cancelled || 0),
+    })),
+    resultDistribution: resultRaw.map(r => ({ result: r.result || "pending", count: Number(r.count) })),
+    statusDistribution: statusRaw.map(r => ({ status: r.status, count: Number(r.count) })),
+    provinceDistribution: provinceRaw.map(r => ({
+      province: r.province || "ไม่ระบุ", total: Number(r.total),
+      completed: Number(r.completed || 0), passed: Number(r.passed || 0), failed: Number(r.failed || 0),
+    })),
+    inspectorWorkload: Array.from(inspectorMap.values()).sort((a, b) => b.total - a.total),
+    weekdayDistribution: weekdayRaw.map(r => ({ weekday: Number(r.weekday), count: Number(r.count) })),
+  };
+}

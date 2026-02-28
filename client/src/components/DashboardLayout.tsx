@@ -84,6 +84,7 @@ const menuGroups: MenuGroup[] = [
       { icon: CalendarClock, labelKey: "nav.recurringInspections", path: "/inspections/recurring", roles: INSPECTION_ROLES },
       { icon: Clock, labelKey: "nav.inspectorAvailability", path: "/inspections/availability", roles: INSPECTION_ROLES },
       { icon: Map, labelKey: "nav.inspectionMap", path: "/inspections/map", roles: INSPECTION_ROLES },
+      { icon: TrendingUp, labelKey: "nav.inspectionAnalytics", path: "/inspections/analytics", roles: INSPECTION_ROLES },
     ],
   },
   {

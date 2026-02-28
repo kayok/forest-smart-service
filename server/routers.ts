@@ -87,6 +87,7 @@ import {
   updateRecurringInspection, deleteRecurringInspection, getDueRecurringInspections, calculateNextDate,
   setInspectorAvailability, getInspectorAvailabilityRange, deleteInspectorAvailability, bulkSetInspectorAvailability,
   checkInspectorConflicts, checkBulkInspectorConflicts,
+  getInspectionAnalytics,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2350,6 +2351,16 @@ export const appRouter = router({
         }
       }
       return { conflicts, totalConflicts: conflicts.length };
+    }),
+  }),
+
+  // ─── Phase 200: Inspection Analytics ───
+  inspectionAnalytics: router({
+    overview: protectedProcedure.input(z.object({
+      startDate: z.date().optional(),
+      endDate: z.date().optional(),
+    }).optional()).query(async ({ input }) => {
+      return getInspectionAnalytics(input?.startDate, input?.endDate);
     }),
   }),
 

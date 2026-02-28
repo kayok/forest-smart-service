@@ -2002,3 +2002,29 @@
 - [x] 12. Write vitest tests (46 tests passing)
 - [x] 13. Full test suite passed (1,323 tests in 56 files)
 - [x] 14. Sync to GitHub
+
+## Phase 200: Dashboard Analytics — Inspection Overview
+
+### Backend
+- [x] 1. Create DB helper for monthly inspection counts (last 12 months)
+- [x] 2. Create DB helper for pass/fail/pending result distribution
+- [x] 3. Create DB helper for inspector workload summary (inspections per officer)
+- [x] 4. Create DB helper for status distribution (scheduled/in_progress/completed/cancelled)
+- [x] 5. Create DB helper for province-based inspection distribution
+- [x] 6. Add tRPC analytics router with overview procedure
+
+### Frontend
+- [x] 7. Build InspectionAnalytics page with responsive grid layout
+- [x] 8. Add 8 KPI summary cards (total, completed, pass rate, avg/month, scheduled, in progress, cancelled, avg duration)
+- [x] 9. Add monthly trend ComposedChart (bars + pass rate line)
+- [x] 10. Add result distribution donut chart + status distribution pie chart
+- [x] 11. Add inspector workload horizontal stacked bar chart (Top 10)
+- [x] 12. Add weekday radar chart for inspection distribution
+- [x] 13. Add province distribution ComposedChart with pass rate line
+- [x] 14. Add time range filter (All/3m/6m/1y/YTD)
+- [x] 15. Add route /inspections/analytics and navigation link
+
+### Testing & Delivery
+- [x] 16. Write vitest tests (41 tests passing)
+- [x] 17. Full test suite passed (1,364 tests in 57 files)
+- [x] 18. Sync to GitHub
