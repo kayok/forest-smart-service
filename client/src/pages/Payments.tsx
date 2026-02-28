@@ -1,21 +1,140 @@
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, CreditCard, QrCode, Banknote, Receipt, CheckCircle2, Clock } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { useState } from "react";
+import { Loader2, CreditCard, QrCode, Banknote, Receipt, CheckCircle2, Clock, Download, Printer, AlertCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { useState, useRef } from "react";
 import { toast } from "sonner";
 
 export default function Payments() {
   const { t, language } = useI18n();
+  const utils = trpc.useUtils();
   const { data: payments, isLoading } = trpc.payment.myPayments.useQuery();
+  const [selectedPayment, setSelectedPayment] = useState<any>(null);
   const [qrDialog, setQrDialog] = useState(false);
+  const [receiptDialog, setReceiptDialog] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(false);
+  const [qrData, setQrData] = useState<any>(null);
+  const [receiptData, setReceiptData] = useState<any>(null);
+  const receiptRef = useRef<HTMLDivElement>(null);
+
+  const generateQR = trpc.payment.generatePromptPayQR.useMutation({
+    onSuccess: (data) => {
+      setQrData(data);
+      setQrDialog(true);
+    },
+    onError: (err) => {
+      toast.error(err.message);
+    },
+  });
+
+  const confirmPayment = trpc.payment.confirmPayment.useMutation({
+    onSuccess: (data) => {
+      setConfirmDialog(false);
+      setQrDialog(false);
+      toast.success(
+        language === "th"
+          ? `ชำระเงินสำเร็จ! เลขที่ใบเสร็จ: ${data.receiptNumber}`
+          : `Payment successful! Receipt: ${data.receiptNumber}`
+      );
+      utils.payment.myPayments.invalidate();
+    },
+    onError: (err) => {
+      toast.error(err.message);
+    },
+  });
 
   const statusColor = (s: string) => {
     if (s === "completed") return "bg-green-100 text-green-700";
     if (s === "pending") return "bg-amber-100 text-amber-700";
+    if (s === "partial") return "bg-blue-100 text-blue-700";
     return "bg-gray-100 text-gray-600";
+  };
+
+  const statusLabel = (s: string) => {
+    const labels: Record<string, [string, string]> = {
+      completed: ["ชำระแล้ว", "Paid"],
+      pending: ["รอชำระ", "Pending"],
+      partial: ["ชำระบางส่วน", "Partial"],
+      refunded: ["คืนเงินแล้ว", "Refunded"],
+      cancelled: ["ยกเลิก", "Cancelled"],
+    };
+    const [th, en] = labels[s] || ["ไม่ทราบ", "Unknown"];
+    return language === "th" ? th : en;
+  };
+
+  const handlePayNow = (pay: any) => {
+    setSelectedPayment(pay);
+    generateQR.mutate({ paymentId: pay.id });
+  };
+
+  const handleConfirmPayment = () => {
+    if (!selectedPayment) return;
+    setConfirmDialog(true);
+  };
+
+  const doConfirm = () => {
+    if (!selectedPayment) return;
+    confirmPayment.mutate({
+      paymentId: selectedPayment.id,
+      paymentMethod: "promptpay",
+    });
+  };
+
+  const handleViewReceipt = (pay: any) => {
+    setReceiptData({
+      receiptNumber: pay.receiptUrl || "-",
+      paymentNumber: pay.paymentNumber,
+      totalAmount: Number(pay.totalAmount),
+      feeAmount: Number(pay.feeAmount),
+      royaltyAmount: Number(pay.royaltyAmount),
+      compensationAmount: Number(pay.compensationAmount),
+      paymentMethod: pay.paymentMethod || "promptpay",
+      paidAt: pay.paidAt,
+    });
+    setReceiptDialog(true);
+  };
+
+  const handlePrintReceipt = () => {
+    if (receiptRef.current) {
+      const printWindow = window.open("", "_blank");
+      if (printWindow) {
+        printWindow.document.write(`
+          <html><head><title>ใบเสร็จรับเงิน - กรมป่าไม้</title>
+          <style>
+            body { font-family: 'Sarabun', sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; }
+            .header { text-align: center; border-bottom: 2px solid #1a5632; padding-bottom: 16px; margin-bottom: 24px; }
+            .header h1 { color: #1a5632; font-size: 18px; margin: 8px 0 4px; }
+            .header p { color: #666; font-size: 12px; margin: 2px 0; }
+            .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
+            .row .label { color: #666; }
+            .row .value { font-weight: 600; }
+            .total { font-size: 20px; color: #1a5632; text-align: right; margin-top: 16px; padding-top: 16px; border-top: 2px solid #1a5632; }
+            .footer { text-align: center; margin-top: 40px; color: #999; font-size: 11px; }
+            @media print { body { padding: 20px; } }
+          </style></head><body>
+          ${receiptRef.current.innerHTML}
+          <div class="footer">
+            <p>เอกสารนี้ออกโดยระบบอิเล็กทรอนิกส์ กรมป่าไม้</p>
+            <p>This document is electronically generated by the Royal Forest Department</p>
+          </div>
+          </body></html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+      }
+    }
+  };
+
+  const methodLabel = (m: string) => {
+    const labels: Record<string, [string, string]> = {
+      promptpay: ["พร้อมเพย์", "PromptPay"],
+      bank_transfer: ["โอนเงินธนาคาร", "Bank Transfer"],
+      counter: ["ชำระที่เคาน์เตอร์", "Counter Payment"],
+    };
+    const [th, en] = labels[m] || [m, m];
+    return language === "th" ? th : en;
   };
 
   if (isLoading) {
@@ -27,9 +146,30 @@ export default function Payments() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">{t("payment.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">
-          {language === "th" ? "ประวัติการชำระเงินและใบเสร็จ" : "Payment history and receipts"}
+          {language === "th" ? "ชำระค่าธรรมเนียมออนไลน์ผ่าน QR PromptPay และดูใบเสร็จ" : "Pay fees online via QR PromptPay and view receipts"}
         </p>
       </div>
+
+      {/* Payment Methods Info Banner */}
+      <Card className="mb-6 border-green-200 bg-gradient-to-r from-green-50 to-emerald-50">
+        <CardContent className="p-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center shrink-0">
+              <QrCode className="h-5 w-5 text-green-700" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-green-800 text-sm">
+                {language === "th" ? "ช่องทางการชำระเงิน" : "Payment Methods"}
+              </h3>
+              <p className="text-xs text-green-600 mt-1">
+                {language === "th"
+                  ? "รองรับการชำระผ่าน QR PromptPay ทุกธนาคาร • สแกนจ่ายผ่านแอปธนาคาร • ได้รับใบเสร็จอิเล็กทรอนิกส์ทันที"
+                  : "Supports QR PromptPay from all banks • Scan to pay via banking app • Instant electronic receipt"}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {!payments?.length ? (
         <Card className="border-dashed">
@@ -46,17 +186,33 @@ export default function Payments() {
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-100 to-emerald-100 flex items-center justify-center shrink-0">
-                      <Banknote className="h-6 w-6 text-green-700" />
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                      pay.status === "completed"
+                        ? "bg-gradient-to-br from-green-100 to-emerald-100"
+                        : "bg-gradient-to-br from-amber-100 to-yellow-100"
+                    }`}>
+                      {pay.status === "completed"
+                        ? <CheckCircle2 className="h-6 w-6 text-green-700" />
+                        : <Clock className="h-6 w-6 text-amber-700" />
+                      }
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-semibold">{pay.paymentNumber}</span>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor(pay.status)}`}>
-                          {pay.status === "completed" ? (language === "th" ? "ชำระแล้ว" : "Paid") : (language === "th" ? "รอชำระ" : "Pending")}
+                          {statusLabel(pay.status)}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-4 mt-3 text-sm">
+                      {pay.paidAt && (
+                        <p className="text-xs text-gray-400 mb-2">
+                          {language === "th" ? "ชำระเมื่อ " : "Paid on "}
+                          {new Date(pay.paidAt).toLocaleDateString(language === "th" ? "th-TH" : "en-US", {
+                            year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit",
+                          })}
+                          {pay.paymentMethod && ` • ${methodLabel(pay.paymentMethod)}`}
+                        </p>
+                      )}
+                      <div className="grid grid-cols-3 gap-4 mt-2 text-sm">
                         <div>
                           <p className="text-gray-400 text-xs">{t("payment.fee")}</p>
                           <p className="font-medium">฿{Number(pay.feeAmount).toLocaleString()}</p>
@@ -77,12 +233,27 @@ export default function Payments() {
                     <p className="text-xl font-bold text-green-700">฿{Number(pay.totalAmount).toLocaleString()}</p>
                     <div className="flex gap-2 mt-3">
                       {pay.status === "pending" && (
-                        <Button size="sm" className="bg-gradient-to-r from-green-600 to-emerald-700 text-white" onClick={() => setQrDialog(true)}>
-                          <QrCode className="h-3.5 w-3.5 mr-1" /> {t("payment.payNow")}
+                        <Button
+                          size="sm"
+                          className="bg-gradient-to-r from-green-600 to-emerald-700 text-white"
+                          onClick={() => handlePayNow(pay)}
+                          disabled={generateQR.isPending}
+                        >
+                          {generateQR.isPending && selectedPayment?.id === pay.id ? (
+                            <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                          ) : (
+                            <QrCode className="h-3.5 w-3.5 mr-1" />
+                          )}
+                          {t("payment.payNow")}
                         </Button>
                       )}
                       {pay.status === "completed" && (
-                        <Button size="sm" variant="outline" className="border-green-300 text-green-700" onClick={() => toast.info(language === "th" ? "ฟีเจอร์กำลังพัฒนา" : "Feature coming soon")}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-green-300 text-green-700"
+                          onClick={() => handleViewReceipt(pay)}
+                        >
                           <Receipt className="h-3.5 w-3.5 mr-1" /> {t("payment.receipt")}
                         </Button>
                       )}
@@ -95,25 +266,213 @@ export default function Payments() {
         </div>
       )}
 
-      {/* QR Code Dialog */}
+      {/* QR PromptPay Dialog */}
       <Dialog open={qrDialog} onOpenChange={setQrDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-center flex items-center justify-center gap-2">
+              <QrCode className="h-5 w-5 text-green-700" />
+              {language === "th" ? "ชำระเงินผ่าน QR PromptPay" : "Pay via QR PromptPay"}
+            </DialogTitle>
+            <DialogDescription className="text-center">
+              {language === "th" ? "สแกน QR Code ด้านล่างผ่านแอปธนาคารของท่าน" : "Scan the QR code below with your banking app"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center py-4">
+            {/* PromptPay Header */}
+            <div className="w-full bg-gradient-to-r from-[#1a237e] to-[#0d47a1] rounded-t-xl p-3 flex items-center justify-center gap-2">
+              <span className="text-white font-bold text-lg tracking-wider">PromptPay</span>
+              <span className="text-blue-200 text-xs">| พร้อมเพย์</span>
+            </div>
+
+            {/* QR Code Area */}
+            <div className="w-full bg-white border-x-2 border-blue-100 p-6 flex flex-col items-center">
+              {qrData?.qrDataUrl ? (
+                <img src={qrData.qrDataUrl} alt="PromptPay QR" className="w-56 h-56" />
+              ) : (
+                <div className="w-56 h-56 bg-gray-100 rounded flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                </div>
+              )}
+              <div className="mt-4 text-center">
+                <p className="text-sm font-semibold text-gray-800">
+                  {language === "th" ? "ผู้รับเงิน:" : "Recipient:"} {qrData?.recipientName || "กรมป่าไม้"}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {language === "th" ? "เลขประจำตัวผู้เสียภาษี:" : "Tax ID:"} {qrData?.recipientTaxId || "-"}
+                </p>
+              </div>
+            </div>
+
+            {/* Amount Footer */}
+            <div className="w-full bg-gradient-to-r from-green-50 to-emerald-50 rounded-b-xl p-4 border-x-2 border-b-2 border-green-100">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="text-xs text-gray-500">{language === "th" ? "เลขที่ชำระ" : "Payment No."}</p>
+                  <p className="font-mono text-sm">{qrData?.paymentNumber || "-"}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-gray-500">{language === "th" ? "จำนวนเงิน" : "Amount"}</p>
+                  <p className="text-2xl font-bold text-green-700">
+                    ฿{(qrData?.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Instructions */}
+            <div className="w-full mt-4 p-3 bg-amber-50 rounded-lg border border-amber-200">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                <div className="text-xs text-amber-700">
+                  <p className="font-semibold mb-1">{language === "th" ? "วิธีชำระเงิน:" : "How to pay:"}</p>
+                  <ol className="list-decimal list-inside space-y-0.5">
+                    <li>{language === "th" ? "เปิดแอปธนาคารของท่าน" : "Open your banking app"}</li>
+                    <li>{language === "th" ? "เลือก \"สแกน QR\" หรือ \"จ่ายเงิน\"" : "Select \"Scan QR\" or \"Pay\""}</li>
+                    <li>{language === "th" ? "สแกน QR Code ด้านบน" : "Scan the QR code above"}</li>
+                    <li>{language === "th" ? "ตรวจสอบจำนวนเงินและยืนยัน" : "Verify amount and confirm"}</li>
+                    <li>{language === "th" ? "กดปุ่ม \"ยืนยันการชำระเงิน\" ด้านล่าง" : "Click \"Confirm Payment\" below"}</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="flex flex-col gap-2 sm:flex-col">
+            <Button
+              className="w-full bg-gradient-to-r from-green-600 to-emerald-700 text-white"
+              onClick={handleConfirmPayment}
+              disabled={confirmPayment.isPending}
+            >
+              {confirmPayment.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+              )}
+              {language === "th" ? "ยืนยันการชำระเงิน" : "Confirm Payment"}
+            </Button>
+            <Button variant="outline" onClick={() => setQrDialog(false)} className="w-full">
+              {language === "th" ? "ยกเลิก" : "Cancel"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Payment Dialog */}
+      <Dialog open={confirmDialog} onOpenChange={setConfirmDialog}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-center">{t("payment.qrPromptPay")}</DialogTitle>
+            <DialogTitle className="text-center">
+              {language === "th" ? "ยืนยันการชำระเงิน" : "Confirm Payment"}
+            </DialogTitle>
+            <DialogDescription className="text-center">
+              {language === "th"
+                ? "กรุณายืนยันว่าท่านได้ชำระเงินผ่าน QR PromptPay เรียบร้อยแล้ว"
+                : "Please confirm that you have completed the PromptPay payment"}
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col items-center py-6">
-            <div className="w-48 h-48 bg-gray-100 rounded-xl flex items-center justify-center mb-4 border-2 border-dashed border-green-200">
-              <QrCode className="h-24 w-24 text-green-600" />
+          <div className="py-4 text-center">
+            <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 className="h-8 w-8 text-green-600" />
             </div>
-            <p className="text-sm text-gray-500 text-center">
-              {language === "th" ? "สแกน QR Code เพื่อชำระเงินผ่าน PromptPay" : "Scan QR Code to pay via PromptPay"}
+            <p className="text-lg font-bold text-green-700">
+              ฿{(selectedPayment ? Number(selectedPayment.totalAmount) : 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </p>
-            <p className="text-xs text-gray-400 mt-2">
-              {language === "th" ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Royal Forest Department, Ministry of Natural Resources and Environment"}
-            </p>
+            <p className="text-sm text-gray-500 mt-1">{selectedPayment?.paymentNumber}</p>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setQrDialog(false)} className="w-full">{t("common.close")}</Button>
+          <DialogFooter className="flex flex-col gap-2 sm:flex-col">
+            <Button
+              className="w-full bg-gradient-to-r from-green-600 to-emerald-700 text-white"
+              onClick={doConfirm}
+              disabled={confirmPayment.isPending}
+            >
+              {confirmPayment.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+              )}
+              {language === "th" ? "ยืนยัน ฉันชำระเงินแล้ว" : "Confirm, I have paid"}
+            </Button>
+            <Button variant="outline" onClick={() => setConfirmDialog(false)} className="w-full">
+              {language === "th" ? "ยังไม่ได้ชำระ" : "Not yet paid"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receipt Dialog */}
+      <Dialog open={receiptDialog} onOpenChange={setReceiptDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-center flex items-center justify-center gap-2">
+              <Receipt className="h-5 w-5 text-green-700" />
+              {language === "th" ? "ใบเสร็จรับเงินอิเล็กทรอนิกส์" : "Electronic Receipt"}
+            </DialogTitle>
+          </DialogHeader>
+          <div ref={receiptRef}>
+            <div className="header text-center border-b-2 border-green-700 pb-4 mb-4">
+              <h1 className="text-green-800 font-bold text-lg">
+                {language === "th" ? "ใบเสร็จรับเงิน" : "Receipt"}
+              </h1>
+              <p className="text-xs text-gray-500">
+                {language === "th" ? "กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Royal Forest Department, MNRE"}
+              </p>
+              <p className="text-xs text-gray-400">
+                {language === "th" ? "61 ถ.พหลโยธิน แขวงลาดยาว เขตจตุจักร กรุงเทพฯ 10900" : "61 Phahonyothin Rd, Chatuchak, Bangkok 10900"}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <div className="row flex justify-between py-2 border-b border-gray-100">
+                <span className="label text-gray-500 text-sm">{language === "th" ? "เลขที่ใบเสร็จ" : "Receipt No."}</span>
+                <span className="value font-semibold text-sm">{receiptData?.receiptNumber || "-"}</span>
+              </div>
+              <div className="row flex justify-between py-2 border-b border-gray-100">
+                <span className="label text-gray-500 text-sm">{language === "th" ? "เลขที่ชำระ" : "Payment No."}</span>
+                <span className="value font-semibold text-sm">{receiptData?.paymentNumber || "-"}</span>
+              </div>
+              <div className="row flex justify-between py-2 border-b border-gray-100">
+                <span className="label text-gray-500 text-sm">{language === "th" ? "ช่องทาง" : "Method"}</span>
+                <span className="value font-semibold text-sm">{receiptData?.paymentMethod ? methodLabel(receiptData.paymentMethod) : "-"}</span>
+              </div>
+              <div className="row flex justify-between py-2 border-b border-gray-100">
+                <span className="label text-gray-500 text-sm">{language === "th" ? "วันที่ชำระ" : "Date"}</span>
+                <span className="value font-semibold text-sm">
+                  {receiptData?.paidAt
+                    ? new Date(receiptData.paidAt).toLocaleDateString(language === "th" ? "th-TH" : "en-US", {
+                        year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit",
+                      })
+                    : "-"}
+                </span>
+              </div>
+              <div className="mt-4 pt-2 border-t border-gray-200">
+                <div className="flex justify-between py-1">
+                  <span className="text-sm text-gray-500">{t("payment.fee")}</span>
+                  <span className="text-sm">฿{(receiptData?.feeAmount || 0).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between py-1">
+                  <span className="text-sm text-gray-500">{t("payment.royalty")}</span>
+                  <span className="text-sm">฿{(receiptData?.royaltyAmount || 0).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between py-1">
+                  <span className="text-sm text-gray-500">{t("payment.compensation")}</span>
+                  <span className="text-sm">฿{(receiptData?.compensationAmount || 0).toLocaleString()}</span>
+                </div>
+              </div>
+              <div className="total text-right mt-3 pt-3 border-t-2 border-green-700">
+                <p className="text-xs text-gray-500">{t("payment.total")}</p>
+                <p className="text-2xl font-bold text-green-700">
+                  ฿{(receiptData?.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="flex gap-2">
+            <Button variant="outline" onClick={handlePrintReceipt} className="flex-1">
+              <Printer className="h-4 w-4 mr-2" />
+              {language === "th" ? "พิมพ์" : "Print"}
+            </Button>
+            <Button variant="outline" onClick={() => setReceiptDialog(false)} className="flex-1">
+              {language === "th" ? "ปิด" : "Close"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

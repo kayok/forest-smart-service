@@ -85,6 +85,7 @@ import { matchFaq, matchFaqAsync, getFaqAnswer, getFaqSuggestions, getFaqSuggest
 import { ROLE_CATALOG, isOfficerRole, isAdminRole, getRoleLabel, canAccessAllProvinces, REVERIFY_ROLES, hasFeatureAccess, REGIONAL_OFFICES, HQ_DIVISIONS, getRegionalOfficeByProvince, getHQDivisionByRegionalOffice } from "../shared/roles";
 import { savePushSubscription, removePushSubscription, sendPushNotification, getPushSubscriptionCount } from "./webPush";
 import { generateApplicationPdf } from "./pdfGenerator";
+import { generatePromptPayPayload } from "./promptpay";
 
 // In-memory typing status store (auto-expires after 5 seconds)
 const typingStatus = new Map<string, { userId: number; userName: string; expiresAt: number }>();
@@ -604,6 +605,101 @@ export const appRouter = router({
 
     getByApplication: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
       return getPaymentByApplication(input.applicationId);
+    }),
+
+    generatePromptPayQR: protectedProcedure.input(z.object({
+      paymentId: z.number(),
+    })).mutation(async ({ input }) => {
+      const db = (await import("./db")).getDb;
+      const dbInstance = await db();
+      if (!dbInstance) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const { payments: paymentsTable } = await import("../drizzle/schema");
+      const [payment] = await dbInstance.select().from(paymentsTable).where(eq(paymentsTable.id, input.paymentId)).limit(1);
+      if (!payment) throw new TRPCError({ code: "NOT_FOUND", message: "Payment not found" });
+      if (payment.status === "completed") throw new TRPCError({ code: "BAD_REQUEST", message: "Payment already completed" });
+      const rfdTaxId = "0994000033991";
+      const amount = Number(payment.totalAmount);
+      const promptPayPayload = generatePromptPayPayload(rfdTaxId, amount);
+      const qrDataUrl = await QRCode.toDataURL(promptPayPayload, {
+        width: 300, margin: 2,
+        color: { dark: "#1a1a1a", light: "#ffffff" },
+        errorCorrectionLevel: "M",
+      });
+      await dbInstance.update(paymentsTable).set({ qrCodeData: qrDataUrl }).where(eq(paymentsTable.id, input.paymentId));
+      return {
+        qrDataUrl,
+        paymentNumber: payment.paymentNumber,
+        totalAmount: amount,
+        recipientName: "กรมป่าไม้",
+        recipientTaxId: rfdTaxId,
+      };
+    }),
+
+    confirmPayment: protectedProcedure.input(z.object({
+      paymentId: z.number(),
+      paymentMethod: z.enum(["promptpay", "bank_transfer", "counter"]).default("promptpay"),
+      transactionRef: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const db = (await import("./db")).getDb;
+      const dbInstance = await db();
+      if (!dbInstance) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const { payments: paymentsTable, applications: appsTable } = await import("../drizzle/schema");
+      const [payment] = await dbInstance.select().from(paymentsTable).where(eq(paymentsTable.id, input.paymentId)).limit(1);
+      if (!payment) throw new TRPCError({ code: "NOT_FOUND" });
+      if (payment.status === "completed") throw new TRPCError({ code: "BAD_REQUEST", message: "Already paid" });
+      const receiptNumber = `RCP-${Date.now().toString(36).toUpperCase()}`;
+      await dbInstance.update(paymentsTable).set({
+        status: "completed",
+        paymentMethod: input.paymentMethod,
+        paidAt: new Date(),
+        receiptUrl: receiptNumber,
+      }).where(eq(paymentsTable.id, input.paymentId));
+      await dbInstance.update(appsTable).set({ status: "payment_completed" }).where(eq(appsTable.id, payment.applicationId));
+      const [app] = await dbInstance.select().from(appsTable).where(eq(appsTable.id, payment.applicationId)).limit(1);
+      if (app) {
+        const prefs = await getNotificationPreferences(app.applicantId);
+        if (prefs?.lineNotifyEnabled && prefs?.lineNotifyToken) {
+          const { sendLinePaymentNotify } = await import("./lineNotify");
+          await sendLinePaymentNotify({
+            token: prefs.lineNotifyToken,
+            applicationNumber: app.applicationNumber,
+            amount: Number(payment.totalAmount),
+            paymentNumber: payment.paymentNumber,
+          });
+        }
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "confirm_payment", resource: "payment", resourceId: payment.paymentNumber,
+        details: { method: input.paymentMethod, amount: payment.totalAmount, receiptNumber },
+      });
+      return { success: true, receiptNumber, paymentNumber: payment.paymentNumber };
+    }),
+
+    getReceipt: protectedProcedure.input(z.object({
+      paymentId: z.number(),
+    })).query(async ({ input }) => {
+      const db = (await import("./db")).getDb;
+      const dbInstance = await db();
+      if (!dbInstance) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const { payments: paymentsTable, applications: appsTable } = await import("../drizzle/schema");
+      const [payment] = await dbInstance.select().from(paymentsTable).where(eq(paymentsTable.id, input.paymentId)).limit(1);
+      if (!payment) throw new TRPCError({ code: "NOT_FOUND" });
+      if (payment.status !== "completed") throw new TRPCError({ code: "BAD_REQUEST", message: "Payment not completed" });
+      const [app] = await dbInstance.select().from(appsTable).where(eq(appsTable.id, payment.applicationId)).limit(1);
+      return {
+        receiptNumber: payment.receiptUrl,
+        paymentNumber: payment.paymentNumber,
+        totalAmount: Number(payment.totalAmount),
+        feeAmount: Number(payment.feeAmount),
+        royaltyAmount: Number(payment.royaltyAmount),
+        compensationAmount: Number(payment.compensationAmount),
+        paymentMethod: payment.paymentMethod,
+        paidAt: payment.paidAt,
+        applicationNumber: app?.applicationNumber || "-",
+        applicantName: app?.applicantName || "-",
+        serviceType: app?.serviceType || "-",
+      };
     }),
   }),
 
@@ -1450,6 +1546,21 @@ export const appRouter = router({
       phoneNumber: z.string().nullable().optional(),
     })).mutation(async ({ ctx, input }) => {
       return upsertNotificationPreferences(ctx.user.id, input);
+    }),
+    testLineNotify: protectedProcedure.mutation(async ({ ctx }) => {
+      const prefs = await getNotificationPreferences(ctx.user.id);
+      if (!prefs?.lineNotifyEnabled || !prefs?.lineNotifyToken) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "LINE Notify is not enabled or token is missing" });
+      }
+      const { sendLineNotify } = await import("./lineNotify");
+      const success = await sendLineNotify({
+        token: prefs.lineNotifyToken,
+        message: `\n🌲 ทดสอบการแจ้งเตือน\n━━━━━━━━━━━━━━━\nระบบบริการอัจฉริยะ กรมป่าไม้\nการเชื่อมต่อ LINE Notify สำเร็จ!\nคุณจะได้รับแจ้งเตือนเมื่อ:\n• สถานะคำขอเปลี่ยนแปลง\n• มีการชำระเงิน\n• ออกใบอนุญาต\n━━━━━━━━━━━━━━━`,
+      });
+      if (!success) {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to send LINE notification. Please check your token." });
+      }
+      return { success: true };
     }),
   }),
 

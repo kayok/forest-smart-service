@@ -1754,3 +1754,38 @@
 - [x] 8. Test all navigation menus and links (citizen portal)
 - [x] 9. Test all navigation menus and links (officer portal)
 - [x] 10. All 7 forms working correctly - no broken flows found
+
+## Phase 188: LINE Notify + e-Payment QR PromptPay
+
+### LINE Notify Integration
+- [x] 1. LINE Notify settings in UserProfile (connect token, step-by-step guide)
+- [x] 2. LINE token stored in notificationPreferences table
+- [x] 3. Backend: testLineNotify endpoint + sendLineNotify/sendLineStatusChangeNotify/sendLinePaymentNotify/sendLinePermitNotify
+- [x] 4. Integrated into application.updateStatus workflow (auto-sends LINE when status changes)
+- [x] 5. Notification preferences: statusChange, payment, permitExpiry, slaWarning, documentRequest
+
+### e-Payment QR PromptPay Simulation
+- [x] 6. Payment schema already exists (payments + paymentInstallments tables)
+- [x] 7. Fee calculation per service type (payment.calculate endpoint)
+- [x] 8. Payments.tsx rewritten with real QR PromptPay (generatePromptPayPayload EMVCo spec)
+- [x] 9. Payment confirm + receipt dialog with print functionality
+- [x] 10. confirmPayment updates app status to payment_completed + sends LINE notify
+
+### Testing & Delivery
+- [x] 11. 16 new vitest tests (PromptPay payload, LINE Notify, payment endpoints) - 877 total passing
+- [x] 12. Verified in browser
+- [x] 13. Save checkpoint and sync to GitHub
+
+## Phase 189: Officer Login Button on Landing Page
+- [x] 1. Add "ระบบงานเจ้าหน้าที่" section with login button to Home.tsx landing page
+- [x] 2. Button redirects to login (citizen) or officer portal (if already logged in as officer)
+- [x] 3. Added 4 feature icons: พิจารณาคำขอ, ตรวจสอบเอกสาร, ตรวจพื้นที่, รายงานและสถิติ
+
+## Phase 190: Help Guide System - "?" Icon + Contextual Help for Every Page
+- [x] 1. Create helpContent.ts with Thai/English guides for 30+ pages
+- [x] 2. Create HelpGuide component (slide-out panel with steps, tips, language toggle)
+- [x] 3. Add "?" icon to CitizenLayout header (next to NotificationBell)
+- [x] 4. Add "?" icon to DashboardLayout header (next to NotificationBell)
+- [x] 5. Context-aware: auto-detects current path and shows relevant help
+- [x] 6. 9 vitest tests passing (886 total)
+- [x] 7. Save checkpoint and sync to GitHub

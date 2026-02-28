@@ -11,7 +11,7 @@ import {
   User, Mail, Phone, IdCard, Building2, Briefcase, MapPin,
   Globe, Shield, FileText, CreditCard, Save, ChevronLeft,
   Activity, Clock, Calendar, Bell, MessageSquare, Eye, EyeOff,
-  Settings, UserPlus, ArrowRightLeft, AlertTriangle,
+  Settings, UserPlus, ArrowRightLeft, AlertTriangle, Loader2,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useLocation } from "wouter";
@@ -69,6 +69,10 @@ export default function UserProfile() {
   });
   const [lineToken, setLineToken] = useState("");
   const [showToken, setShowToken] = useState(false);
+  const testLineMutation = trpc.notificationPrefs.testLineNotify.useMutation({
+    onSuccess: () => toast.success(isTh ? "ส่งแจ้งเตือนทดสอบสำเร็จ! กรุณาตรวจสอบ LINE ของคุณ" : "Test notification sent! Check your LINE app"),
+    onError: (err: any) => toast.error(err.message || (isTh ? "ส่งไม่สำเร็จ กรุณาตรวจสอบ Token" : "Failed to send. Please check your token")),
+  });
 
   useEffect(() => {
     if (notifPrefs) {
@@ -486,11 +490,40 @@ export default function UserProfile() {
                       <Save className="h-3.5 w-3.5" />
                     </Button>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
-                    {isTh
-                      ? "รับ Token ได้ที่ notify-bot.line.me/my • ระบบจะแจ้งเตือนเมื่อสถานะคำขอเปลี่ยนแปลง"
-                      : "Get your token at notify-bot.line.me/my • Notifications sent when application status changes"}
-                  </p>
+                  <div className="flex items-center gap-2 mt-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-green-300 text-green-700 text-xs"
+                      disabled={!notifPrefs?.lineNotifyToken || testLineMutation.isPending}
+                      onClick={() => testLineMutation.mutate()}
+                    >
+                      {testLineMutation.isPending ? (
+                        <><Loader2 className="h-3 w-3 animate-spin mr-1" />{isTh ? "กำลังส่ง..." : "Sending..."}</>
+                      ) : (
+                        <>{isTh ? "🔔 ทดสอบส่งแจ้งเตือน" : "🔔 Send Test Notification"}</>
+                      )}
+                    </Button>
+                    <a
+                      href="https://notify-bot.line.me/my/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-green-600 hover:underline"
+                    >
+                      {isTh ? "สร้าง Token ที่นี่" : "Get Token Here"} →
+                    </a>
+                  </div>
+                  <div className="mt-2 p-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                    <p className="text-[10px] font-semibold text-green-700 dark:text-green-400 mb-1">
+                      {isTh ? "วิธีรับ LINE Notify Token:" : "How to get LINE Notify Token:"}
+                    </p>
+                    <ol className="text-[10px] text-green-600 dark:text-green-400 space-y-0.5 list-decimal list-inside">
+                      <li>{isTh ? "เข้า notify-bot.line.me แล้ว Login ด้วย LINE" : "Go to notify-bot.line.me and login with LINE"}</li>
+                      <li>{isTh ? "คลิก \"Generate Token\" (สร้าง Token)" : "Click \"Generate Token\""}</li>
+                      <li>{isTh ? "ตั้งชื่อ เช่น \"กรมป่าไม้\" แล้วเลือก \"1-on-1 chat\"" : "Name it e.g. \"Forest Dept\" and select \"1-on-1 chat\""}</li>
+                      <li>{isTh ? "คัดลอก Token มาวางในช่องด้านบน" : "Copy the token and paste it above"}</li>
+                    </ol>
+                  </div>
                 </div>
               )}
               <div className="flex items-center justify-between">

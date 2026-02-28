@@ -28,6 +28,7 @@ import { useI18n } from "@/lib/i18n";
 import { useTheme } from "@/contexts/ThemeContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { NotificationBell } from "./NotificationBell";
+import { HelpGuide } from "./HelpGuide";
 import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
@@ -499,6 +500,7 @@ function DashboardLayoutContent({
               <span className="font-medium text-sm">{activeLabel}</span>
             </div>
             <div className="flex items-center gap-1">
+              <HelpGuide />
               <NotificationBell />
               <ThemeSwitcher compact />
               <LanguageSwitcher compact />

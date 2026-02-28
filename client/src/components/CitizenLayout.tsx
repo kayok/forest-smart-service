@@ -28,6 +28,7 @@ import { NotificationBell } from "./NotificationBell";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import FloatingChatPopup from "./FloatingChatPopup";
+import { HelpGuide } from "./HelpGuide";
 
 type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
@@ -199,6 +200,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
             <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9 text-muted-foreground">
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
+            <HelpGuide />
             <NotificationBell />
 
             {/* User Menu */}

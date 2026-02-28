@@ -290,6 +290,68 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ─── Officer Portal Section ─── */}
+      <section className="max-w-6xl mx-auto px-4 pt-4 pb-10">
+        <div className="bg-gradient-to-r from-emerald-800 to-emerald-900 dark:from-gray-800 dark:to-gray-900 rounded-2xl p-8 shadow-lg">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-xl bg-white/10 flex items-center justify-center">
+                <Shield className="w-8 h-8 text-emerald-200" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-white">
+                  {isTh ? "ระบบงานเจ้าหน้าที่" : "Officer Portal"}
+                </h3>
+                <p className="text-sm text-emerald-200 mt-1">
+                  {isTh
+                    ? "สำหรับเจ้าหน้าที่กรมป่าไม้ เข้าสู่ระบบพิจารณาคำขอ ตรวจสอบ และอนุมัติ"
+                    : "For Royal Forest Department officers — review, inspect, and approve applications"}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              {user && isOfficerRole((user as any).role) ? (
+                <Button
+                  onClick={() => setLocation("/officer")}
+                  className="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-3 rounded-lg text-base font-semibold shadow-md"
+                >
+                  {isTh ? "เข้าสู่ระบบงาน" : "Enter Officer Portal"}
+                  <ArrowRight className="w-5 h-5 ml-2" />
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    window.location.href = getLoginUrl();
+                  }}
+                  className="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-3 rounded-lg text-base font-semibold shadow-md"
+                >
+                  {isTh ? "เข้าสู่ระบบเจ้าหน้าที่" : "Officer Login"}
+                  <ArrowRight className="w-5 h-5 ml-2" />
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <FileText className="w-5 h-5 text-emerald-300 mx-auto mb-1" />
+              <p className="text-xs text-emerald-200">{isTh ? "พิจารณาคำขอ" : "Review Applications"}</p>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <Shield className="w-5 h-5 text-emerald-300 mx-auto mb-1" />
+              <p className="text-xs text-emerald-200">{isTh ? "ตรวจสอบเอกสาร" : "Verify Documents"}</p>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <Mountain className="w-5 h-5 text-emerald-300 mx-auto mb-1" />
+              <p className="text-xs text-emerald-200">{isTh ? "ตรวจพื้นที่" : "Site Inspections"}</p>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <Bell className="w-5 h-5 text-emerald-300 mx-auto mb-1" />
+              <p className="text-xs text-emerald-200">{isTh ? "รายงานและสถิติ" : "Reports & Analytics"}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ─── Footer ─── */}
       <footer className="bg-emerald-800 dark:bg-gray-900 text-white py-6">
         <div className="max-w-6xl mx-auto px-4">
