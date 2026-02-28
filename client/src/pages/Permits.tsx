@@ -457,43 +457,41 @@ ${selected.map((p: any, i: number) => {
 
       {/* Permit Preview Dialog — with Zoom & Full Page */}
       <Dialog open={!!previewPermit} onOpenChange={() => { setPreviewPermit(null); setPreviewFullPage(false); }}>
-        <DialogContent className={`bg-white ${previewFullPage ? "max-w-[100vw] w-[100vw] h-[100vh] max-h-[100vh] rounded-none m-0 p-0" : "max-w-6xl w-[90vw] max-h-[92vh]"} overflow-hidden flex flex-col`}>
-          {!previewFullPage && (
-            <DialogHeader className="shrink-0 px-6 pt-6">
-              <DialogTitle className="flex items-center gap-2">
-                <Award className="h-5 w-5 text-green-600" />
-                {isTh ? "ตัวอย่างใบอนุญาต" : "Permit Preview"}
-              </DialogTitle>
-            </DialogHeader>
-          )}
-          {/* Zoom & Full Page Controls */}
-          <div className={`flex items-center justify-between gap-2 shrink-0 ${previewFullPage ? "px-4 py-2 border-b bg-gray-50" : "px-6 py-2"}`}>
-            <div className="flex items-center gap-1">
-              <Button size="sm" variant="outline" className="h-8 w-8 p-0" onClick={() => setPreviewZoom(z => Math.max(50, z - 10))}>
-                <ZoomOut className="h-3.5 w-3.5" />
-              </Button>
-              <span className="text-xs font-medium w-12 text-center">{previewZoom}%</span>
-              <Button size="sm" variant="outline" className="h-8 w-8 p-0" onClick={() => setPreviewZoom(z => Math.min(200, z + 10))}>
-                <ZoomIn className="h-3.5 w-3.5" />
-              </Button>
-              <Button size="sm" variant="outline" className="h-8 px-2 ml-1" onClick={() => setPreviewZoom(100)}>
-                <span className="text-xs">100%</span>
-              </Button>
+        <DialogContent className={`bg-white ${previewFullPage ? "fixed inset-0 max-w-none w-screen h-screen max-h-screen rounded-none m-0 p-0 z-[100]" : "max-w-[95vw] w-[95vw] xl:max-w-[1200px] max-h-[95vh]"} overflow-hidden flex flex-col`}>
+          {/* Header with title + controls */}
+          <div className={`flex items-center justify-between gap-3 shrink-0 border-b ${previewFullPage ? "px-6 py-3 bg-gray-50" : "px-6 pt-5 pb-3"}`}>
+            <div className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-green-600" />
+              <span className="font-semibold text-base">{isTh ? "ตัวอย่างใบอนุญาต" : "Permit Preview"}</span>
             </div>
             <div className="flex items-center gap-2">
+              {/* Zoom Controls */}
+              <div className="flex items-center gap-1 bg-gray-100 rounded-lg px-1 py-0.5">
+                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setPreviewZoom(z => Math.max(30, z - 10))}>
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </Button>
+                <button className="text-xs font-medium w-12 text-center hover:bg-white rounded px-1 py-0.5 transition-colors" onClick={() => setPreviewZoom(100)}>
+                  {previewZoom}%
+                </button>
+                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setPreviewZoom(z => Math.min(250, z + 10))}>
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+              {/* Preset zoom buttons */}
+              <div className="hidden sm:flex items-center gap-1">
+                {[50, 75, 100, 125, 150].map(z => (
+                  <button key={z} className={`text-[10px] px-1.5 py-0.5 rounded ${previewZoom === z ? "bg-green-100 text-green-700 font-semibold" : "text-muted-foreground hover:bg-gray-100"} transition-colors`} onClick={() => setPreviewZoom(z)}>{z}%</button>
+                ))}
+              </div>
+              {/* Full Page Toggle */}
               <Button size="sm" variant="outline" className="h-8 px-3" onClick={() => setPreviewFullPage(f => !f)}>
                 {previewFullPage ? <Minimize2 className="h-3.5 w-3.5 mr-1" /> : <Maximize2 className="h-3.5 w-3.5 mr-1" />}
-                <span className="text-xs">{previewFullPage ? (isTh ? "ย่อ" : "Exit") : (isTh ? "เต็มหน้า" : "Full Page")}</span>
+                <span className="text-xs">{previewFullPage ? (isTh ? "ย่อกลับ" : "Exit") : (isTh ? "เต็มหน้า" : "Full Page")}</span>
               </Button>
-              {previewFullPage && (
-                <Button size="sm" variant="outline" className="h-8 px-3" onClick={() => { setPreviewPermit(null); setPreviewFullPage(false); }}>
-                  <span className="text-xs">{isTh ? "ปิด" : "Close"}</span>
-                </Button>
-              )}
             </div>
           </div>
           {/* Scrollable Preview Area */}
-          <div className={`flex-1 overflow-auto ${previewFullPage ? "p-4" : "px-6 pb-2"} bg-gray-100`}>
+          <div className={`flex-1 overflow-auto ${previewFullPage ? "p-6" : "px-6 py-4"} bg-gray-100`}>
             <div className="flex justify-center" style={{ minHeight: "100%" }}>
               <div style={{ transform: `scale(${previewZoom / 100})`, transformOrigin: "top center", transition: "transform 0.2s ease" }}>
                 {previewPermit && <OfficialPermitPreview permit={previewPermit} language={language} />}
@@ -501,7 +499,7 @@ ${selected.map((p: any, i: number) => {
             </div>
           </div>
           {/* Footer Actions */}
-          <div className={`flex justify-end gap-2 shrink-0 ${previewFullPage ? "px-4 py-3 border-t bg-white" : "px-6 pb-6 pt-2"}`}>
+          <div className={`flex justify-end gap-2 shrink-0 border-t ${previewFullPage ? "px-6 py-3 bg-white" : "px-6 py-4"}`}>
             <Button variant="outline" onClick={() => { setPreviewPermit(null); setPreviewFullPage(false); }}>
               {isTh ? "ปิด" : "Close"}
             </Button>
@@ -574,6 +572,12 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
           {isTh ? "กรมป่าไม้" : "ROYAL FOREST DEPT"}
         </span>
       </div>
+      {/* Copy Watermark — "สำเนา" visible on screen and print */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none" style={{ opacity: 0.06, zIndex: 50 }}>
+        <span className="text-[100px] font-black text-red-600" style={{ transform: "rotate(-35deg)", whiteSpace: "nowrap", letterSpacing: "12px" }}>
+          {isTh ? "สำเนา" : "COPY"}
+        </span>
+      </div>
 
       {/* Holographic Security Strip */}
       <div className="absolute top-2 right-2 bottom-2 w-5 pointer-events-none overflow-hidden rounded-sm" style={{ opacity: 0.6 }}>
@@ -615,13 +619,13 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
         <div style={{ whiteSpace: "nowrap" }}>
           {isTh ? "เล่มที่" : "Vol."}
-          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "50px", textAlign: "center", margin: "0 4px" }}>
-            {permit.permitNumber?.split("-")[1] || "......"}
+          <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "50px", textAlign: "center", margin: "0 4px", verticalAlign: "baseline" }}>
+            {permit.permitNumber?.split("-")[1] || "\u00A0"}
           </span>
         </div>
         <div style={{ whiteSpace: "nowrap" }}>
           {isTh ? "ที่ทำการ" : "Office"}
-          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "140px", textAlign: "center", margin: "0 4px" }}>
+          <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "140px", textAlign: "center", margin: "0 4px", verticalAlign: "baseline" }}>
             {isTh ? "กรมป่าไม้" : "Royal Forest Department"}
           </span>
         </div>
@@ -629,13 +633,13 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "16px" }}>
         <div style={{ whiteSpace: "nowrap" }}>
           {isTh ? "ฉบับที่" : "No."}
-          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "90px", textAlign: "center", margin: "0 4px", fontWeight: 600 }}>
+          <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "90px", textAlign: "center", margin: "0 4px", fontWeight: 600, verticalAlign: "baseline" }}>
             {permit.permitNumber}
           </span>
         </div>
         <div style={{ whiteSpace: "nowrap" }}>
           {isTh ? "วันที่" : "Date"}
-          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "140px", textAlign: "center", margin: "0 4px" }}>
+          <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "140px", textAlign: "center", margin: "0 4px", verticalAlign: "baseline" }}>
             {issueDate}
           </span>
         </div>
@@ -649,7 +653,7 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
       {/* Authorization Body */}
       <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
         {isTh ? "อธิบดีกรมป่าไม้อนุญาตให้" : "The Director-General of the Royal Forest Department hereby grants permission to"}
-        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px", fontWeight: 600 }}>
+        <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px", fontWeight: 600, verticalAlign: "baseline" }}>
           {holderName}
         </span>
       </p>
@@ -657,37 +661,37 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
       {/* Purpose */}
       <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
         {isTh ? "กระทำการ" : "To carry out"}
-        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px" }}>
-          {permit.purpose || (SERVICE_LABELS[permit.serviceType]?.[language] || "........................")}
+        <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px", verticalAlign: "baseline" }}>
+          {permit.purpose || (SERVICE_LABELS[permit.serviceType]?.[language] || "\u00A0")}
         </span>
       </p>
 
       {/* Location — single line with nowrap for labels */}
       <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
         <span style={{ whiteSpace: "nowrap" }}>{isTh ? "ในท้องที่" : "In the area of"}{" "}{isTh ? "ตำบล/แขวง" : "Sub-district"}</span>
-        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px" }}>
-          {permit.locationSubdistrict || "...................."}
+        <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px", verticalAlign: "baseline" }}>
+          {permit.locationSubdistrict || "\u00A0"}
         </span>
         <span style={{ whiteSpace: "nowrap" }}>{isTh ? "อำเภอ/เขต" : "District"}</span>
-        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px" }}>
-          {permit.locationDistrict || "...................."}
+        <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px", verticalAlign: "baseline" }}>
+          {permit.locationDistrict || "\u00A0"}
         </span>
         <span style={{ whiteSpace: "nowrap" }}>{isTh ? "จังหวัด" : "Province"}</span>
-        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px" }}>
-          {permit.locationProvince || "...................."}
+        <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "100px", textAlign: "center", margin: "0 3px", verticalAlign: "baseline" }}>
+          {permit.locationProvince || "\u00A0"}
         </span>
       </p>
 
       {/* Area Size */}
       <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
         <span style={{ whiteSpace: "nowrap" }}>{isTh ? "เนื้อที่" : "Area"}</span>
-        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "60px", textAlign: "center", margin: "0 3px" }}>
-          {permit.areaSize || ".........."}
+        <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "60px", textAlign: "center", margin: "0 3px", verticalAlign: "baseline" }}>
+          {permit.areaSize || "\u00A0"}
         </span>
         <span>{permit.areaSizeUnit || (isTh ? "ไร่" : "rai")}</span>
         {" "}
         <span style={{ whiteSpace: "nowrap" }}>{isTh ? "จนถึงวันที่" : "Until"}</span>
-        <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", width: "130px", textAlign: "center", margin: "0 3px" }}>
+        <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", width: "130px", textAlign: "center", margin: "0 3px", verticalAlign: "baseline" }}>
           {expiryDate}
         </span>
       </p>
@@ -696,7 +700,7 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
       {permit.forestAreaName && (
         <p style={{ fontSize: "13px", marginBottom: "6px", textIndent: "3em", textAlign: "justify" }}>
           {isTh ? "ในเขตป่าสงวนแห่งชาติ ป่า" : "In the National Forest Reserve"}
-          <span style={{ borderBottom: "1px dotted #9ca3af", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px", fontWeight: 600 }}>
+          <span style={{ backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", paddingBottom: "2px", display: "inline-block", minWidth: "180px", textAlign: "center", margin: "0 4px", fontWeight: 600, verticalAlign: "baseline" }}>
             {permit.forestAreaName}
           </span>
         </p>
@@ -718,12 +722,12 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
             <tr key={dir.en} style={{ borderBottom: "1px solid #d1d5db" }}>
               <td style={{ padding: "6px 8px", width: "100px", fontWeight: 500, whiteSpace: "nowrap" }}>{isTh ? dir.th : dir.en}</td>
               <td style={{ padding: "6px 4px", whiteSpace: "nowrap" }}>{isTh ? "จด" : "Borders"}</td>
-              <td style={{ padding: "6px 4px", borderBottom: "1px dotted #9ca3af", width: "130px", textAlign: "center" }}>
-                {permit[`boundary${dir.en}`] || "...................."}
+              <td style={{ padding: "6px 4px", backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", width: "130px", textAlign: "center" }}>
+                {permit[`boundary${dir.en}`] || "\u00A0"}
               </td>
               <td style={{ padding: "6px 4px", whiteSpace: "nowrap" }}>{isTh ? "วัดได้" : "Measured"}</td>
-              <td style={{ padding: "6px 4px", borderBottom: "1px dotted #9ca3af", width: "70px", textAlign: "center" }}>
-                {permit[`boundary${dir.en}Distance`] || ".........."}
+              <td style={{ padding: "6px 4px", backgroundImage: "radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px)", backgroundSize: "4px 4px", backgroundPosition: "0 bottom", backgroundRepeat: "repeat-x", width: "70px", textAlign: "center" }}>
+                {permit[`boundary${dir.en}Distance`] || "\u00A0"}
               </td>
               <td style={{ padding: "6px 2px", whiteSpace: "nowrap" }}>{isTh ? "เมตร" : "m"}</td>
             </tr>
@@ -855,9 +859,9 @@ function generatePermitBodyHTML(permit: any, language: string): string {
     return `<tr>
       <td style="padding:6px 8px;border-bottom:1px solid #d1d5db;font-weight:500;width:100px;white-space:nowrap">${isTh ? thDir[dir] : dir}</td>
       <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "จด" : "Borders"}</td>
-      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:130px">${permit[`boundary${dir}`] || "...................."}</td>
+      <td style="padding:6px 4px;background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;text-align:center;width:130px">${permit[`boundary${dir}`] || "&nbsp;"}</td>
       <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "วัดได้" : "Measured"}</td>
-      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:70px">${permit[`boundary${dir}Distance`] || ".........."}</td>
+      <td style="padding:6px 4px;background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;text-align:center;width:70px">${permit[`boundary${dir}Distance`] || "&nbsp;"}</td>
       <td style="padding:6px 2px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "เมตร" : "m"}</td>
     </tr>`;
   }).join("");
@@ -875,16 +879,16 @@ function generatePermitBodyHTML(permit: any, language: string): string {
     <div style="width:180px;border-bottom:1px solid #374151;margin:8px auto 0"></div>
   </div>
   <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
-    <div>${isTh ? "เล่มที่" : "Vol."} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:50px;text-align:center">${permit.permitNumber?.split("-")[1] || "......"}</span></div>
-    <div>${isTh ? "ที่ทำการ" : "Office"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:140px;text-align:center">${isTh ? "กรมป่าไม้" : "Royal Forest Department"}</span></div>
+    <div>${isTh ? "เล่มที่" : "Vol."} <span style="background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;display:inline-block;width:50px;text-align:center;vertical-align:baseline">${permit.permitNumber?.split("-")[1] || "&nbsp;"}</span></div>
+    <div>${isTh ? "ที่ทำการ" : "Office"} <span style="background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;display:inline-block;width:140px;text-align:center;vertical-align:baseline">${isTh ? "กรมป่าไม้" : "Royal Forest Department"}</span></div>
   </div>
   <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:16px">
-    <div>${isTh ? "ฉบับที่" : "No."} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:90px;text-align:center;font-weight:600">${permit.permitNumber}</span></div>
-    <div>${isTh ? "วันที่" : "Date"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;width:140px;text-align:center">${issueDate}</span></div>
+    <div>${isTh ? "ฉบับที่" : "No."} <span style="background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;display:inline-block;width:90px;text-align:center;font-weight:600;vertical-align:baseline">${permit.permitNumber}</span></div>
+    <div>${isTh ? "วันที่" : "Date"} <span style="background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;display:inline-block;width:140px;text-align:center;vertical-align:baseline">${issueDate}</span></div>
   </div>
   <p style="font-size:13px;margin-bottom:10px;text-indent:3em;text-align:justify">${legalRef}</p>
-  <p style="font-size:13px;margin-bottom:6px;text-indent:3em;text-align:justify">${isTh ? "อธิบดีกรมป่าไม้อนุญาตให้" : "The Director-General hereby grants permission to"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;min-width:180px;text-align:center;font-weight:600">${holderName}</span></p>
-  <p style="font-size:13px;margin-bottom:6px;text-indent:3em;text-align:justify">${isTh ? "กระทำการ" : "To carry out"} <span style="border-bottom:1px dotted #9ca3af;display:inline-block;min-width:180px;text-align:center">${permit.purpose || serviceLabel || "........................"}</span></p>
+  <p style="font-size:13px;margin-bottom:6px;text-indent:3em;text-align:justify">${isTh ? "อธิบดีกรมป่าไม้อนุญาตให้" : "The Director-General hereby grants permission to"} <span style="background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;display:inline-block;min-width:180px;text-align:center;font-weight:600;vertical-align:baseline">${holderName}</span></p>
+  <p style="font-size:13px;margin-bottom:6px;text-indent:3em;text-align:justify">${isTh ? "กระทำการ" : "To carry out"} <span style="background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;display:inline-block;min-width:180px;text-align:center;vertical-align:baseline">${permit.purpose || serviceLabel || "&nbsp;"}</span></p>
   <p style="font-size:13px;margin-bottom:8px;text-indent:3em">${isTh ? "ตามแผนที่แนบท้ายใบอนุญาต โดยมีอาณาเขตดังนี้" : "As per the map attached, with the following boundaries:"}</p>
   <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px">${boundaryRows}</table>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;align-items:end">
@@ -910,9 +914,9 @@ function generatePermitHTML(permit: any, language: string): string {
     return `<tr>
       <td style="padding:6px 8px;border-bottom:1px solid #d1d5db;font-weight:500;width:100px;white-space:nowrap">${isTh ? thDir[dir] : dir}</td>
       <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "จด" : "Borders"}</td>
-      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:130px">${permit[`boundary${dir}`] || "...................."}</td>
+      <td style="padding:6px 4px;background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;text-align:center;width:130px">${permit[`boundary${dir}`] || "&nbsp;"}</td>
       <td style="padding:6px 4px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "วัดได้" : "Measured"}</td>
-      <td style="padding:6px 4px;border-bottom:1px dotted #9ca3af;text-align:center;width:70px">${permit[`boundary${dir}Distance`] || ".........."}</td>
+      <td style="padding:6px 4px;background-image:radial-gradient(circle,#9ca3af 0.5px,transparent 0.5px);background-size:4px 4px;background-position:0 bottom;background-repeat:repeat-x;padding-bottom:2px;text-align:center;width:70px">${permit[`boundary${dir}Distance`] || "&nbsp;"}</td>
       <td style="padding:6px 2px;border-bottom:1px solid #d1d5db;white-space:nowrap">${isTh ? "เมตร" : "m"}</td>
     </tr>`;
   }).join("");
@@ -950,7 +954,7 @@ function generatePermitHTML(permit: any, language: string): string {
   .doc-subtitle { text-align: center; font-size: 12px; color: #4b5563; margin-bottom: 8px; }
   .separator { width: 180px; border-bottom: 1px solid #374151; margin: 8px auto 16px; }
   .info-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
-  .dotted { border-bottom: 1px dotted #9ca3af; display: inline-block; text-align: center; }
+  .dotted { background-image: radial-gradient(circle, #9ca3af 0.5px, transparent 0.5px); background-size: 4px 4px; background-position: 0 bottom; background-repeat: repeat-x; padding-bottom: 2px; display: inline-block; text-align: center; vertical-align: baseline; }
   .body-text { text-indent: 3em; text-align: justify; margin-bottom: 6px; font-size: 13px; }
   .boundary-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
   .conditions { margin: 16px 0; }

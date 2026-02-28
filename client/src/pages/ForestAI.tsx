@@ -6,7 +6,8 @@ import { MapView } from "@/components/Map";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Bot, Map, TreePine, Info, Sparkles } from "lucide-react";
+import { Bot, Map, TreePine, Info, Sparkles, ArrowLeft } from "lucide-react";
+import { useLocation } from "wouter";
 
 // Sample forest reserve areas in Thailand
 const FOREST_RESERVES = [
@@ -24,6 +25,7 @@ const FOREST_RESERVES = [
 
 export default function ForestAI() {
   const { t, language } = useI18n();
+  const [, setLocation] = useLocation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [activeTab, setActiveTab] = useState("chat");
   const mapRef = useRef<google.maps.Map | null>(null);
@@ -119,7 +121,15 @@ export default function ForestAI() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
+            className="inline-flex items-center justify-center rounded-lg border border-border bg-background hover:bg-accent p-2 transition-colors"
+            title={language === "th" ? "กลับ" : "Back"}
+          >
+            <ArrowLeft className="h-5 w-5 text-muted-foreground" />
+          </button>
+          <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <Sparkles className="h-6 w-6 text-primary" />
             {language === "th" ? "ป่าไม้ AI & แผนที่ป่าสงวน" : "Forest AI & Reserve Map"}
@@ -129,6 +139,7 @@ export default function ForestAI() {
               ? "ถามคำถามเกี่ยวกับกฎหมายป่าไม้ ขั้นตอนการยื่นคำขอ หรือดูแผนที่ป่าสงวนแห่งชาติ"
               : "Ask questions about forest law, application procedures, or view national forest reserve map"}
           </p>
+          </div>
         </div>
       </div>
 

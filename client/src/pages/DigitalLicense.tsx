@@ -94,10 +94,19 @@ export default function DigitalLicense() {
           .holo-card { position: relative; }
           .holo-card::after { content: ''; position: absolute; top: 0; right: 0; width: 24px; height: 100%; background: linear-gradient(180deg, rgba(22,101,52,0.05) 0%, rgba(234,179,8,0.1) 20%, rgba(59,130,246,0.08) 40%, rgba(168,85,247,0.08) 60%, rgba(22,101,52,0.05) 80%, rgba(234,179,8,0.1) 100%); background-size: 100% 200%; animation: holoShift 4s ease-in-out infinite; pointer-events: none; z-index: 10; }
           .holo-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0.02; background-image: repeating-linear-gradient(45deg, transparent, transparent 20px, #166534 20px, #166534 21px); }
+          .anti-screenshot { position: absolute; inset: 0; pointer-events: none; z-index: 20; mix-blend-mode: difference; opacity: 0; }
+          .anti-screenshot::before { content: 'DIGITAL LICENSE - RFD SECURE'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 28px; font-weight: 900; color: rgba(255,255,255,0.015); white-space: nowrap; letter-spacing: 8px; }
+          @media print { .anti-screenshot { opacity: 1 !important; } .anti-screenshot::before { color: rgba(220,38,38,0.08) !important; content: 'สำเนา - COPY'; } }
+          .shimmer-band { position: absolute; top: 0; left: -100%; width: 50%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent); animation: shimmerSlide 3s ease-in-out infinite; pointer-events: none; z-index: 15; }
+          @keyframes shimmerSlide { 0% { left: -100%; } 50% { left: 100%; } 100% { left: 100%; } }
         `}</style>
         <div className="bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-green-800 holo-card">
           {/* Security Overlay Pattern */}
           <div className="holo-overlay" />
+          {/* Anti-Screenshot Overlay */}
+          <div className="anti-screenshot" />
+          {/* Shimmer Band */}
+          <div className="shimmer-band" />
           {/* Top band - green with Garuda */}
           <div className="bg-gradient-to-r from-green-700 to-emerald-800 px-6 py-4 text-white relative">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
