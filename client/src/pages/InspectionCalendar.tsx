@@ -1,14 +1,18 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 import {
   ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, MapPin,
-  User, FileText, Eye, LayoutGrid, List, BarChart3,
+  User, FileText, Eye, LayoutGrid, List, BarChart3, Plus, GripVertical, ArrowRight,
 } from "lucide-react";
 
 type ViewMode = "month" | "week" | "day";
@@ -90,6 +94,17 @@ export default function InspectionCalendar() {
   const [selectedInspection, setSelectedInspection] = useState<any>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
+  // Quick-Create state
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateDate, setQuickCreateDate] = useState<Date | null>(null);
+
+  // Drag-and-Drop state
+  const [draggedInspection, setDraggedInspection] = useState<any>(null);
+  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+  const [rescheduleConfirmOpen, setRescheduleConfirmOpen] = useState(false);
+  const [rescheduleTarget, setRescheduleTarget] = useState<{ inspection: any; newDate: Date } | null>(null);
+  const [rescheduleReason, setRescheduleReason] = useState("");
+
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
 
@@ -109,6 +124,8 @@ export default function InspectionCalendar() {
     }
   }, [viewMode, currentDate, year, month]);
 
+  const utils = trpc.useUtils();
+
   const { data: inspections = [], isLoading } = trpc.inspection.calendar.useQuery({
     startDate: dateRange.start,
     endDate: dateRange.end,
@@ -117,6 +134,20 @@ export default function InspectionCalendar() {
   const { data: workload = [] } = trpc.inspection.inspectorWorkload.useQuery({
     startDate: dateRange.start,
     endDate: dateRange.end,
+  });
+
+  const rescheduleMutation = trpc.inspection.reschedule.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "เลื่อนนัดสำเร็จ — เปลี่ยนวันนัดหมายเรียบร้อยแล้ว" : "Rescheduled Successfully — Inspection date has been updated");
+      utils.inspection.calendar.invalidate();
+      utils.inspection.inspectorWorkload.invalidate();
+      setRescheduleConfirmOpen(false);
+      setRescheduleTarget(null);
+      setRescheduleReason("");
+    },
+    onError: (err) => {
+      toast.error(isTh ? `เกิดข้อผิดพลาด: ${err.message}` : `Error: ${err.message}`);
+    },
   });
 
   // Group inspections by date
@@ -170,6 +201,77 @@ export default function InspectionCalendar() {
   const completedCount = inspections.filter(i => i.status === "completed").length;
   const cancelledCount = inspections.filter(i => i.status === "cancelled").length;
 
+  // Quick-Create handler
+  const handleQuickCreate = useCallback((date: Date) => {
+    setQuickCreateDate(date);
+    setQuickCreateOpen(true);
+  }, []);
+
+  // Drag-and-Drop handlers
+  const handleDragStart = useCallback((e: React.DragEvent, inspection: any) => {
+    // Only allow dragging scheduled/confirmed/rescheduled inspections
+    if (["completed", "cancelled"].includes(inspection.status)) {
+      e.preventDefault();
+      return;
+    }
+    setDraggedInspection(inspection);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", JSON.stringify({ id: inspection.id }));
+    // Add a slight delay for visual feedback
+    const el = e.currentTarget as HTMLElement;
+    el.style.opacity = "0.5";
+  }, []);
+
+  const handleDragEnd = useCallback((e: React.DragEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    el.style.opacity = "1";
+    setDraggedInspection(null);
+    setDropTargetDate(null);
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent, dateKey: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDropTargetDate(dateKey);
+  }, []);
+
+  const handleDragLeave = useCallback(() => {
+    setDropTargetDate(null);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent, targetDate: Date) => {
+    e.preventDefault();
+    setDropTargetDate(null);
+    if (!draggedInspection) return;
+
+    const currentDateKey = formatDateKey(new Date(draggedInspection.scheduledDate));
+    const targetDateKey = formatDateKey(targetDate);
+
+    // Don't reschedule to same date
+    if (currentDateKey === targetDateKey) {
+      setDraggedInspection(null);
+      return;
+    }
+
+    // Preserve the original time, just change the date
+    const oldDate = new Date(draggedInspection.scheduledDate);
+    const newDate = new Date(targetDate);
+    newDate.setHours(oldDate.getHours(), oldDate.getMinutes(), oldDate.getSeconds());
+
+    setRescheduleTarget({ inspection: draggedInspection, newDate });
+    setRescheduleConfirmOpen(true);
+    setDraggedInspection(null);
+  }, [draggedInspection]);
+
+  const confirmReschedule = () => {
+    if (!rescheduleTarget) return;
+    rescheduleMutation.mutate({
+      id: rescheduleTarget.inspection.id,
+      newDate: rescheduleTarget.newDate,
+      reason: rescheduleReason || undefined,
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -180,7 +282,7 @@ export default function InspectionCalendar() {
             {isTh ? "ปฏิทินตรวจสอบพื้นที่" : "Inspection Calendar"}
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            {isTh ? "ตารางนัดหมายตรวจสอบพื้นที่ทั้งหมด" : "All field inspection schedules"}
+            {isTh ? "ตารางนัดหมายตรวจสอบพื้นที่ทั้งหมด — ลากย้ายเพื่อเลื่อนนัด, คลิกวันว่างเพื่อสร้างนัดใหม่" : "All field inspection schedules — drag to reschedule, click empty date to create new"}
           </p>
         </div>
       </div>
@@ -281,6 +383,15 @@ export default function InspectionCalendar() {
                   statusColors={STATUS_COLORS}
                   onSelectInspection={setSelectedInspection}
                   onSelectDate={(d) => { setCurrentDate(d); setViewMode("day"); }}
+                  onQuickCreate={handleQuickCreate}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  dropTargetDate={dropTargetDate}
+                  draggedInspection={draggedInspection}
+                  isTh={isTh}
                 />
               ) : viewMode === "week" ? (
                 <WeekView
@@ -290,6 +401,14 @@ export default function InspectionCalendar() {
                   statusLabels={statusLabels}
                   isTh={isTh}
                   onSelectInspection={setSelectedInspection}
+                  onQuickCreate={handleQuickCreate}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  dropTargetDate={dropTargetDate}
+                  draggedInspection={draggedInspection}
                 />
               ) : (
                 <DayView
@@ -300,6 +419,9 @@ export default function InspectionCalendar() {
                   resultLabels={resultLabels}
                   isTh={isTh}
                   onSelectInspection={setSelectedInspection}
+                  onQuickCreate={() => handleQuickCreate(currentDate)}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
                 />
               )}
             </CardContent>
@@ -364,6 +486,16 @@ export default function InspectionCalendar() {
                   <span className="text-xs">{statusLabels[status]}</span>
                 </div>
               ))}
+              <div className="border-t pt-2 mt-2 space-y-1">
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <GripVertical className="h-3 w-3" />
+                  {isTh ? "ลากย้ายเพื่อเลื่อนนัด" : "Drag to reschedule"}
+                </p>
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Plus className="h-3 w-3" />
+                  {isTh ? "คลิก + เพื่อสร้างนัดใหม่" : "Click + to create new"}
+                </p>
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -388,19 +520,310 @@ export default function InspectionCalendar() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Quick-Create Dialog */}
+      {quickCreateOpen && quickCreateDate && (
+        <QuickCreateDialog
+          open={quickCreateOpen}
+          onOpenChange={setQuickCreateOpen}
+          selectedDate={quickCreateDate}
+          isTh={isTh}
+          onSuccess={() => {
+            utils.inspection.calendar.invalidate();
+            utils.inspection.inspectorWorkload.invalidate();
+          }}
+        />
+      )}
+
+      {/* Reschedule Confirmation Dialog */}
+      <Dialog open={rescheduleConfirmOpen} onOpenChange={(open) => {
+        if (!open) {
+          setRescheduleConfirmOpen(false);
+          setRescheduleTarget(null);
+          setRescheduleReason("");
+        }
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ArrowRight className="h-5 w-5 text-purple-600" />
+              {isTh ? "ยืนยันการเลื่อนนัด" : "Confirm Reschedule"}
+            </DialogTitle>
+            <DialogDescription>
+              {isTh ? "คุณต้องการเลื่อนนัดตรวจพื้นที่นี้หรือไม่?" : "Do you want to reschedule this inspection?"}
+            </DialogDescription>
+          </DialogHeader>
+          {rescheduleTarget && (
+            <div className="space-y-4">
+              <div className="bg-muted/50 rounded-lg p-3 space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-medium">{rescheduleTarget.inspection.applicationNumber}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <CalendarIcon className="h-4 w-4 text-red-500" />
+                  <span className="line-through text-muted-foreground">
+                    {new Date(rescheduleTarget.inspection.scheduledDate).toLocaleDateString(isTh ? "th-TH" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <ArrowRight className="h-4 w-4 text-emerald-600" />
+                  <span className="font-medium text-emerald-700">
+                    {rescheduleTarget.newDate.toLocaleDateString(isTh ? "th-TH" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <Label>{isTh ? "เหตุผลในการเลื่อน (ไม่บังคับ)" : "Reason (optional)"}</Label>
+                <Textarea
+                  value={rescheduleReason}
+                  onChange={(e) => setRescheduleReason(e.target.value)}
+                  placeholder={isTh ? "ระบุเหตุผลในการเลื่อนนัด..." : "Enter reason for rescheduling..."}
+                  className="mt-1"
+                  rows={2}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setRescheduleConfirmOpen(false);
+              setRescheduleTarget(null);
+              setRescheduleReason("");
+            }}>
+              {isTh ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button
+              onClick={confirmReschedule}
+              disabled={rescheduleMutation.isPending}
+              className="bg-purple-600 hover:bg-purple-700"
+            >
+              {rescheduleMutation.isPending ? (
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+              ) : null}
+              {isTh ? "ยืนยันเลื่อนนัด" : "Confirm Reschedule"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+// ─── Quick-Create Dialog ───
+function QuickCreateDialog({
+  open, onOpenChange, selectedDate, isTh, onSuccess,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  selectedDate: Date;
+  isTh: boolean;
+  onSuccess: () => void;
+}) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedApp, setSelectedApp] = useState<any>(null);
+  const [scheduledTime, setScheduledTime] = useState("09:00");
+  const [endTime, setEndTime] = useState("12:00");
+  const [notes, setNotes] = useState("");
+  const [showResults, setShowResults] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const { data: searchResults = [], isLoading: searching } = trpc.inspection.searchApplications.useQuery(
+    { search: searchQuery },
+    { enabled: searchQuery.length >= 2 }
+  );
+
+  const createMutation = trpc.inspection.create.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "สร้างนัดตรวจสำเร็จ — นัดตรวจพื้นที่ถูกสร้างเรียบร้อยแล้ว" : "Inspection Created — Site inspection has been created successfully");
+      onSuccess();
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      toast.error(isTh ? `เกิดข้อผิดพลาด: ${err.message}` : `Error: ${err.message}`);
+    },
+  });
+
+  const handleCreate = () => {
+    if (!selectedApp) return;
+    const [hours, minutes] = scheduledTime.split(":").map(Number);
+    const scheduledDate = new Date(selectedDate);
+    scheduledDate.setHours(hours, minutes, 0, 0);
+
+    const [endH, endM] = endTime.split(":").map(Number);
+    const scheduledEndDate = new Date(selectedDate);
+    scheduledEndDate.setHours(endH, endM, 0, 0);
+
+    createMutation.mutate({
+      applicationId: selectedApp.id,
+      applicationNumber: selectedApp.applicationNumber,
+      applicantId: selectedApp.applicantId,
+      applicantName: selectedApp.applicantName || undefined,
+      scheduledDate,
+      scheduledEndDate,
+      location: selectedApp.locationProvince ? `${selectedApp.locationDistrict || ""} ${selectedApp.locationProvince}`.trim() : undefined,
+      locationProvince: selectedApp.locationProvince || undefined,
+      locationDistrict: selectedApp.locationDistrict || undefined,
+      notes: notes || undefined,
+    });
+  };
+
+  const dateDisplay = selectedDate.toLocaleDateString(isTh ? "th-TH" : "en-US", {
+    weekday: "long", year: "numeric", month: "long", day: "numeric",
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Plus className="h-5 w-5 text-emerald-600" />
+            {isTh ? "สร้างนัดตรวจพื้นที่ใหม่" : "Create New Inspection"}
+          </DialogTitle>
+          <DialogDescription>
+            <span className="flex items-center gap-1">
+              <CalendarIcon className="h-3.5 w-3.5" />
+              {dateDisplay}
+            </span>
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* Application Search */}
+          <div className="relative">
+            <Label>{isTh ? "ค้นหาคำขอ" : "Search Application"} *</Label>
+            <Input
+              ref={searchRef}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setShowResults(true);
+                if (e.target.value.length < 2) setSelectedApp(null);
+              }}
+              onFocus={() => setShowResults(true)}
+              placeholder={isTh ? "พิมพ์เลขที่คำขอหรือชื่อผู้ยื่น..." : "Type application number or applicant name..."}
+              className="mt-1"
+            />
+            {selectedApp && (
+              <div className="mt-2 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2 flex items-center justify-between">
+                <div>
+                  <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{selectedApp.applicationNumber}</span>
+                  <span className="text-xs text-muted-foreground ml-2">{selectedApp.applicantName}</span>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => { setSelectedApp(null); setSearchQuery(""); }}>✕</Button>
+              </div>
+            )}
+            {showResults && searchQuery.length >= 2 && !selectedApp && (
+              <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                {searching ? (
+                  <div className="p-3 text-center text-sm text-muted-foreground">
+                    {isTh ? "กำลังค้นหา..." : "Searching..."}
+                  </div>
+                ) : searchResults.length === 0 ? (
+                  <div className="p-3 text-center text-sm text-muted-foreground">
+                    {isTh ? "ไม่พบคำขอ" : "No applications found"}
+                  </div>
+                ) : (
+                  searchResults.map((app: any) => (
+                    <div
+                      key={app.id}
+                      className="px-3 py-2 hover:bg-accent cursor-pointer border-b last:border-b-0"
+                      onClick={() => {
+                        setSelectedApp(app);
+                        setSearchQuery(app.applicationNumber);
+                        setShowResults(false);
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">{app.applicationNumber}</span>
+                        <Badge variant="outline" className="text-[10px]">{app.serviceType}</Badge>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {app.applicantName} {app.locationProvince ? `• ${app.locationProvince}` : ""}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Time Selection */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>{isTh ? "เวลาเริ่ม" : "Start Time"}</Label>
+              <Input
+                type="time"
+                value={scheduledTime}
+                onChange={(e) => setScheduledTime(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label>{isTh ? "เวลาสิ้นสุด" : "End Time"}</Label>
+              <Input
+                type="time"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <Label>{isTh ? "หมายเหตุ" : "Notes"}</Label>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={isTh ? "หมายเหตุเพิ่มเติม (ไม่บังคับ)..." : "Additional notes (optional)..."}
+              className="mt-1"
+              rows={2}
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {isTh ? "ยกเลิก" : "Cancel"}
+          </Button>
+          <Button
+            onClick={handleCreate}
+            disabled={!selectedApp || createMutation.isPending}
+            className="bg-emerald-600 hover:bg-emerald-700"
+          >
+            {createMutation.isPending ? (
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+            ) : (
+              <Plus className="h-4 w-4 mr-1" />
+            )}
+            {isTh ? "สร้างนัดตรวจ" : "Create Inspection"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 // ─── Month View ───
 function MonthView({
   year, month, dayNames, inspectionsByDate, statusColors, onSelectInspection, onSelectDate,
+  onQuickCreate, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, dropTargetDate, draggedInspection, isTh,
 }: {
   year: number; month: number; dayNames: string[];
   inspectionsByDate: Map<string, any[]>;
   statusColors: Record<string, string>;
   onSelectInspection: (i: any) => void;
   onSelectDate: (d: Date) => void;
+  onQuickCreate: (d: Date) => void;
+  onDragStart: (e: React.DragEvent, insp: any) => void;
+  onDragEnd: (e: React.DragEvent) => void;
+  onDragOver: (e: React.DragEvent, dateKey: string) => void;
+  onDragLeave: () => void;
+  onDrop: (e: React.DragEvent, date: Date) => void;
+  dropTargetDate: string | null;
+  draggedInspection: any;
+  isTh: boolean;
 }) {
   const daysInMonth = getDaysInMonth(year, month);
   const firstDay = getFirstDayOfMonth(year, month);
@@ -429,27 +852,58 @@ function MonthView({
           const dateKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
           const dayInspections = inspectionsByDate.get(dateKey) || [];
           const isToday = dateKey === todayKey;
+          const isDropTarget = dropTargetDate === dateKey;
+          const cellDate = new Date(year, month, day);
 
           return (
             <div
               key={idx}
-              className={`border-r border-b min-h-[100px] p-1 cursor-pointer hover:bg-accent/50 transition-colors ${isToday ? "bg-emerald-50 dark:bg-emerald-950/20" : ""}`}
-              onClick={() => onSelectDate(new Date(year, month, day))}
+              className={`border-r border-b min-h-[100px] p-1 transition-colors group relative
+                ${isToday ? "bg-emerald-50 dark:bg-emerald-950/20" : ""}
+                ${isDropTarget ? "bg-purple-100 dark:bg-purple-950/30 ring-2 ring-purple-400 ring-inset" : ""}
+              `}
+              onDragOver={(e) => onDragOver(e, dateKey)}
+              onDragLeave={onDragLeave}
+              onDrop={(e) => onDrop(e, cellDate)}
             >
-              <div className={`text-xs font-medium mb-1 ${isToday ? "bg-emerald-600 text-white w-6 h-6 rounded-full flex items-center justify-center" : "text-muted-foreground"}`}>
-                {day}
+              <div className="flex items-center justify-between">
+                <div
+                  className={`text-xs font-medium cursor-pointer hover:underline ${isToday ? "bg-emerald-600 text-white w-6 h-6 rounded-full flex items-center justify-center" : "text-muted-foreground"}`}
+                  onClick={() => onSelectDate(cellDate)}
+                >
+                  {day}
+                </div>
+                <button
+                  className="opacity-0 group-hover:opacity-100 transition-opacity h-5 w-5 rounded-full bg-emerald-100 dark:bg-emerald-900 hover:bg-emerald-200 dark:hover:bg-emerald-800 flex items-center justify-center"
+                  onClick={(e) => { e.stopPropagation(); onQuickCreate(cellDate); }}
+                  title={isTh ? "สร้างนัดตรวจใหม่" : "Create new inspection"}
+                >
+                  <Plus className="h-3 w-3 text-emerald-700 dark:text-emerald-300" />
+                </button>
               </div>
-              <div className="space-y-0.5">
-                {dayInspections.slice(0, 3).map((insp: any) => (
-                  <div
-                    key={insp.id}
-                    className={`text-[10px] px-1 py-0.5 rounded text-white truncate cursor-pointer ${statusColors[insp.status] || "bg-gray-500"}`}
-                    onClick={(e) => { e.stopPropagation(); onSelectInspection(insp); }}
-                    title={insp.applicationNumber}
-                  >
-                    {insp.applicationNumber}
-                  </div>
-                ))}
+              {isDropTarget && draggedInspection && (
+                <div className="text-[9px] text-purple-600 dark:text-purple-400 font-medium text-center mt-1 animate-pulse">
+                  {isTh ? "วางที่นี่เพื่อเลื่อนนัด" : "Drop here to reschedule"}
+                </div>
+              )}
+              <div className="space-y-0.5 mt-1">
+                {dayInspections.slice(0, 3).map((insp: any) => {
+                  const isDraggable = !["completed", "cancelled"].includes(insp.status);
+                  return (
+                    <div
+                      key={insp.id}
+                      draggable={isDraggable}
+                      onDragStart={(e) => onDragStart(e, insp)}
+                      onDragEnd={onDragEnd}
+                      className={`text-[10px] px-1 py-0.5 rounded text-white truncate ${statusColors[insp.status] || "bg-gray-500"} ${isDraggable ? "cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-white/50" : "cursor-pointer"}`}
+                      onClick={(e) => { e.stopPropagation(); onSelectInspection(insp); }}
+                      title={`${insp.applicationNumber}${isDraggable ? (isTh ? " — ลากเพื่อเลื่อนนัด" : " — drag to reschedule") : ""}`}
+                    >
+                      {isDraggable && <GripVertical className="h-2.5 w-2.5 inline-block mr-0.5 opacity-60" />}
+                      {insp.applicationNumber}
+                    </div>
+                  );
+                })}
                 {dayInspections.length > 3 && (
                   <div className="text-[10px] text-muted-foreground text-center">
                     +{dayInspections.length - 3}
@@ -467,6 +921,7 @@ function MonthView({
 // ─── Week View ───
 function WeekView({
   currentDate, dayNames, inspectionsByDate, statusColors, statusLabels, isTh, onSelectInspection,
+  onQuickCreate, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, dropTargetDate, draggedInspection,
 }: {
   currentDate: Date; dayNames: string[];
   inspectionsByDate: Map<string, any[]>;
@@ -474,6 +929,14 @@ function WeekView({
   statusLabels: Record<string, string>;
   isTh: boolean;
   onSelectInspection: (i: any) => void;
+  onQuickCreate: (d: Date) => void;
+  onDragStart: (e: React.DragEvent, insp: any) => void;
+  onDragEnd: (e: React.DragEvent) => void;
+  onDragOver: (e: React.DragEvent, dateKey: string) => void;
+  onDragLeave: () => void;
+  onDrop: (e: React.DragEvent, date: Date) => void;
+  dropTargetDate: string | null;
+  draggedInspection: any;
 }) {
   const weekDates = getWeekDates(currentDate);
   const todayKey = formatDateKey(new Date());
@@ -484,40 +947,69 @@ function WeekView({
         const dateKey = formatDateKey(date);
         const dayInspections = inspectionsByDate.get(dateKey) || [];
         const isToday = dateKey === todayKey;
+        const isDropTarget = dropTargetDate === dateKey;
 
         return (
-          <div key={idx} className={`border-b last:border-b-0 ${isToday ? "bg-emerald-50 dark:bg-emerald-950/20" : ""}`}>
+          <div
+            key={idx}
+            className={`border-b last:border-b-0 transition-colors group
+              ${isToday ? "bg-emerald-50 dark:bg-emerald-950/20" : ""}
+              ${isDropTarget ? "bg-purple-100 dark:bg-purple-950/30 ring-2 ring-purple-400 ring-inset" : ""}
+            `}
+            onDragOver={(e) => onDragOver(e, dateKey)}
+            onDragLeave={onDragLeave}
+            onDrop={(e) => onDrop(e, date)}
+          >
             <div className="flex items-start gap-4 p-3">
               <div className="w-16 flex-shrink-0 text-center">
                 <div className="text-xs text-muted-foreground">{dayNames[idx]}</div>
                 <div className={`text-lg font-bold ${isToday ? "text-emerald-600" : ""}`}>{date.getDate()}</div>
               </div>
               <div className="flex-1 space-y-2">
-                {dayInspections.length === 0 ? (
+                {isDropTarget && draggedInspection && (
+                  <div className="text-xs text-purple-600 dark:text-purple-400 font-medium animate-pulse py-1">
+                    {isTh ? "วางที่นี่เพื่อเลื่อนนัด" : "Drop here to reschedule"}
+                  </div>
+                )}
+                {dayInspections.length === 0 && !isDropTarget ? (
                   <p className="text-xs text-muted-foreground py-2">{isTh ? "ไม่มีนัดหมาย" : "No inspections"}</p>
                 ) : (
-                  dayInspections.map((insp: any) => (
-                    <div
-                      key={insp.id}
-                      className="flex items-center gap-3 p-2 rounded-lg border hover:bg-accent/50 cursor-pointer transition-colors"
-                      onClick={() => onSelectInspection(insp)}
-                    >
-                      <div className={`w-1 h-10 rounded-full ${statusColors[insp.status] || "bg-gray-500"}`} />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">{insp.applicationNumber}</span>
-                          <Badge variant="outline" className="text-[10px]">{statusLabels[insp.status]}</Badge>
-                        </div>
-                        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
-                          <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{new Date(insp.scheduledDate).toLocaleTimeString(isTh ? "th-TH" : "en-US", { hour: "2-digit", minute: "2-digit" })}</span>
-                          {insp.inspectorName && <span className="flex items-center gap-1"><User className="h-3 w-3" />{insp.inspectorName}</span>}
-                          {insp.location && <span className="flex items-center gap-1 truncate"><MapPin className="h-3 w-3" />{insp.location}</span>}
+                  dayInspections.map((insp: any) => {
+                    const isDraggable = !["completed", "cancelled"].includes(insp.status);
+                    return (
+                      <div
+                        key={insp.id}
+                        draggable={isDraggable}
+                        onDragStart={(e) => onDragStart(e, insp)}
+                        onDragEnd={onDragEnd}
+                        className={`flex items-center gap-3 p-2 rounded-lg border hover:bg-accent/50 transition-colors ${isDraggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`}
+                        onClick={() => onSelectInspection(insp)}
+                      >
+                        {isDraggable && <GripVertical className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
+                        <div className={`w-1 h-10 rounded-full ${statusColors[insp.status] || "bg-gray-500"}`} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium truncate">{insp.applicationNumber}</span>
+                            <Badge variant="outline" className="text-[10px]">{statusLabels[insp.status]}</Badge>
+                          </div>
+                          <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+                            <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{new Date(insp.scheduledDate).toLocaleTimeString(isTh ? "th-TH" : "en-US", { hour: "2-digit", minute: "2-digit" })}</span>
+                            {insp.inspectorName && <span className="flex items-center gap-1"><User className="h-3 w-3" />{insp.inspectorName}</span>}
+                            {insp.location && <span className="flex items-center gap-1 truncate"><MapPin className="h-3 w-3" />{insp.location}</span>}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
+              <button
+                className="opacity-0 group-hover:opacity-100 transition-opacity h-7 w-7 rounded-full bg-emerald-100 dark:bg-emerald-900 hover:bg-emerald-200 dark:hover:bg-emerald-800 flex items-center justify-center flex-shrink-0 mt-1"
+                onClick={() => onQuickCreate(date)}
+                title={isTh ? "สร้างนัดตรวจใหม่" : "Create new inspection"}
+              >
+                <Plus className="h-4 w-4 text-emerald-700 dark:text-emerald-300" />
+              </button>
             </div>
           </div>
         );
@@ -529,6 +1021,7 @@ function WeekView({
 // ─── Day View ───
 function DayView({
   currentDate, inspections, statusColors, statusLabels, resultLabels, isTh, onSelectInspection,
+  onQuickCreate, onDragStart, onDragEnd,
 }: {
   currentDate: Date; inspections: any[];
   statusColors: Record<string, string>;
@@ -536,6 +1029,9 @@ function DayView({
   resultLabels: Record<string, string>;
   isTh: boolean;
   onSelectInspection: (i: any) => void;
+  onQuickCreate: () => void;
+  onDragStart: (e: React.DragEvent, insp: any) => void;
+  onDragEnd: (e: React.DragEvent) => void;
 }) {
   const hours = Array.from({ length: 12 }, (_, i) => i + 7); // 07:00 - 18:00
 
@@ -549,11 +1045,23 @@ function DayView({
 
   return (
     <div>
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-sm text-muted-foreground">
+          {currentDate.toLocaleDateString(isTh ? "th-TH" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+        </p>
+        <Button size="sm" variant="outline" onClick={onQuickCreate} className="gap-1">
+          <Plus className="h-4 w-4" />
+          {isTh ? "สร้างนัดตรวจ" : "New Inspection"}
+        </Button>
+      </div>
       {inspections.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <CalendarIcon className="h-12 w-12 mb-3 opacity-50" />
           <p className="text-lg font-medium">{isTh ? "ไม่มีนัดหมายวันนี้" : "No inspections today"}</p>
-          <p className="text-sm">{currentDate.toLocaleDateString(isTh ? "th-TH" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
+          <Button size="sm" variant="outline" onClick={onQuickCreate} className="mt-3 gap-1">
+            <Plus className="h-4 w-4" />
+            {isTh ? "สร้างนัดตรวจใหม่" : "Create New Inspection"}
+          </Button>
         </div>
       ) : (
         <div className="space-y-0">
@@ -565,22 +1073,31 @@ function DayView({
                   {`${String(hour).padStart(2, "0")}:00`}
                 </div>
                 <div className="flex-1 min-h-[60px] p-2 space-y-1">
-                  {hourInspections.map((insp: any) => (
-                    <div
-                      key={insp.id}
-                      className={`p-3 rounded-lg text-white cursor-pointer hover:opacity-90 transition-opacity ${statusColors[insp.status] || "bg-gray-500"}`}
-                      onClick={() => onSelectInspection(insp)}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-sm">{insp.applicationNumber}</span>
-                        <span className="text-xs opacity-80">{statusLabels[insp.status]}</span>
+                  {hourInspections.map((insp: any) => {
+                    const isDraggable = !["completed", "cancelled"].includes(insp.status);
+                    return (
+                      <div
+                        key={insp.id}
+                        draggable={isDraggable}
+                        onDragStart={(e) => onDragStart(e, insp)}
+                        onDragEnd={onDragEnd}
+                        className={`p-3 rounded-lg text-white hover:opacity-90 transition-opacity ${statusColors[insp.status] || "bg-gray-500"} ${isDraggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`}
+                        onClick={() => onSelectInspection(insp)}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium text-sm flex items-center gap-1">
+                            {isDraggable && <GripVertical className="h-3.5 w-3.5 opacity-60" />}
+                            {insp.applicationNumber}
+                          </span>
+                          <span className="text-xs opacity-80">{statusLabels[insp.status]}</span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs mt-1 opacity-90">
+                          {insp.inspectorName && <span className="flex items-center gap-1"><User className="h-3 w-3" />{insp.inspectorName}</span>}
+                          {insp.location && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{insp.location}</span>}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-3 text-xs mt-1 opacity-90">
-                        {insp.inspectorName && <span className="flex items-center gap-1"><User className="h-3 w-3" />{insp.inspectorName}</span>}
-                        {insp.location && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{insp.location}</span>}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -654,7 +1171,7 @@ function InspectionDetailContent({
       {inspection.notes && (
         <div>
           <label className="text-xs text-muted-foreground">{isTh ? "หมายเหตุ" : "Notes"}</label>
-          <p className="text-sm bg-muted/50 p-2 rounded">{inspection.notes}</p>
+          <p className="text-sm bg-muted/50 p-2 rounded whitespace-pre-wrap">{inspection.notes}</p>
         </div>
       )}
 

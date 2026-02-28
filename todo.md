@@ -1926,3 +1926,26 @@
 ### Testing & Delivery
 - [x] 12. Write vitest tests for calendar features (35 tests passing)
 - [x] 13. Save checkpoint and sync to GitHub
+
+## Phase 197: Quick-Create Inspection & Drag-and-Drop Rescheduling
+
+### Quick-Create Inspection from Calendar
+- [x] 1. Add quick-create dialog triggered by clicking empty date cell
+- [x] 2. Pre-fill selected date in the form
+- [x] 3. Application search/select dropdown in quick-create form
+- [x] 4. Inspector assignment — uses auto-assignment from existing create procedure
+- [x] 5. Notes field and submit button
+- [x] 6. Refresh calendar after successful creation
+
+### Drag-and-Drop Rescheduling
+- [x] 7. Add backend reschedule endpoint (inspection.reschedule)
+- [x] 8. Make inspection events draggable in month/week/day views
+- [x] 9. Handle drop on target date cell to reschedule
+- [x] 10. Confirmation dialog before rescheduling with reason field
+- [x] 11. Audit log entry + applicant notification for reschedule
+- [x] 12. Visual feedback: purple ring highlight, drop hint text, grip handle, opacity change
+
+### Testing & Delivery
+- [x] 13. Write vitest tests (56 tests passing)
+- [x] 14. Full test suite passed (1,203 tests in 54 files)
+- [x] 15. Sync to GitHub

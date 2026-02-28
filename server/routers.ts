@@ -82,6 +82,7 @@ import {
   getVerificationDashboardStats, getVerificationTrend, getVerificationRecords,
   getOverdueVerifications, escalateVerification,
   getInspectionsForCalendar, getInspectorWorkloadSummary, getInspectionDaySummary,
+  searchApplicationsForCalendar, rescheduleInspection,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2059,6 +2060,45 @@ export const appRouter = router({
       endDate: z.date(),
     })).query(async ({ input }) => {
       return getInspectionDaySummary(input.startDate, input.endDate);
+    }),
+
+    // ─── Quick-Create: Search applications for calendar ───
+    searchApplications: protectedProcedure.input(z.object({
+      search: z.string().min(1),
+    })).query(async ({ input }) => {
+      return searchApplicationsForCalendar(input.search);
+    }),
+
+    // ─── Drag-and-Drop: Reschedule inspection ───
+    reschedule: protectedProcedure.input(z.object({
+      id: z.number(),
+      newDate: z.date(),
+      reason: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await rescheduleInspection(input.id, input.newDate, ctx.user.id, input.reason);
+      // Notify applicant about reschedule
+      if (result.inspection) {
+        const dateStr = input.newDate.toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric" });
+        await createNotification({
+          userId: result.inspection.applicantId,
+          titleTh: "เลื่อนนัดตรวจพื้นที่",
+          titleEn: "Inspection Rescheduled",
+          messageTh: `การตรวจพื้นที่สำหรับคำขอ ${result.inspection.applicationNumber} ถูกเลื่อนเป็นวันที่ ${dateStr}`,
+          messageEn: `Site inspection for application ${result.inspection.applicationNumber} has been rescheduled to ${input.newDate.toLocaleDateString("en-US")}`,
+          type: "inspection",
+        });
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "reschedule", resource: "inspection",
+        resourceId: String(input.id),
+        details: {
+          oldDate: result.oldDate.toISOString(),
+          newDate: input.newDate.toISOString(),
+          reason: input.reason,
+        },
+      });
+      return { success: true };
     }),
   }),
 

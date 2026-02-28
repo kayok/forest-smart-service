@@ -3647,3 +3647,57 @@ export async function getInspectionDaySummary(startDate: Date, endDate: Date) {
   
   return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
+
+
+// ─── Quick-Create & Reschedule Helpers ───
+export async function searchApplicationsForCalendar(search: string, limit = 20) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: applications.id,
+    applicationNumber: applications.applicationNumber,
+    applicantName: applications.applicantName,
+    applicantId: applications.applicantId,
+    serviceType: applications.serviceType,
+    status: applications.status,
+    locationProvince: applications.locationProvince,
+    locationDistrict: applications.locationDistrict,
+  }).from(applications)
+    .where(
+      and(
+        sql`${applications.status} NOT IN ('rejected', 'cancelled', 'permit_issued', 'completed')`,
+        or(
+          like(applications.applicationNumber, `%${search}%`),
+          like(applications.applicantName, `%${search}%`),
+        ),
+      )
+    )
+    .orderBy(desc(applications.createdAt))
+    .limit(limit);
+}
+
+export async function rescheduleInspection(id: number, newDate: Date, rescheduledBy: number, reason?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const inspection = await getSiteInspectionById(id);
+  if (!inspection) throw new Error("Inspection not found");
+  
+  // Calculate time difference to shift end date proportionally
+  const oldStart = new Date(inspection.scheduledDate);
+  const diff = newDate.getTime() - oldStart.getTime();
+  
+  const updateData: any = {
+    scheduledDate: newDate,
+    status: "rescheduled",
+    notes: inspection.notes
+      ? `${inspection.notes}\n[เลื่อนนัด] ${reason || "เปลี่ยนวันนัดหมาย"} (${oldStart.toLocaleDateString("th-TH")} → ${newDate.toLocaleDateString("th-TH")})`
+      : `[เลื่อนนัด] ${reason || "เปลี่ยนวันนัดหมาย"} (${oldStart.toLocaleDateString("th-TH")} → ${newDate.toLocaleDateString("th-TH")})`,
+  };
+  
+  if (inspection.scheduledEndDate) {
+    updateData.scheduledEndDate = new Date(new Date(inspection.scheduledEndDate).getTime() + diff);
+  }
+  
+  await db.update(siteInspections).set(updateData).where(eq(siteInspections.id, id));
+  return { success: true, oldDate: oldStart, newDate, inspection };
+}
