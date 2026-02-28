@@ -721,6 +721,11 @@ export const externalVerifications = mysqlTable("external_verifications", {
   errorMessage: text("errorMessage"),
   retryCount: int("retryCount").default(0),
   notes: text("notes"),
+  // SLA fields
+  slaDeadline: timestamp("slaDeadline"),
+  escalated: boolean("escalated").default(false),
+  escalatedAt: timestamp("escalatedAt"),
+  escalatedTo: varchar("escalatedTo", { length: 255 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

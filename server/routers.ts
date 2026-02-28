@@ -79,6 +79,8 @@ import {
   updateExternalVerification, initializeExternalVerifications, checkAllExternalVerificationsPassed,
   createVerificationGate, getVerificationGatesByApplication, getVerificationGate,
   updateVerificationGate, initializeVerificationGates, checkGateStatus, canProgressToOfficerApproved,
+  getVerificationDashboardStats, getVerificationTrend, getVerificationRecords,
+  getOverdueVerifications, escalateVerification,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -4219,6 +4221,34 @@ export const appRouter = router({
           }
         }
 
+        // Notify applicant about verification result
+        const app = await getApplicationById(input.applicationId);
+        if (app?.applicantId) {
+          const agencyNames: Record<string, string> = { thaid: "ThaID", dbd: "กรมพัฒนาธุรกิจการค้า", court: "ศาลยุติธรรม", led: "กรมบังคับคดี" };
+          const agencyNamesEn: Record<string, string> = { thaid: "ThaID", dbd: "DBD", court: "Court of Justice", led: "Legal Execution Dept" };
+          const statusTh = result.verified ? "ผ่าน" : "ไม่ผ่าน";
+          const statusEn = result.verified ? "Passed" : "Failed";
+          await createNotification({
+            userId: app.applicantId,
+            titleTh: `ผลตรวจสอบจาก${agencyNames[input.agencyCode] || input.agencyCode}`,
+            titleEn: `Verification Result from ${agencyNamesEn[input.agencyCode] || input.agencyCode}`,
+            messageTh: `การตรวจสอบจาก${agencyNames[input.agencyCode] || input.agencyCode} สำหรับคำขอ ${app.applicationNumber}: ${statusTh}`,
+            messageEn: `Verification from ${agencyNamesEn[input.agencyCode] || input.agencyCode} for application ${app.applicationNumber}: ${statusEn}`,
+            type: "verification_result",
+          });
+          // If all passed, notify applicant
+          if (allCheck.allPassed) {
+            await createNotification({
+              userId: app.applicantId,
+              titleTh: "ผ่านการตรวจสอบคุณสมบัติทั้งหมด",
+              titleEn: "All Qualifications Verified",
+              messageTh: `คำขอ ${app.applicationNumber} ผ่านการตรวจสอบคุณสมบัติจากหน่วยงานภายนอกทั้งหมดแล้ว`,
+              messageEn: `Application ${app.applicationNumber} has passed all external agency verifications`,
+              type: "verification_complete",
+            });
+          }
+        }
+
         await createAuditLog({
           userId: ctx.user.id, userName: ctx.user.name || undefined,
           action: "run_agency_check", resource: "external_verification",
@@ -4301,6 +4331,21 @@ export const appRouter = router({
         if (gate && gate.status !== "passed") {
           await updateVerificationGate(gate.id, { status: "passed", passedAt: new Date() });
         }
+      }
+
+      // Notify applicant about verification results
+      const app = await getApplicationById(input.applicationId);
+      if (app?.applicantId) {
+        const passedCount = Object.values(results).filter(r => r.verified).length;
+        const totalCount = Object.keys(results).length;
+        await createNotification({
+          userId: app.applicantId,
+          titleTh: "ผลตรวจสอบคุณสมบัติ",
+          titleEn: "Qualification Verification Results",
+          messageTh: `คำขอ ${app.applicationNumber}: ผ่าน ${passedCount}/${totalCount} รายการ${allCheck.allPassed ? " (ผ่านทั้งหมด)" : ""}`,
+          messageEn: `Application ${app.applicationNumber}: ${passedCount}/${totalCount} verifications passed${allCheck.allPassed ? " (All passed)" : ""}`,
+          type: allCheck.allPassed ? "verification_complete" : "verification_result",
+        });
       }
 
       // Also update the old qualificationResult for backward compatibility
@@ -4414,6 +4459,84 @@ export const appRouter = router({
       });
 
       return { success: true };
+    }),
+  }),
+
+  // ═══ Verification Dashboard (Executive Overview) ═══
+  verificationDashboard: router({
+    stats: protectedProcedure.query(async () => {
+      return getVerificationDashboardStats();
+    }),
+    trend: protectedProcedure.input(z.object({ days: z.number().default(30) })).query(async ({ input }) => {
+      return getVerificationTrend(input.days);
+    }),
+    records: protectedProcedure.input(z.object({
+      agencyCode: z.string().optional(),
+      status: z.string().optional(),
+      page: z.number().default(1),
+      pageSize: z.number().default(20),
+    })).query(async ({ input }) => {
+      return getVerificationRecords(input);
+    }),
+    overdue: protectedProcedure.query(async () => {
+      return getOverdueVerifications();
+    }),
+    escalate: protectedProcedure.input(z.object({
+      verificationId: z.number(),
+      escalatedTo: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      await escalateVerification(input.verificationId, input.escalatedTo);
+      // Notify supervisor
+      const adminUsers = await getAdminAndSupervisorIds();
+      for (const admin of adminUsers) {
+        const adminId = typeof admin === 'number' ? admin : admin.id;
+        await createNotification({
+          userId: adminId,
+          titleTh: "แจ้งเตือน: การตรวจสอบเกินกำหนด SLA",
+          titleEn: "Alert: Verification SLA Breached",
+          messageTh: `การตรวจสอบรหัส #${input.verificationId} เกินกำหนดเวลา SLA และถูกส่งต่อผู้บังคับบัญชา`,
+          messageEn: `Verification #${input.verificationId} has breached SLA and has been escalated to supervisor`,
+          type: "sla_escalation",
+        });
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "escalate_verification", resource: "external_verification",
+        resourceId: String(input.verificationId),
+        details: { escalatedTo: input.escalatedTo },
+      });
+      return { success: true };
+    }),
+    // Check and auto-escalate all overdue verifications
+    autoEscalate: protectedProcedure.mutation(async ({ ctx }) => {
+      const overdue = await getOverdueVerifications();
+      let escalatedCount = 0;
+      for (const v of overdue) {
+        if (!v.escalated) {
+          await escalateVerification(v.id, "ผู้บังคับบัญชา");
+          escalatedCount++;
+          // Notify admins
+          const adminUsers2 = await getAdminAndSupervisorIds();
+          for (const admin2 of adminUsers2) {
+            const adminId2 = typeof admin2 === 'number' ? admin2 : admin2.id;
+            await createNotification({
+              userId: adminId2,
+              titleTh: `แจ้งเตือน SLA: ${v.agencyName}`,
+              titleEn: `SLA Alert: ${v.agencyCode}`,
+              messageTh: `การตรวจสอบจาก${v.agencyName} (คำขอ #${v.applicationId}) เกินกำหนด SLA`,
+              messageEn: `Verification from ${v.agencyCode} (App #${v.applicationId}) has breached SLA deadline`,
+              type: "sla_escalation",
+            });
+          }
+        }
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "auto_escalate_verifications", resource: "external_verification",
+        resourceId: "batch",
+        details: { totalOverdue: overdue.length, escalated: escalatedCount },
+      });
+      return { success: true, totalOverdue: overdue.length, escalated: escalatedCount };
     }),
   }),
 });

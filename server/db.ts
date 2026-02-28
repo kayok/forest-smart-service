@@ -1,4 +1,4 @@
-import { eq, desc, asc, and, sql, count, like, or, inArray, gte, lte } from "drizzle-orm";
+import { eq, desc, asc, and, sql, count, like, or, inArray, gte, lte, lt, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
@@ -3248,6 +3248,14 @@ export async function updateExternalVerification(id: number, data: Partial<Inser
   await db.update(externalVerifications).set(data).where(eq(externalVerifications.id, id));
 }
 
+// SLA days per agency (default response deadlines)
+const AGENCY_SLA_DAYS: Record<string, number> = {
+  thaid: 1,   // ThaID: 1 day (instant digital verification)
+  dbd: 7,     // DBD: 7 days (business registration check)
+  court: 14,  // Court: 14 days (criminal record check)
+  led: 14,    // LED: 14 days (debt/enforcement check)
+};
+
 export async function initializeExternalVerifications(applicationId: number, applicantType: string, requestedById: number, requestedByName?: string) {
   const db = await getDb(); if (!db) return;
   // Required agencies for all applications
@@ -3260,18 +3268,23 @@ export async function initializeExternalVerifications(applicationId: number, app
   if (applicantType === "juristic") {
     agencies.push({ agencyCode: "dbd", agencyName: "กรมพัฒนาธุรกิจการค้า (DBD)" });
   }
+  const now = new Date();
   for (const agency of agencies) {
     // Check if already exists
     const existing = await getExternalVerificationByAgency(applicationId, agency.agencyCode);
     if (!existing) {
+      // Calculate SLA deadline based on agency type
+      const slaDays = AGENCY_SLA_DAYS[agency.agencyCode] || 14;
+      const slaDeadline = new Date(now.getTime() + slaDays * 24 * 60 * 60 * 1000);
       await createExternalVerification({
         applicationId,
         agencyCode: agency.agencyCode,
         agencyName: agency.agencyName,
         status: "pending",
-        requestedAt: new Date(),
+        requestedAt: now,
         requestedById,
         requestedByName,
+        slaDeadline,
       });
     }
   }
@@ -3384,4 +3397,162 @@ export async function canProgressToOfficerApproved(applicationId: number): Promi
   }
   
   return { canProgress: blockers.length === 0, blockers };
+}
+
+
+// ═══ Verification Gates Dashboard Queries ═══
+
+export async function getVerificationDashboardStats() {
+  const db = await getDb();
+  if (!db) return { byAgency: [], byGateType: [], byStatus: [], total: 0, pending: 0, passed: 0, failed: 0, overdue: 0 };
+
+  // External verifications by agency
+  const byAgency = await db.select({
+    agencyCode: externalVerifications.agencyCode,
+    agencyName: externalVerifications.agencyName,
+    total: sql<number>`COUNT(*)`,
+    pending: sql<number>`SUM(CASE WHEN ${externalVerifications.status} IN ('pending', 'in_progress') THEN 1 ELSE 0 END)`,
+    passed: sql<number>`SUM(CASE WHEN ${externalVerifications.status} = 'passed' THEN 1 ELSE 0 END)`,
+    failed: sql<number>`SUM(CASE WHEN ${externalVerifications.status} = 'failed' THEN 1 ELSE 0 END)`,
+    error: sql<number>`SUM(CASE WHEN ${externalVerifications.status} = 'error' THEN 1 ELSE 0 END)`,
+  }).from(externalVerifications).groupBy(externalVerifications.agencyCode, externalVerifications.agencyName);
+
+  // Verification gates by type
+  const byGateType = await db.select({
+    gateType: verificationGates.gateType,
+    total: sql<number>`COUNT(*)`,
+    pending: sql<number>`SUM(CASE WHEN ${verificationGates.status} IN ('pending', 'in_progress') THEN 1 ELSE 0 END)`,
+    passed: sql<number>`SUM(CASE WHEN ${verificationGates.status} = 'passed' THEN 1 ELSE 0 END)`,
+    failed: sql<number>`SUM(CASE WHEN ${verificationGates.status} = 'failed' THEN 1 ELSE 0 END)`,
+    waived: sql<number>`SUM(CASE WHEN ${verificationGates.status} = 'waived' THEN 1 ELSE 0 END)`,
+  }).from(verificationGates).groupBy(verificationGates.gateType);
+
+  // Overall stats
+  const totalStats = await db.select({
+    total: sql<number>`COUNT(*)`,
+    pending: sql<number>`SUM(CASE WHEN ${externalVerifications.status} IN ('pending', 'in_progress') THEN 1 ELSE 0 END)`,
+    passed: sql<number>`SUM(CASE WHEN ${externalVerifications.status} = 'passed' THEN 1 ELSE 0 END)`,
+    failed: sql<number>`SUM(CASE WHEN ${externalVerifications.status} = 'failed' THEN 1 ELSE 0 END)`,
+  }).from(externalVerifications);
+
+  const stats = totalStats[0] || { total: 0, pending: 0, passed: 0, failed: 0 };
+
+  // Overdue: verifications that have slaDeadline in the past and are still pending
+  const overdue = await db.select({
+    count: sql<number>`COUNT(*)`,
+  }).from(externalVerifications).where(
+    and(
+      inArray(externalVerifications.status, ["pending", "in_progress"]),
+      lt(externalVerifications.slaDeadline, new Date()),
+      isNotNull(externalVerifications.slaDeadline),
+    )
+  );
+
+  return {
+    byAgency,
+    byGateType,
+    total: Number(stats.total),
+    pending: Number(stats.pending),
+    passed: Number(stats.passed),
+    failed: Number(stats.failed),
+    overdue: Number(overdue[0]?.count || 0),
+  };
+}
+
+export async function getVerificationTrend(days: number = 30) {
+  const db = await getDb();
+  if (!db) return [];
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - days);
+
+  const trend = await db.select({
+    date: sql<string>`DATE(${externalVerifications.respondedAt})`,
+    passed: sql<number>`SUM(CASE WHEN ${externalVerifications.status} = 'passed' THEN 1 ELSE 0 END)`,
+    failed: sql<number>`SUM(CASE WHEN ${externalVerifications.status} = 'failed' THEN 1 ELSE 0 END)`,
+  }).from(externalVerifications)
+    .where(gte(externalVerifications.respondedAt, startDate))
+    .groupBy(sql`DATE(${externalVerifications.respondedAt})`)
+    .orderBy(sql`DATE(${externalVerifications.respondedAt})`);
+
+  return trend;
+}
+
+export async function getVerificationRecords(filters: {
+  agencyCode?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  const db = await getDb();
+  if (!db) return { records: [], total: 0 };
+
+  const conditions = [];
+  if (filters.agencyCode) conditions.push(eq(externalVerifications.agencyCode, filters.agencyCode));
+  if (filters.status) conditions.push(eq(externalVerifications.status, filters.status as any));
+
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const page = filters.page || 1;
+  const pageSize = filters.pageSize || 20;
+
+  const [records, countResult] = await Promise.all([
+    db.select({
+      id: externalVerifications.id,
+      applicationId: externalVerifications.applicationId,
+      agencyCode: externalVerifications.agencyCode,
+      agencyName: externalVerifications.agencyName,
+      status: externalVerifications.status,
+      requestedAt: externalVerifications.requestedAt,
+      respondedAt: externalVerifications.respondedAt,
+      slaDeadline: externalVerifications.slaDeadline,
+      escalated: externalVerifications.escalated,
+      escalatedAt: externalVerifications.escalatedAt,
+      notes: externalVerifications.notes,
+      retryCount: externalVerifications.retryCount,
+      errorMessage: externalVerifications.errorMessage,
+    }).from(externalVerifications)
+      .where(where)
+      .orderBy(desc(externalVerifications.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db.select({ count: sql<number>`COUNT(*)` }).from(externalVerifications).where(where),
+  ]);
+
+  return { records, total: Number(countResult[0]?.count || 0) };
+}
+
+export async function getOverdueVerifications() {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db.select({
+    id: externalVerifications.id,
+    applicationId: externalVerifications.applicationId,
+    agencyCode: externalVerifications.agencyCode,
+    agencyName: externalVerifications.agencyName,
+    status: externalVerifications.status,
+    slaDeadline: externalVerifications.slaDeadline,
+    requestedAt: externalVerifications.requestedAt,
+    escalated: externalVerifications.escalated,
+    escalatedAt: externalVerifications.escalatedAt,
+    escalatedTo: externalVerifications.escalatedTo,
+  }).from(externalVerifications)
+    .where(
+      and(
+        inArray(externalVerifications.status, ["pending", "in_progress"]),
+        lt(externalVerifications.slaDeadline, new Date()),
+        isNotNull(externalVerifications.slaDeadline),
+      )
+    )
+    .orderBy(externalVerifications.slaDeadline);
+}
+
+export async function escalateVerification(id: number, escalatedTo: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(externalVerifications).set({
+    escalated: true,
+    escalatedAt: new Date(),
+    escalatedTo,
+  }).where(eq(externalVerifications.id, id));
 }

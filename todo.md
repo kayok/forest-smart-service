@@ -1872,4 +1872,34 @@
 ### Testing & Delivery
 - [x] 22. Write vitest tests (45 tests in phase193-features.test.ts)
 - [x] 23. All 1067 tests passing across 51 test files
-- [ ] 24. Save checkpoint and sync to GitHub
+- [x] 24. Save checkpoint and sync to GitHub (version: 13b519e5)
+
+## Phase 195: Auto-Notification + Verification Dashboard + Verification SLA
+
+### 1. Auto-Notification to Applicants
+- [x] 1. Inspection scheduled notification (already existed in inspection.create)
+- [x] 2. External verification completes notification (single agency check)
+- [x] 3. Verification gate status changes notification (runAll with all-passed message)
+- [x] 4. Field inspection result notification (already existed in inspection.update)
+- [x] 5. Notification templates with Thai/English for each event type
+
+### 2. Verification Gates Dashboard (Executive)
+- [x] 6. Backend: getVerificationDashboardStats (by agency, by gate type, totals)
+- [x] 7. Backend: getVerificationTrend (30-day trend data)
+- [x] 8. Backend: getVerificationRecords (paginated, filterable)
+- [x] 9. Backend: getOverdueVerifications, escalateVerification, autoEscalate
+- [x] 10. UI: VerificationDashboard page with summary cards, 4 tabs (byAgency, byGate, overdue, records)
+- [x] 11. UI: Pass rate bars, pagination, agency/status filters
+- [x] 12. Route /admin/verification-dashboard + nav link with ShieldCheck icon
+
+### 3. SLA for External Verifications
+- [x] 13. Added slaDeadline, escalated, escalatedAt, escalatedTo to external_verifications schema
+- [x] 14. SLA per agency: ThaID 1d, DBD 7d, Court 14d, LED 14d (auto-set on creation)
+- [x] 15. Overdue detection + manual escalate + auto-escalate batch procedure
+- [x] 16. Escalation notification to admins/supervisors with audit logging
+- [x] 17. SLA deadline and overdue days shown in Verification Dashboard
+
+### Testing & Delivery
+- [x] 18. Write vitest tests (45 tests in phase195-features.test.ts)
+- [x] 19. All 1,112 tests passing across 52 test files
+- [ ] 20. Save checkpoint and sync to GitHub
