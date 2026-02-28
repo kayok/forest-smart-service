@@ -4054,3 +4054,67 @@ export async function getInspectionAnalytics(startDate?: Date, endDate?: Date) {
     weekdayDistribution: weekdayRaw.map(r => ({ weekday: Number(r.weekday), count: Number(r.count) })),
   };
 }
+
+// ─── Permit with Application Details (for official document rendering) ───
+export async function getPermitWithApplicationDetails(permitId: number) {
+  const db = await getDb(); if (!db) return null;
+  const [result] = await db.select({
+    permit: permits,
+    application: {
+      applicationNumber: applications.applicationNumber,
+      purpose: applications.purpose,
+      locationProvince: applications.locationProvince,
+      locationDistrict: applications.locationDistrict,
+      locationSubdistrict: applications.locationSubdistrict,
+      areaSize: applications.areaSize,
+      areaSizeUnit: applications.areaSizeUnit,
+      forestAreaName: applications.forestAreaName,
+      permitDuration: applications.permitDuration,
+      permitDurationUnit: applications.permitDurationUnit,
+      applicantName: applications.applicantName,
+      applicantType: applications.applicantType,
+      companyName: applications.companyName,
+    },
+  }).from(permits)
+    .leftJoin(applications, eq(permits.applicationId, applications.id))
+    .where(eq(permits.id, permitId))
+    .limit(1);
+  if (!result) return null;
+  return { ...result.permit, ...result.application };
+}
+
+export async function getAllPermitsWithApplicationDetails(filters?: {
+  serviceType?: string;
+  status?: string;
+  search?: string;
+}) {
+  const db = await getDb(); if (!db) return [];
+  const conditions = [];
+  if (filters?.serviceType && filters.serviceType !== "all") conditions.push(eq(permits.serviceType, filters.serviceType));
+  if (filters?.status && filters.status !== "all") conditions.push(eq(permits.status, filters.status as any));
+  if (filters?.search) conditions.push(or(like(permits.permitNumber, `%${filters.search}%`), like(permits.holderName, `%${filters.search}%`)));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const rows = await db.select({
+    permit: permits,
+    application: {
+      applicationNumber: applications.applicationNumber,
+      purpose: applications.purpose,
+      locationProvince: applications.locationProvince,
+      locationDistrict: applications.locationDistrict,
+      locationSubdistrict: applications.locationSubdistrict,
+      areaSize: applications.areaSize,
+      areaSizeUnit: applications.areaSizeUnit,
+      forestAreaName: applications.forestAreaName,
+      permitDuration: applications.permitDuration,
+      permitDurationUnit: applications.permitDurationUnit,
+      applicantName: applications.applicantName,
+      applicantType: applications.applicantType,
+      companyName: applications.companyName,
+    },
+  }).from(permits)
+    .leftJoin(applications, eq(permits.applicationId, applications.id))
+    .where(where)
+    .orderBy(desc(permits.createdAt))
+    .limit(200);
+  return rows.map(r => ({ ...r.permit, ...r.application }));
+}

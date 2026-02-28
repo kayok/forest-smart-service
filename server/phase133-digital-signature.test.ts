@@ -111,7 +111,7 @@ describe("Phase 133: Digital Signature System", () => {
     );
     expect(content).toContain("Digital Signature Status");
     expect(content).toContain("ลงนามดิจิทัลแล้ว");
-    expect(content).toContain("ยังไม่ได้ลงนามดิจิทัล");
+    // Redesigned permit only shows signature section when signed (no unsigned text needed)
   });
 
   // Test 12: PermitPreview shows signer info when signed

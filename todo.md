@@ -2028,3 +2028,21 @@
 - [x] 16. Write vitest tests (41 tests passing)
 - [x] 17. Full test suite passed (1,364 tests in 57 files)
 - [x] 18. Sync to GitHub
+
+## Phase 201: Redesign Permits to Match Real Government Documents
+
+### Research
+- [x] 1. Research real Royal Forest Department permit formats from external sources
+- [x] 2. Identify all permit types (7 types) and mapped to official form numbers (ป.84, ป.ส.)
+
+### Implementation
+- [x] 3. Redesign DigitalLicense with Garuda emblem, official titles, conditions, QR code
+- [x] 4. Update all 3 pages (Permits, DigitalLicense, VerifyPermit) with official format
+- [x] 5. Added Garuda emblem, official seals, boundary table, legal references, signature blocks
+- [x] 6. Differentiated templates: FORM_NUMBERS, PERMIT_TITLES, LAW_REFS per service type
+- [x] 7. Updated generatePermitHTML and generateReceiptHTML with official format
+
+### Testing & Delivery
+- [x] 8. Write vitest tests (45 tests passing)
+- [x] 9. Full test suite passed (1,409 tests in 58 files)
+- [x] 10. Sync to GitHub
