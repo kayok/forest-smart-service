@@ -3600,5 +3600,177 @@ export const appRouter = router({
       return { updated, notificationsSent: notifications.length };
     }),
   }),
+
+  // ─── D1: AI Document Pre-screening ───
+  aiPrescreen: router({
+    analyze: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      documentType: z.string(),
+      fileName: z.string(),
+      fileUrl: z.string(),
+    })).mutation(async ({ input }) => {
+      try {
+        const response = await invokeLLM({
+          messages: [
+            {
+              role: "system",
+              content: `คุณคือระบบตรวจสอบเอกสารอัตโนมัติของกรมป่าไม้ วิเคราะห์เอกสารที่อัปโหลดและให้คะแนนความสมบูรณ์\nตรวจสอบ: (1) ประเภทเอกสารตรงกับที่ระบุหรือไม่ (2) เอกสารมีข้อมูลครบถ้วนหรือไม่ (3) มีลายเซ็น/ตราประทับหรือไม่ (4) เอกสารอ่านได้ชัดเจนหรือไม่\nตอบเป็น JSON: { "score": 0-100, "status": "pass"|"warning"|"fail", "issues": ["..."], "suggestions": ["..."] }`,
+            },
+            {
+              role: "user",
+              content: `วิเคราะห์เอกสาร: ประเภท=${input.documentType}, ชื่อไฟล์=${input.fileName}, URL=${input.fileUrl}`,
+            },
+          ],
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "document_prescreen",
+              strict: true,
+              schema: {
+                type: "object",
+                properties: {
+                  score: { type: "integer", description: "Completeness score 0-100" },
+                  status: { type: "string", description: "pass, warning, or fail" },
+                  issues: { type: "array", items: { type: "string" }, description: "List of issues found" },
+                  suggestions: { type: "array", items: { type: "string" }, description: "Suggestions for improvement" },
+                },
+                required: ["score", "status", "issues", "suggestions"],
+                additionalProperties: false,
+              },
+            },
+          },
+        });
+        const content = response.choices?.[0]?.message?.content;
+        const result = typeof content === "string" ? JSON.parse(content) : { score: 50, status: "warning", issues: ["ไม่สามารถวิเคราะห์ได้"], suggestions: [] };
+        return { ...result, documentType: input.documentType, fileName: input.fileName, analyzedAt: new Date().toISOString() };
+      } catch (error) {
+        console.error("AI Prescreen error:", error);
+        return { score: 0, status: "fail" as const, issues: ["ระบบ AI ไม่สามารถวิเคราะห์ได้ในขณะนี้"], suggestions: ["กรุณาลองใหม่อีกครั้ง"], documentType: input.documentType, fileName: input.fileName, analyzedAt: new Date().toISOString() };
+      }
+    }),
+  }),
+
+  // ─── D2: GIS Auto-routing ───
+  gisRouting: router({
+    detectZone: publicProcedure.input(z.object({
+      lat: z.number(),
+      lng: z.number(),
+    })).query(async ({ input }) => {
+      const FOREST_ZONES = [
+        { name: "ป่าสงวนแห่งชาติป่าแม่แจ่ม", nameEn: "Mae Chaem", province: "เชียงใหม่", sjp: "สจป.1 (เชียงใหม่)", center: { lat: 18.4972, lng: 98.3731 }, radius: 0.15 },
+        { name: "ป่าสงวนแห่งชาติป่าแม่ยม", nameEn: "Mae Yom", province: "แพร่", sjp: "สจป.1 (เชียงใหม่)", center: { lat: 18.15, lng: 100.15 }, radius: 0.1 },
+        { name: "ป่าสงวนแห่งชาติป่าสาลวิน", nameEn: "Salween", province: "แม่ฮ่องสอน", sjp: "สจป.1 (เชียงใหม่)", center: { lat: 17.95, lng: 97.95 }, radius: 0.15 },
+        { name: "ป่าสงวนแห่งชาติป่าทุ่งแสลงหลวง", nameEn: "Thung Salaeng Luang", province: "พิษณุโลก", sjp: "สจป.4 (ตาก)", center: { lat: 16.8333, lng: 100.8833 }, radius: 0.12 },
+        { name: "ป่าสงวนแห่งชาติป่าภูเขียว", nameEn: "Phu Khiao", province: "ชัยภูมิ", sjp: "สจป.7 (ขอนแก่น)", center: { lat: 16.4, lng: 101.75 }, radius: 0.1 },
+        { name: "ป่าสงวนแห่งชาติป่าเขาหลวง", nameEn: "Khao Luang", province: "นครศรีธรรมราช", sjp: "สจป.12 (นครศรีธรรมราช)", center: { lat: 8.4167, lng: 99.7833 }, radius: 0.12 },
+        { name: "ป่าสงวนแห่งชาติป่าดงใหญ่", nameEn: "Dong Yai", province: "บุรีรัมย์", sjp: "สจป.8 (นครราชสีมา)", center: { lat: 14.5, lng: 103.0 }, radius: 0.1 },
+        { name: "ป่าสงวนแห่งชาติป่าแก่งกระจาน", nameEn: "Kaeng Krachan", province: "เพชรบุรี", sjp: "สจป.10 (ราชบุรี)", center: { lat: 12.8, lng: 99.45 }, radius: 0.15 },
+      ];
+      const detected = FOREST_ZONES.find(z => {
+        const dist = Math.sqrt(Math.pow(input.lat - z.center.lat, 2) + Math.pow(input.lng - z.center.lng, 2));
+        return dist <= z.radius;
+      });
+      if (detected) {
+        return {
+          inForestReserve: true,
+          reserveName: detected.name,
+          reserveNameEn: detected.nameEn,
+          province: detected.province,
+          sjp: detected.sjp,
+          suggestedServiceTypes: ["section_16", "section_13_1", "section_17", "section_18", "section_20"],
+          suggestedFormType: "ม.16 / ม.13/1 (ป่าสงวน)",
+        };
+      }
+      const isBkk = input.lat >= 13.5 && input.lat <= 14.0 && input.lng >= 100.3 && input.lng <= 100.9;
+      return {
+        inForestReserve: false,
+        reserveName: null,
+        reserveNameEn: null,
+        province: isBkk ? "กรุงเทพมหานคร" : null,
+        sjp: null,
+        suggestedServiceTypes: isBkk ? ["section_4_1_bkk"] : ["section_4_1_province"],
+        suggestedFormType: isBkk ? "ม.4(1) กรุงเทพฯ" : "ม.4(1) ภูมิภาค",
+      };
+    }),
+  }),
+
+  // ─── D3: Predictive SLA Analytics ───
+  slaPrediction: router({
+    predict: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+    })).query(async ({ input }) => {
+      const app = await getApplicationById(input.applicationId);
+      if (!app) return { risk: "unknown" as const, message: "ไม่พบคำขอ", daysRemaining: 0, predictedDays: 0, confidence: 0, elapsedDays: 0, progress: 0 };
+      const slaDeadline = app.slaDeadline ? new Date(app.slaDeadline).getTime() : 0;
+      const now = Date.now();
+      const created = new Date(app.createdAt).getTime();
+      const elapsed = Math.floor((now - created) / (1000 * 60 * 60 * 24));
+      const daysRemaining = slaDeadline ? Math.floor((slaDeadline - now) / (1000 * 60 * 60 * 24)) : 90 - elapsed;
+      const statusWeights: Record<string, number> = {
+        draft: 0, submitted: 0.1, under_review: 0.3, additional_docs_required: 0.2,
+        officer_approved: 0.5, governor_review: 0.6, governor_approved: 0.7,
+        committee_review: 0.8, committee_approved: 0.9, payment_pending: 0.95,
+        payment_completed: 0.98, permit_issued: 1.0,
+      };
+      const progress = statusWeights[app.status] || 0;
+      const predictedTotal = progress > 0 ? Math.ceil(elapsed / progress) : 120;
+      const predictedRemaining = Math.max(0, predictedTotal - elapsed);
+      let risk: "low" | "medium" | "high" | "critical" = "low";
+      if (daysRemaining <= 0) risk = "critical";
+      else if (daysRemaining <= 7) risk = "high";
+      else if (daysRemaining <= 21 || predictedRemaining > daysRemaining) risk = "medium";
+      return {
+        risk,
+        daysRemaining,
+        predictedDays: predictedRemaining,
+        elapsedDays: elapsed,
+        progress: Math.round(progress * 100),
+        confidence: Math.min(95, Math.round(50 + progress * 45)),
+        message: risk === "critical" ? "เกินกำหนด SLA แล้ว" : risk === "high" ? "ใกล้ครบกำหนด SLA" : risk === "medium" ? "ควรเร่งดำเนินการ" : "อยู่ในเกณฑ์ปกติ",
+      };
+    }),
+  }),
+
+  // ─── D4: Smart FAQ with Real Data ───
+  smartFaq: router({
+    queryStatus: protectedProcedure.input(z.object({
+      message: z.string().min(1).max(500),
+    })).mutation(async ({ ctx, input }) => {
+      const statusKeywords = ["สถานะ", "คำขอ", "ขั้นตอน", "ถึงไหน", "status", "application", "progress"];
+      const isStatusQuery = statusKeywords.some(k => input.message.toLowerCase().includes(k));
+      if (isStatusQuery) {
+        const apps = await getApplicationsByUser(ctx.user.id);
+        if (apps.length > 0) {
+          const latest = apps[0];
+          const statusMap: Record<string, string> = {
+            draft: "ร่าง", submitted: "ยื่นแล้ว", under_review: "กำลังพิจารณา",
+            additional_docs_required: "ต้องส่งเอกสารเพิ่ม", officer_approved: "เจ้าหน้าที่อนุมัติ",
+            governor_review: "ผู้ว่าฯ พิจารณา", governor_approved: "ผู้ว่าฯ อนุมัติ",
+            committee_review: "คณะกรรมการพิจารณา", committee_approved: "คณะกรรมการอนุมัติ",
+            payment_pending: "รอชำระเงิน", payment_completed: "ชำระเงินแล้ว",
+            permit_issued: "ออกใบอนุญาตแล้ว", rejected: "ปฏิเสธ",
+          };
+          const statusText = statusMap[latest.status] || latest.status;
+          return {
+            source: "database" as const,
+            content: `📋 **คำขอล่าสุดของคุณ**\n\n- เลขที่: ${latest.applicationNumber}\n- ประเภท: ${latest.serviceType}\n- สถานะ: **${statusText}**\n- ยื่นเมื่อ: ${latest.submittedAt ? new Date(latest.submittedAt).toLocaleDateString("th") : "-"}\n\nคุณมีคำขอทั้งหมด ${apps.length} รายการ`,
+            applicationCount: apps.length,
+          };
+        }
+        return { source: "database" as const, content: "คุณยังไม่มีคำขอในระบบ สามารถเริ่มยื่นคำขอได้ที่หน้า 'ยื่นคำขอใหม่'", applicationCount: 0 };
+      }
+      const docKeywords = ["เอกสาร", "เตรียม", "ต้องใช้", "document", "prepare", "required"];
+      const isDocQuery = docKeywords.some(k => input.message.toLowerCase().includes(k));
+      if (isDocQuery) {
+        return {
+          source: "knowledge" as const,
+          content: "📄 **เอกสารที่ต้องเตรียม** ขึ้นอยู่กับประเภทบริการ:\n\n1. **ม.4(1)**: สำเนาบัตรประชาชน, สำเนาทะเบียนบ้าน, หนังสือยินยอม, แผนที่แสดงที่ตั้ง\n2. **ม.13/1**: หนังสือขอใช้พื้นที่จากหัวหน้าส่วนราชการ, แผนผังโครงการ\n3. **ม.16**: สำเนาบัตรประชาชน, แผนที่, หนังสือรับรองการใช้ประโยชน์\n4. **ม.17**: โครงร่างวิจัย, หนังสือรับรองจากสถาบัน\n5. **ม.18**: สำเนาบัตรประชาชน, แผนที่, แผนการใช้ประโยชน์\n6. **ม.20**: สำเนาบัตรประชาชน, แผนปลูกสร้างสวนป่า\n\n💡 ดูรายละเอียดเพิ่มเติมได้ที่หน้า 'คู่มือเอกสาร'",
+          applicationCount: 0,
+        };
+      }
+      const botResponse = await generateBotResponse(input.message);
+      return { source: "llm" as const, content: botResponse, applicationCount: 0 };
+    }),
+  }),
 });
 export type AppRouter = typeof appRouter;

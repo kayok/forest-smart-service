@@ -47,6 +47,11 @@ import PermissionMatrix from "./pages/PermissionMatrix";
 import LegalCheckStatsReport from "./pages/LegalCheckStatsReport";
 import PrintApplicationView from "./pages/PrintApplicationView";
 import VerifyDocument from "./pages/VerifyDocument";
+import DocumentGuide from "./pages/DocumentGuide";
+import PDPADashboard from "./pages/PDPADashboard";
+import Complaints from "./pages/Complaints";
+import QueueBooking from "./pages/QueueBooking";
+import DigitalLicense from "./pages/DigitalLicense";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
 import OfficerGuard from "./components/OfficerGuard";
@@ -79,8 +84,10 @@ function Router() {
 
       {/* Public - Permit Verification */}
       <Route path="/verify/:code" component={VerifyPermit} />
-      <Route path="/verify" component={VerifyPermit} />
-
+      <Route path={"verify"} component={VerifyPermit} />
+      <Route path="/document-guide/:serviceType" component={DocumentGuide} />
+      <Route path="/document-guide" component={DocumentGuide} />
+      <Route path="/pdpa" component={PDPADashboard} />
       {/* Print-friendly Application View */}
       <Route path="/print/application/:id" component={PrintApplicationView} />
 
@@ -103,6 +110,9 @@ function Router() {
       <Route path={"/chat/:conversationKey"}>{() => <CitizenRoute component={ChatPage} />}</Route>
       <Route path={"/chat"}>{() => <CitizenRoute component={ChatPage} />}</Route>
       <Route path={"/templates"}>{() => <CitizenRoute component={MyTemplates} />}</Route>
+      <Route path={"/queue-booking"}>{() => <CitizenRoute component={QueueBooking} />}</Route>
+      <Route path={"/digital-license"}>{() => <CitizenRoute component={DigitalLicense} />}</Route>
+      <Route path={"/complaints"}>{() => <CitizenRoute component={Complaints} />}</Route>
 
       {/* Officer Portal (requires officer/governor/committee/admin role) */}
       <Route path={"/officer"}>{() => <OfficerRoute component={OfficerPending} />}</Route>

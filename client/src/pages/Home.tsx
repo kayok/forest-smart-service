@@ -2,221 +2,321 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { useI18n } from "@/lib/i18n";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
-  TreePine, FileText, Search,
-  ArrowRight, ChevronRight, Leaf, Mountain,
-  Building2, Smartphone, Sun, Moon,
+  TreePine, Building2, Mountain, Landmark, GraduationCap, Leaf,
+  ArrowRight, Bell, ChevronLeft, ChevronRight, Home as HomeIcon,
+  FileText, Shield,
 } from "lucide-react";
 import { isOfficerRole } from "@shared/roles";
-import { motion } from "framer-motion";
+import { useState, useEffect, useCallback } from "react";
 
-const fadeUp = { hidden: { opacity: 0, y: 30 }, visible: { opacity: 1, y: 0 } };
+const RFD_EMBLEM = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG";
+
+const BANNER_IMAGES = [
+  "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/HjdFNmKrsjpbGBZx.jpg",
+  "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/WxdrZEYJuSgKFMNz.jpg",
+  "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/PWXRlFYaGXvtvVun.jpg",
+];
+
+const CATEGORY_IMAGES = {
+  forest: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/wsPwYhBzchVICJDo.jpg",
+  reserve: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/vUVxMgQJPACLxaIp.jpg",
+};
+
+// Service definitions with full Thai descriptions matching the reference
+const FOREST_SERVICES = [
+  {
+    key: "section_4_1_bangkok",
+    icon: Building2,
+    titleTh: "มาตรา 4(1) กรุงเทพมหานคร",
+    titleEn: "Section 4(1) Bangkok",
+    descTh: "การขออนุญาตเข้าทำประโยชน์ในเขตป่าในเขตกรุงเทพมหานคร ในเขตป่าตามมาตรา 4(1)",
+    descEn: "Permit for forest area utilization in Bangkok under Section 4(1)",
+    path: "/apply/section_4_1_bangkok",
+  },
+  {
+    key: "section_4_1_regional",
+    icon: Mountain,
+    titleTh: "มาตรา 4(1) ภูมิภาค",
+    titleEn: "Section 4(1) Regional",
+    descTh: "การขออนุญาตเข้าทำประโยชน์ในเขตป่าในเขตภูมิภาค ในเขตป่าตามมาตรา 4(1)",
+    descEn: "Permit for forest area utilization in regional areas under Section 4(1)",
+    path: "/apply/section_4_1_regional",
+  },
+];
+
+const RESERVE_SERVICES = [
+  {
+    key: "section_13_1",
+    icon: Landmark,
+    titleTh: "มาตรา 13/1",
+    titleEn: "Section 13/1",
+    subtitleTh: "ใช้พื้นที่ป่าสงวนสำหรับหน่วยงานรัฐ",
+    subtitleEn: "Government agency forest reserve use",
+    descTh: "การขออนุญาตใช้พื้นที่เป็นสถานที่ปฏิบัติงานหรือเพื่อประโยชน์อย่างอื่นของส่วนราชการหรือหน่วยงานของรัฐ ภายในเขตป่าสงวนแห่งชาติตามมาตรา 13/1",
+    descEn: "Permit for government agencies to use forest reserve land for operations under Section 13/1",
+    path: "/apply/section_13_1",
+  },
+  {
+    key: "section_16",
+    icon: TreePine,
+    titleTh: "มาตรา 16",
+    titleEn: "Section 16",
+    subtitleTh: "เข้าทำประโยชน์หรืออยู่อาศัยในป่าสงวน",
+    subtitleEn: "Forest reserve utilization or residence",
+    descTh: "การขออนุญาตเข้าทำประโยชน์หรืออยู่อาศัย เพื่อวัตถุประสงค์ต่างๆ ภายในเขตป่าสงวนแห่งชาติตามมาตรา 16",
+    descEn: "Permit for utilization or residence in national forest reserve under Section 16",
+    path: "/apply/section_16",
+  },
+  {
+    key: "section_17",
+    icon: GraduationCap,
+    titleTh: "มาตรา 17",
+    titleEn: "Section 17",
+    subtitleTh: "พื้นที่ป่าสงวนเพื่อการศึกษาและวิจัย",
+    subtitleEn: "Forest reserve for research and study",
+    descTh: "การขออนุญาตเข้าทำประโยชน์ในการศึกษา หรือวิจัยทางวิชาการ ภายในเขตป่าสงวนแห่งชาติตามมาตรา 17",
+    descEn: "Permit for academic study or research in national forest reserve under Section 17",
+    path: "/apply/section_17",
+  },
+  {
+    key: "section_18",
+    icon: Leaf,
+    titleTh: "มาตรา 18",
+    titleEn: "Section 18",
+    subtitleTh: "การผ่านทาง ใช้ทาง และเลี้ยงสัตว์",
+    subtitleEn: "Passage, road use, and animal grazing",
+    descTh: "การขออนุญาตเข้าทำประโยชน์เกี่ยวกับเรื่องการเข้าไป การผ่านหรือการใช้ทาง และการนำหรือปล่อยสัตว์เลี้ยง ภายในเขตป่าสงวนแห่งชาติตามมาตรา 18",
+    descEn: "Permit for passage, road use, and animal grazing in national forest reserve under Section 18",
+    path: "/apply/section_18",
+  },
+  {
+    key: "section_20",
+    icon: TreePine,
+    titleTh: "มาตรา 20",
+    titleEn: "Section 20",
+    subtitleTh: "ปลูกสร้างสวนป่าและปลูกไม้ยืนต้น",
+    subtitleEn: "Forest plantation and tree planting",
+    descTh: "ขออนุญาตทำการปลูกสร้างสวนป่าหรือปลูกไม้ยืนต้นภายในเขตป่าสงวนแห่งชาติ ตามมาตรา 20",
+    descEn: "Permit for forest plantation or perennial tree planting in national forest reserve under Section 20",
+    path: "/apply/section_20",
+  },
+];
 
 export default function Home() {
   const { user, loading } = useAuth();
   const { t, language } = useI18n();
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const [, setLocation] = useLocation();
+  const [currentSlide, setCurrentSlide] = useState(0);
 
-  const services = [
-    { key: "section_4_1_bangkok", icon: Building2, color: "from-emerald-500 to-green-600" },
-    { key: "section_4_1_regional", icon: Mountain, color: "from-teal-500 to-emerald-600" },
-    { key: "section_13_1", icon: Building2, color: "from-cyan-500 to-teal-600" },
-    { key: "section_16", icon: TreePine, color: "from-green-500 to-emerald-600" },
-    { key: "section_17", icon: Search, color: "from-blue-500 to-cyan-600" },
-    { key: "section_18", icon: Leaf, color: "from-lime-500 to-green-600" },
-    { key: "section_20", icon: TreePine, color: "from-emerald-600 to-green-700" },
-  ];
+  const nextSlide = useCallback(() => {
+    setCurrentSlide(prev => (prev + 1) % BANNER_IMAGES.length);
+  }, []);
 
+  const prevSlide = useCallback(() => {
+    setCurrentSlide(prev => (prev - 1 + BANNER_IMAGES.length) % BANNER_IMAGES.length);
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(nextSlide, 5000);
+    return () => clearInterval(timer);
+  }, [nextSlide]);
+
+  const isTh = language === "th";
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Top Navigation */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="container flex items-center justify-between h-16">
-          <div className="flex items-center gap-3">
-            <img
-              src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
-              alt="กรมป่าไม้"
-              className="h-10 w-10 rounded-full object-contain shadow-md"
+    <div className="min-h-screen bg-gradient-to-b from-green-50/80 to-white dark:from-gray-900 dark:to-gray-950">
+      {/* ─── Hero Banner with Carousel ─── */}
+      <section className="relative w-full overflow-hidden" style={{ height: "340px" }}>
+        {/* Background images */}
+        {BANNER_IMAGES.map((img, i) => (
+          <div
+            key={i}
+            className="absolute inset-0 transition-opacity duration-1000"
+            style={{
+              opacity: i === currentSlide ? 1 : 0,
+              backgroundImage: `url(${img})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+          />
+        ))}
+        {/* Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/30 to-transparent" />
+
+        {/* Content */}
+        <div className="relative z-10 flex flex-col items-center justify-center h-full text-center px-4">
+          <img
+            src={RFD_EMBLEM}
+            alt="กรมป่าไม้"
+            className="w-24 h-24 rounded-full object-contain bg-white/90 p-1 shadow-lg mb-4"
+          />
+          <h1 className="text-2xl md:text-3xl font-bold text-white mb-2 drop-shadow-lg">
+            {isTh ? "บริการยื่นคำขออนุญาตใช้พื้นที่ป่าไม้ออนไลน์" : "Online Forest Area Permit Application Service"}
+          </h1>
+          <Button
+            onClick={() => {
+              if (user) {
+                setLocation("/services");
+              } else {
+                window.location.href = getLoginUrl();
+              }
+            }}
+            className="mt-4 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-lg text-lg font-semibold shadow-lg"
+          >
+            {isTh ? "ยื่นใบอนุญาต" : "Apply for Permit"}
+          </Button>
+        </div>
+
+        {/* Carousel controls */}
+        <button
+          onClick={prevSlide}
+          className="absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-white/30 hover:bg-white/50 rounded-full p-2 transition-colors"
+        >
+          <ChevronLeft className="w-6 h-6 text-white" />
+        </button>
+        <button
+          onClick={nextSlide}
+          className="absolute right-4 top-1/2 -translate-y-1/2 z-20 bg-white/30 hover:bg-white/50 rounded-full p-2 transition-colors"
+        >
+          <ChevronRight className="w-6 h-6 text-white" />
+        </button>
+
+        {/* Dots */}
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-2">
+          {BANNER_IMAGES.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrentSlide(i)}
+              className={`w-3 h-3 rounded-full transition-all ${
+                i === currentSlide ? "bg-white scale-110" : "bg-white/50"
+              }`}
             />
-            <div className="hidden sm:block">
-              <p className="font-bold text-sm text-foreground leading-tight">{t("app.title")}</p>
-              <p className="text-[10px] text-muted-foreground">{t("app.subtitle")}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              className="h-9 w-9 rounded-lg"
-              title={theme === "dark" ? "Light mode" : "Dark mode"}
+          ))}
+        </div>
+      </section>
+
+      {/* ─── Category 1: เขตป่า (Forest Area) ─── */}
+      <section className="max-w-6xl mx-auto px-4 pt-10 pb-6">
+        <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6 flex items-center gap-2">
+          <TreePine className="w-7 h-7 text-emerald-600" />
+          {isTh ? "การขออนุญาตเข้าทำประโยชน์เขตป่า" : "Forest Area Utilization Permits"}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {FOREST_SERVICES.map((svc) => (
+            <div
+              key={svc.key}
+              className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden"
             >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
-            {user ? (
-              <div className="flex items-center gap-2">
-                {isOfficerRole((user as any)?.role || "citizen") && (
-                  <Button size="sm" variant="outline" onClick={() => setLocation("/officer")} className="border-primary/30 text-primary hover:bg-primary/5">
-                    {t("nav.officerPortal")} <ChevronRight className="h-4 w-4 ml-1" />
-                  </Button>
-                )}
-                <Button size="sm" onClick={() => setLocation("/applications")} className="bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white shadow-md">
-                  {t("nav.myApplications")} <ChevronRight className="h-4 w-4 ml-1" />
+              <div className="p-6">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-12 h-12 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                    <svc.icon className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
+                      {isTh ? svc.titleTh : svc.titleEn}
+                    </h3>
+                  </div>
+                </div>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">
+                  {isTh ? svc.descTh : svc.descEn}
+                </p>
+                <Button
+                  onClick={() => {
+                    if (user) {
+                      setLocation(svc.path);
+                    } else {
+                      window.location.href = getLoginUrl();
+                    }
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-5 py-2 text-sm font-medium"
+                >
+                  {isTh ? "ยื่นขอใบอนุญาต" : "Apply for Permit"}
                 </Button>
               </div>
-            ) : (
-              <Button size="sm" onClick={() => { window.location.href = getLoginUrl(); }} className="bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white shadow-md">
-                {t("auth.signIn")}
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <section className="relative pt-16 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-primary/3 to-accent/5 dark:from-primary/10 dark:via-background dark:to-background" />
-        <div className="absolute top-20 right-0 w-[500px] h-[500px] bg-gradient-to-bl from-primary/10 to-transparent rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-gradient-to-tr from-primary/5 to-transparent rounded-full blur-3xl" />
-
-        <div className="relative container py-20 md:py-32">
-          <motion.div
-            className="max-w-3xl mx-auto text-center"
-            initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.15 } } }}
-          >
-            <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-medium mb-6 border border-primary/20">
-              <Leaf className="h-3.5 w-3.5" />
-              {language === "th" ? "One Stop Service - กรมป่าไม้" : "One Stop Service - Royal Forest Department"}
-            </motion.div>
-            <motion.h1 variants={fadeUp} className="text-4xl md:text-6xl font-bold tracking-tight text-foreground mb-4">
-              {t("landing.hero.title")}
-              <span className="block text-transparent bg-clip-text bg-gradient-to-r from-green-600 to-emerald-500 mt-1">
-                {t("landing.hero.subtitle")}
-              </span>
-            </motion.h1>
-            <motion.p variants={fadeUp} className="text-lg text-muted-foreground mb-10 max-w-2xl mx-auto leading-relaxed">
-              {t("landing.hero.desc")}
-            </motion.p>
-            <motion.div variants={fadeUp} className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Button
-                size="lg"
-                onClick={() => user ? setLocation("/apply") : (window.location.href = getLoginUrl())}
-                className="bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white shadow-xl hover:shadow-2xl transition-all px-8 h-12 text-base"
-              >
-                {t("landing.hero.cta")} <ArrowRight className="h-5 w-5 ml-2" />
-              </Button>
-              <Button
-                size="lg" variant="outline"
-                onClick={() => document.getElementById("services")?.scrollIntoView({ behavior: "smooth" })}
-                className="border-primary/30 text-primary hover:bg-primary/5 h-12 px-8 text-base"
-              >
-                {t("landing.hero.learnMore")}
-              </Button>
-            </motion.div>
-          </motion.div>
-        </div>
-
-      </section>
-
-      {/* Services Section */}
-      <section id="services" className="py-20 bg-background">
-        <div className="container">
-          <div className="text-center mb-14">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3">{t("landing.services.title")}</h2>
-            <p className="text-muted-foreground max-w-xl mx-auto">{t("landing.services.subtitle")}</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {services.map((svc, i) => (
-              <motion.div
-                key={svc.key}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.08 }}
-              >
-                <Card
-                  className="group cursor-pointer hover:shadow-lg transition-all duration-300 border-border hover:border-primary/30 overflow-hidden bg-card"
-                  onClick={() => { user ? setLocation(`/apply/${svc.key}`) : (window.location.href = getLoginUrl()); }}
-                >
-                  <CardContent className="p-5">
-                    <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${svc.color} flex items-center justify-center mb-4 shadow-md group-hover:scale-110 transition-transform`}>
-                      <svc.icon className="h-5 w-5 text-white" />
-                    </div>
-                    <h3 className="font-semibold text-sm text-foreground mb-1.5 leading-snug">
-                      {t(`service.${svc.key}.short`)}
-                    </h3>
-                    <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                      {t(`service.${svc.key}`)}
-                    </p>
-                    <div className="flex items-center gap-1 mt-3 text-primary text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                      {t("landing.hero.cta")} <ArrowRight className="h-3 w-3" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-
-
-      {/* Mobile App Section */}
-      <section className="py-20 bg-background">
-        <div className="container">
-          <div className="bg-gradient-to-br from-green-600 to-emerald-700 rounded-3xl p-10 md:p-16 text-center text-white relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
-            <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/5 rounded-full translate-y-1/2 -translate-x-1/2" />
-            <div className="relative">
-              <Smartphone className="h-12 w-12 mx-auto mb-6 opacity-80" />
-              <h2 className="text-3xl md:text-4xl font-bold mb-4">
-                {language === "th" ? "ติดตามทุกที่ ทุกเวลา" : "Track Anytime, Anywhere"}
-              </h2>
-              <p className="text-green-100 max-w-xl mx-auto mb-8 leading-relaxed">
-                {language === "th"
-                  ? "รับการแจ้งเตือนสถานะคำขอ ชำระเงินออนไลน์ และดาวน์โหลดเอกสารได้จากมือถือ"
-                  : "Receive application status notifications, pay online, and download documents from your mobile device"}
-              </p>
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-white/30 text-white hover:bg-white/10 bg-transparent"
-                onClick={() => user ? setLocation("/applications") : (window.location.href = getLoginUrl())}
-              >
-                {t("landing.hero.cta")} <ArrowRight className="h-5 w-5 ml-2" />
-              </Button>
             </div>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-border bg-muted/30 py-10">
-        <div className="container">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <img
-                src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG"
-                alt="กรมป่าไม้"
-                className="h-9 w-9 rounded-full object-contain"
-              />
-              <div>
-                <p className="font-semibold text-sm text-foreground">{t("app.title")}</p>
-                <p className="text-[10px] text-muted-foreground">{t("app.subtitle")}</p>
+      {/* ─── Category 2: เขตป่าสงวน (Forest Reserve) ─── */}
+      <section className="max-w-6xl mx-auto px-4 pt-4 pb-10">
+        <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6 flex items-center gap-2">
+          <Shield className="w-7 h-7 text-emerald-600" />
+          {isTh ? "การขออนุญาตเข้าทำประโยชน์เขตป่าสงวน" : "Forest Reserve Utilization Permits"}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {RESERVE_SERVICES.map((svc) => (
+            <div
+              key={svc.key}
+              className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden"
+            >
+              <div className="p-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-12 h-12 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                    <svc.icon className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
+                      {isTh ? svc.titleTh : svc.titleEn}
+                    </h3>
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                      {isTh ? svc.subtitleTh : svc.subtitleEn}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">
+                  {isTh ? svc.descTh : svc.descEn}
+                </p>
+                <Button
+                  onClick={() => {
+                    if (user) {
+                      setLocation(svc.path);
+                    } else {
+                      window.location.href = getLoginUrl();
+                    }
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-5 py-2 text-sm font-medium"
+                >
+                  {isTh ? "ยื่นขอใบอนุญาต" : "Apply for Permit"}
+                </Button>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {language === "th"
-                ? "© 2568 กรมป่าไม้ กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม สงวนลิขสิทธิ์"
-                : "© 2025 Royal Forest Department, Ministry of Natural Resources and Environment. All rights reserved."}
-            </p>
+          ))}
+        </div>
+      </section>
+
+      {/* ─── Footer ─── */}
+      <footer className="bg-emerald-800 dark:bg-gray-900 text-white py-6">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <img src={RFD_EMBLEM} alt="กรมป่าไม้" className="w-10 h-10 rounded-full object-contain bg-white/90 p-0.5" />
+              <div>
+                <p className="font-semibold text-sm">{isTh ? "กรมป่าไม้" : "Royal Forest Department"}</p>
+                <p className="text-xs text-emerald-200">{isTh ? "กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม" : "Ministry of Natural Resources and Environment"}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-emerald-200">
+              <a href="/pdpa" className="hover:text-white transition-colors">
+                {isTh ? "นโยบายเว็บไซต์" : "Website Policy"}
+              </a>
+              <span className="hidden md:inline">|</span>
+              <a href="/pdpa" className="hover:text-white transition-colors">
+                {isTh ? "นโยบายคุ้มครองข้อมูลส่วนบุคคล" : "Privacy Policy"}
+              </a>
+              <span className="hidden md:inline">|</span>
+              <a href="/pdpa" className="hover:text-white transition-colors">
+                {isTh ? "นโยบายการรักษาความมั่นคงปลอดภัยเว็บไซต์" : "Security Policy"}
+              </a>
+            </div>
+          </div>
+          <div className="mt-4 pt-4 border-t border-emerald-700 text-center text-xs text-emerald-300">
+            &copy; {new Date().getFullYear()} {isTh ? "กรมป่าไม้ - ระบบบริการอัจฉริยะ" : "Royal Forest Department - Smart Service Platform"}
           </div>
         </div>
       </footer>

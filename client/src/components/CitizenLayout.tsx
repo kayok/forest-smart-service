@@ -21,6 +21,7 @@ import { useLocation } from "wouter";
 import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
   Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, HelpCircle, Star, MessageCircle, Bookmark,
+  Award, Calendar, MessageSquareWarning,
 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { NotificationBell } from "./NotificationBell";
@@ -44,6 +45,9 @@ const citizenNavItems: NavItem[] = [
   { icon: Star, labelKey: "nav.feedback", path: "/feedback" },
   { icon: MessageCircle, labelKey: "nav.messages", path: "/chat" },
   { icon: Bookmark, labelKey: "nav.templates", path: "/templates" },
+  { icon: Award, labelKey: "nav.digitalLicense", path: "/digital-license" },
+  { icon: Calendar, labelKey: "nav.queueBooking", path: "/queue-booking" },
+  { icon: MessageSquareWarning, labelKey: "nav.complaints", path: "/complaints" },
 ];
 
 // FAQ is shown as icon-only in desktop nav, full label in mobile nav
@@ -135,7 +139,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Top Navigation Bar */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-xl border-b border-border">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 shadow-sm">
         <div className="container flex items-center h-14 gap-2">
           {/* Logo + Title - fixed width, no shrink */}
           <div
@@ -148,8 +152,8 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
               className="h-9 w-9 rounded-full object-contain shrink-0 shadow-md"
             />
             <div className="hidden sm:block">
-              <p className="font-bold text-sm text-foreground leading-tight whitespace-nowrap">{t("app.title")}</p>
-              <p className="text-[10px] text-muted-foreground whitespace-nowrap">{t("app.subtitle")}</p>
+              <p className="font-bold text-sm text-gray-800 dark:text-gray-100 leading-tight whitespace-nowrap">{language === "th" ? "กรมป่าไม้" : "Royal Forest Department"}</p>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">{language === "th" ? "Royal Forest Department" : "กรมป่าไม้"}</p>
             </div>
           </div>
 
@@ -279,9 +283,14 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
 
       {/* Main Content */}
       <main className="pt-14 min-h-screen">
-        <div className="container py-6">
-          {children}
-        </div>
+        {location === "/" ? (
+          /* Home page renders full-width without container padding */
+          children
+        ) : (
+          <div className="container py-6">
+            {children}
+          </div>
+        )}
       </main>
 
       {/* Floating Chat Popup */}

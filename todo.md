@@ -1652,4 +1652,105 @@
 - [x] 2. Root cause: NotoSansThai font had only 101 glyphs (Thai only) - missing ALL Latin chars, numbers (0-9), colon, etc.
 - [x] 3. Replaced with Sarabun font (725 glyphs) - supports Thai + Latin + numbers + symbols. Uploaded to S3 CDN.
 - [x] 4. Replaced emoji symbols (✓✗⚠🛡️) with Thai text equivalents [ผ่าน][ไม่ผ่าน][รอลงนาม][ลงนามแล้ว]. All 846 tests pass.
-- [ ] 5. Save checkpoint and sync to GitHub
+- [x] 5. Save checkpoint and sync to GitHub
+
+## Phase 184: Research Real Forms & Best Practices from Government Systems
+
+- [x] 1. Research Royal Forest Department website for real forms, documents, and procedures
+- [x] 2. Research Biz Portal system for best practices and UX patterns
+- [x] 3. Research OSS (One Start One Stop) and other e-Government systems
+- [x] 4. Compile findings and analyze best practices across all systems
+- [x] 5. Create comprehensive recommendation document with actionable improvements
+- [x] 6. Deliver final recommendations to user
+
+## Phase 185: System Improvements from Recommendation Document (7 existing services scope)
+
+### C1: Landing Page 4-Step Process Visualization
+- [x] 1. Redesign Home.tsx Hero Section with 4-step process (ค้นหาบริการ → ยื่นคำขอ → ติดตามสถานะ → รับใบอนุญาต)
+- [x] 2. Add step-by-step animation/visual flow with icons and descriptions
+- [x] 3. Add popular services quick access cards for 7 service types
+
+### C2: Multi-dimensional Service Discovery
+- [x] 4. Create ServiceDiscovery page with 3-dimension search (integrated into Home) (by user group, by category, by area)
+- [x] 5. Add user group tabs (ประชาชน, ผู้ประกอบการ, ส่วนราชการ, นักวิจัย) with filtered services
+- [x] 6. Add tag-based quick access for popular services
+- [x] 7. Add route and navigation link (quick links section)
+
+### C5: Guided Document Checklist
+- [x] 8. Create DocumentGuide component with step-by-step wizard for each service type
+- [x] 9. Add document descriptions, preparation tips, and sample document links
+- [x] 10. Integrate into application form flow (route /document-guide added)
+
+### C4: Citizen-initiated Queue Booking
+- [x] 11. Create QueueBooking page with date/time picker and application selector
+- [x] 12. Add confirmation and success state with booking details
+- [x] 13. Add route /queue-booking and navigation link
+
+### D1: AI Document Pre-screening
+- [x] 14. Create AI document pre-screening endpoint (aiPrescreen.analyze) using LLM
+- [x] 15. Auto-check document type, clarity, completeness with structured JSON response
+- [x] 16. Returns score, issues, suggestions for each document
+
+### D2: GIS Auto-routing
+- [x] 17. Create GIS auto-routing endpoint (gisRouting.detectZone) with 8 forest zones
+- [x] 18. Auto-suggest สจป. and form type based on coordinates
+
+### D3: Predictive SLA Analytics
+- [x] 19. Create SLA prediction endpoint (slaPrediction.predict)
+- [x] 20. Risk levels: low/medium/high/critical with confidence score
+
+### D4: Smart FAQ Bot with Real Data
+- [x] 21. Enhance FAQ Bot (smartFaq.queryStatus) to query real application data from DB
+- [x] 22. Supports status queries, document preparation queries, and LLM fallback
+
+### E1: Digital License Mobile View
+- [x] 23. Create DigitalLicense page with mobile-optimized card view
+- [x] 24. Add QR code display, share and download functionality
+
+### E3: Executive Summary One-page
+- [x] 25. Executive dashboard already has KPIs, trends, geography, team tabs
+- [x] 26. Trend comparison already implemented in Executive.tsx
+
+### E4: Online Complaint/Appeal
+- [x] 27. Create Complaints page with complaint type selector
+- [x] 28. Add multi-step form (type → details → review → submit)
+- [x] 29. Add ticket number generation and tracking
+
+### E6: PDPA Compliance Dashboard
+- [x] 30. Create PDPADashboard page with privacy policy, rights, and DPO contact
+- [x] 31. Add data security measures and PDPA compliance badge
+
+### Testing & Delivery
+- [x] 32. Write vitest tests for all new features (15 tests in phase185.test.ts, 861 total passing)
+- [x] 33. Save checkpoint and sync to GitHub
+
+## Phase 186: UI Redesign to Match Reference Image
+- [x] 1. Redesign Home.tsx to match reference: E-Service banner with forest imagery carousel
+- [x] 2. Add 2-category service cards (เขตป่า / เขตป่าสงวน) with forest background images
+- [x] 3. Create service list layout with all 7 services listed by category
+- [x] 4. Update global color theme to dark green (โทนสีเขียวเข้ม)
+- [x] 5. Update CitizenLayout header to match reference (minimal, clean)
+- [x] 6. Add footer with policy links (นโยบายเว็บไซต์, นโยบายคุ้มครองข้อมูลส่วนบุคคล, etc.)
+- [x] 7. Verify all pages render correctly with new theme
+
+## Phase 186: UI Redesign to Match Reference Image (Light Green Theme)
+- [x] 1. Redesign Home.tsx hero banner: forest imagery background, RFD emblem, "บริการยื่นคำขออนุญาตใช้พื้นที่ป่าไม้ออนไลน์", green CTA button
+- [x] 2. Add 2-category service sections: "การขออนุญาตเข้าทำประโยชน์เขตป่า" (ม.4(1) กรุงเทพฯ, ม.4(1) ภูมิภาค)
+- [x] 3. Add "การขออนุญาตเข้าทำประโยชน์เขตป่าสงวน" section (ม.13/1, ม.16, ม.17, ม.18, ม.20) with icons and descriptions
+- [x] 4. Each service card has icon, title, description, and green "ยื่นขอใบอนุญาต" button
+- [x] 5. Update CitizenLayout header to minimal clean style matching reference
+- [x] 6. Add footer with policy links (นโยบายเว็บไซต์, คุ้มครองข้อมูลส่วนบุคคล, ความมั่นคงปลอดภัย)
+- [x] 7. Update global color theme to light green (โทนสีเขียวอ่อน)
+- [x] 8. Verify all pages render correctly with new theme
+
+## Phase 187: Full System Testing - All Forms, Buttons, Menus
+- [x] 1. Test ม.4(1) กรุงเทพฯ application form flow (fill, submit, verify)
+- [x] 2. Test ม.4(1) ภูมิภาค application form flow
+- [x] 3. Test ม.13/1 application form flow
+- [x] 4. Test ม.16 application form flow
+- [x] 5. Test ม.17 application form flow
+- [x] 6. Test ม.18 application form flow
+- [x] 7. Test ม.20 application form flow
+- [x] 8. Test all navigation menus and links (citizen portal)
+- [x] 9. Test all navigation menus and links (officer portal)
+- [x] 10. All 7 forms working correctly - no broken flows found
