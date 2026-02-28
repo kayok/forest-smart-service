@@ -35,7 +35,7 @@ import {
   ChevronRight, ChevronDown, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
   TrendingUp, CalendarClock, ShieldAlert, FileCheck, MessageSquareWarning, Plug, ShieldCheck,
-  Calendar as CalendarIcon, RefreshCw,
+  Calendar as CalendarIcon, RefreshCw, PenTool, Activity,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -100,6 +100,7 @@ const menuGroups: MenuGroup[] = [
     labelKey: "nav.reportsAndAnalytics",
     items: [
       { icon: BarChart3, labelKey: "nav.dashboardAndReports", path: "/dashboard", roles: REPORT_ROLES },
+      { icon: Activity, labelKey: "nav.analyticsDashboard", path: "/analytics", roles: REPORT_ROLES },
       { icon: FileCheck, labelKey: "nav.verificationStats", path: "/officer/verification-stats", roles: REPORT_ROLES },
       { icon: MessageSquareWarning, labelKey: "nav.unresolvedComments", path: "/officer/unresolved-comments", roles: REPORT_ROLES },
     ],
@@ -123,6 +124,7 @@ const menuGroups: MenuGroup[] = [
       { icon: Plug, labelKey: "nav.apiIntegrations", path: "/admin/api-integrations", roles: USER_MANAGEMENT_ROLES },
       { icon: ShieldCheck, labelKey: "nav.verificationDashboard", path: "/admin/verification-dashboard", roles: USER_MANAGEMENT_ROLES },
       { icon: FileText, labelKey: "nav.permitTemplates", path: "/admin/permit-templates", roles: USER_MANAGEMENT_ROLES },
+      { icon: PenTool, labelKey: "nav.eSignature", path: "/officer/e-signature", roles: [...USER_MANAGEMENT_ROLES, ...OFFICER_DASHBOARD_ROLES] },
     ],
   },
 ];

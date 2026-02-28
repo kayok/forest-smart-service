@@ -239,6 +239,13 @@
       "when": 1772274424449,
       "tag": "0033_known_havok",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "5",
+      "when": 1772275879185,
+      "tag": "0034_damp_vance_astro",
+      "breakpoints": true
     }
   ]
 }

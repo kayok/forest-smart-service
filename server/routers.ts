@@ -93,6 +93,8 @@ import {
   recordPdpaConsent, getUserConsentStatus, getUserConsentHistory, revokePdpaConsent,
   getPermitConditionTemplates, getDefaultPermitConditionTemplate, getPermitConditionTemplateById,
   createPermitConditionTemplate, updatePermitConditionTemplate, deletePermitConditionTemplate,
+  getOfficerSignatures, getDefaultOfficerSignature, createOfficerSignature, deleteOfficerSignature, setDefaultOfficerSignature,
+  getAvgProcessingTimeByService, getWeeklyApplicationTrend, getHourlyDistribution, getApprovalRateByMonth, getStatusTransitionTime, getTopProvincesDetailed,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -5134,6 +5136,76 @@ export const appRouter = router({
         resourceId: input.id.toString(),
       });
       return result;
+    }),
+  }),
+
+  // ─── E-Signature Router ───
+  eSignature: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      return getOfficerSignatures(ctx.user.id);
+    }),
+    getDefault: protectedProcedure.query(async ({ ctx }) => {
+      return getDefaultOfficerSignature(ctx.user.id);
+    }),
+    create: protectedProcedure.input(z.object({
+      signatureData: z.string().min(1),
+      signatureType: z.enum(["draw", "upload"]),
+      isDefault: z.boolean().default(true),
+    })).mutation(async ({ ctx, input }) => {
+      // Upload signature image to S3
+      const buffer = Buffer.from(input.signatureData.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+      const fileKey = `signatures/${ctx.user.id}/${Date.now()}-${nanoid(8)}.png`;
+      const { url } = await storagePut(fileKey, buffer, 'image/png');
+      const result = await createOfficerSignature({
+        userId: ctx.user.id,
+        signatureUrl: url,
+        signatureType: input.signatureType,
+        isDefault: input.isDefault,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "create_signature", resource: "officer_signature",
+        resourceId: result.id.toString(),
+        details: { signatureType: input.signatureType },
+      });
+      return { ...result, signatureUrl: url };
+    }),
+    setDefault: protectedProcedure.input(z.object({
+      id: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      return setDefaultOfficerSignature(input.id, ctx.user.id);
+    }),
+    delete: protectedProcedure.input(z.object({
+      id: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      const result = await deleteOfficerSignature(input.id, ctx.user.id);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "delete_signature", resource: "officer_signature",
+        resourceId: input.id.toString(),
+      });
+      return result;
+    }),
+  }),
+  // ─── Advanced Analytics ───
+  analytics: router({
+    processingTime: protectedProcedure.query(async () => {
+      return getAvgProcessingTimeByService();
+    }),
+    weeklyTrend: protectedProcedure.query(async () => {
+      return getWeeklyApplicationTrend();
+    }),
+    hourlyDistribution: protectedProcedure.query(async () => {
+      return getHourlyDistribution();
+    }),
+    approvalRateByMonth: protectedProcedure.query(async () => {
+      return getApprovalRateByMonth();
+    }),
+    statusTransition: protectedProcedure.query(async () => {
+      return getStatusTransitionTime();
+    }),
+    topProvinces: protectedProcedure.query(async () => {
+      return getTopProvincesDetailed();
     }),
   }),
 });

@@ -19,6 +19,7 @@ const translations: TranslationMap = {
   "nav.notifications": { th: "การแจ้งเตือน", en: "Notifications" },
   "nav.dashboard": { th: "แดชบอร์ด", en: "Dashboard" },
   "nav.dashboardAndReports": { th: "แดชบอร์ดและรายงาน", en: "Dashboard & Reports" },
+  "nav.analyticsDashboard": { th: "แดชบอร์ดวิเคราะห์", en: "Analytics Dashboard" },
   "nav.officerPanel": { th: "ระบบเจ้าหน้าที่", en: "Officer Panel" },
   "nav.pendingReview": { th: "รอพิจารณา", en: "Pending Review" },
   "nav.allApplications": { th: "คำขอทั้งหมด", en: "All Applications" },
@@ -32,6 +33,7 @@ const translations: TranslationMap = {
   "nav.apiIntegrations": { th: "เชื่อมต่อระบบภายนอก", en: "API Integrations" },
   "nav.verificationDashboard": { th: "แดชบอร์ดการตรวจสอบ", en: "Verification Dashboard" },
   "nav.permitTemplates": { th: "แม่แบบเงื่อนไขใบอนุญาต", en: "Permit Condition Templates" },
+  "nav.eSignature": { th: "ลายเซ็นดิจิทัล", en: "E-Signature" },
   "nav.settings": { th: "ตั้งค่าระบบ", en: "System Settings" },
   "nav.reports": { th: "รายงาน", en: "Reports" },
   "nav.citizenPortal": { th: "ระบบประชาชน", en: "Citizen Portal" },
@@ -348,6 +350,106 @@ const translations: TranslationMap = {
   "timeline.rejected": { th: "ปฏิเสธ", en: "Rejected" },
   "timeline.underReview": { th: "กำลังพิจารณา", en: "Under Review" },
   "timeline.by": { th: "โดย", en: "by" },
+
+  // E-Signature
+  "esign.title": { th: "ลายเซ็นดิจิทัล", en: "E-Signature" },
+  "esign.subtitle": { th: "จัดการลายเซ็นดิจิทัลสำหรับการลงนามในเอกสาร", en: "Manage digital signatures for document signing" },
+  "esign.draw": { th: "วาดลายเซ็น", en: "Draw Signature" },
+  "esign.upload": { th: "อัปโหลดลายเซ็น", en: "Upload Signature" },
+  "esign.clear": { th: "ล้าง", en: "Clear" },
+  "esign.save": { th: "บันทึกลายเซ็น", en: "Save Signature" },
+  "esign.preview": { th: "ตัวอย่างลายเซ็น", en: "Signature Preview" },
+  "esign.current": { th: "ลายเซ็นปัจจุบัน", en: "Current Signature" },
+  "esign.noSignature": { th: "ยังไม่มีลายเซ็น", en: "No signature yet" },
+  "esign.active": { th: "ใช้งานอยู่", en: "Active" },
+  "esign.setDefault": { th: "ตั้งเป็นค่าเริ่มต้น", en: "Set as Default" },
+  "esign.delete": { th: "ลบลายเซ็น", en: "Delete Signature" },
+  "esign.signedBy": { th: "ลงนามโดย", en: "Signed by" },
+  "esign.signedAt": { th: "ลงนามเมื่อ", en: "Signed at" },
+
+  // Analytics Dashboard
+  "analytics.title": { th: "สถิติเชิงลึก", en: "Analytics Dashboard" },
+  "analytics.subtitle": { th: "วิเคราะห์ข้อมูลเชิงลึกแบบครบวงจร", en: "Comprehensive data analytics" },
+  "analytics.monthlyApplications": { th: "คำขอรายเดือน", en: "Monthly Applications" },
+  "analytics.avgProcessingTime": { th: "เวลาเฉลี่ยในการพิจารณา", en: "Avg. Processing Time" },
+  "analytics.approvalRate": { th: "อัตราการอนุมัติ", en: "Approval Rate" },
+  "analytics.rejectionRate": { th: "อัตราการปฏิเสธ", en: "Rejection Rate" },
+  "analytics.byServiceType": { th: "ตามประเภทบริการ", en: "By Service Type" },
+  "analytics.byProvince": { th: "ตามจังหวัด", en: "By Province" },
+  "analytics.byMonth": { th: "รายเดือน", en: "Monthly" },
+  "analytics.trend": { th: "แนวโน้ม", en: "Trend" },
+  "analytics.days": { th: "วัน", en: "days" },
+  "analytics.applications": { th: "คำขอ", en: "applications" },
+  "analytics.topProvinces": { th: "จังหวัดที่มีคำขอมากที่สุด", en: "Top Provinces" },
+  "analytics.processingTimeTrend": { th: "แนวโน้มเวลาพิจารณา", en: "Processing Time Trend" },
+  "analytics.statusDistribution": { th: "การกระจายตามสถานะ", en: "Status Distribution" },
+  "analytics.revenueByMonth": { th: "รายได้รายเดือน", en: "Monthly Revenue" },
+  "analytics.period": { th: "ช่วงเวลา", en: "Period" },
+  "analytics.last30days": { th: "30 วันล่าสุด", en: "Last 30 Days" },
+  "analytics.last90days": { th: "90 วันล่าสุด", en: "Last 90 Days" },
+  "analytics.last6months": { th: "6 เดือนล่าสุด", en: "Last 6 Months" },
+  "analytics.lastYear": { th: "1 ปีล่าสุด", en: "Last Year" },
+  "analytics.allTime": { th: "ทั้งหมด", en: "All Time" },
+
+  // Permit Renewal
+  "renewal.title": { th: "ต่ออายุใบอนุญาต", en: "Permit Renewal" },
+  "renewal.subtitle": { th: "ยื่นคำขอต่ออายุใบอนุญาตที่ใกล้หมดอายุ", en: "Submit renewal requests for expiring permits" },
+  "renewal.request": { th: "ยื่นคำขอต่ออายุ", en: "Request Renewal" },
+  "renewal.expiresIn": { th: "หมดอายุใน", en: "Expires in" },
+  "renewal.expired": { th: "หมดอายุแล้ว", en: "Expired" },
+  "renewal.pending": { th: "รอพิจารณา", en: "Pending" },
+  "renewal.approved": { th: "อนุมัติแล้ว", en: "Approved" },
+  "renewal.rejected": { th: "ปฏิเสธ", en: "Rejected" },
+
+  // Inspection
+  "inspection.title": { th: "นัดตรวจพื้นที่", en: "Site Inspection" },
+  "inspection.schedule": { th: "นัดหมายตรวจ", en: "Schedule Inspection" },
+  "inspection.inspector": { th: "ผู้ตรวจ", en: "Inspector" },
+  "inspection.result": { th: "ผลการตรวจ", en: "Inspection Result" },
+  "inspection.pass": { th: "ผ่าน", en: "Passed" },
+  "inspection.fail": { th: "ไม่ผ่าน", en: "Failed" },
+
+  // PDPA
+  "pdpa.title": { th: "ความยินยอมข้อมูลส่วนบุคคล", en: "Personal Data Consent" },
+  "pdpa.accept": { th: "ยินยอม", en: "Accept" },
+  "pdpa.decline": { th: "ไม่ยินยอม", en: "Decline" },
+  "pdpa.readMore": { th: "อ่านเพิ่มเติม", en: "Read More" },
+  "pdpa.privacyPolicy": { th: "นโยบายคุ้มครองข้อมูลส่วนบุคคล", en: "Privacy Policy" },
+  "pdpa.termsOfService": { th: "ข้อกำหนดการใช้บริการ", en: "Terms of Service" },
+
+  // Permit Document
+  "permit.title": { th: "หนังสืออนุญาต", en: "Permit Document" },
+  "permit.preview": { th: "ตัวอย่างใบอนุญาต", en: "Permit Preview" },
+  "permit.print": { th: "พิมพ์ใบอนุญาต", en: "Print Permit" },
+  "permit.copy": { th: "สำเนา", en: "Copy" },
+  "permit.original": { th: "ต้นฉบับ", en: "Original" },
+  "permit.conditions": { th: "เงื่อนไข", en: "Conditions" },
+  "permit.issuer": { th: "ผู้อนุมัติ", en: "Approver" },
+  "permit.recipient": { th: "ผู้ได้รับอนุมัติ", en: "Permit Holder" },
+  "permit.zoomIn": { th: "ขยาย", en: "Zoom In" },
+  "permit.zoomOut": { th: "ย่อ", en: "Zoom Out" },
+  "permit.fullPage": { th: "เต็มหน้า", en: "Full Page" },
+
+  // Bulk Export
+  "bulk.export": { th: "ส่งออกทั้งหมด", en: "Export All" },
+  "bulk.selected": { th: "เลือกแล้ว", en: "Selected" },
+  "bulk.selectAll": { th: "เลือกทั้งหมด", en: "Select All" },
+  "bulk.deselectAll": { th: "ยกเลิกทั้งหมด", en: "Deselect All" },
+
+  // Permission Matrix
+  "permission.title": { th: "ตารางสิทธิ์การเข้าถึง", en: "Permission Matrix" },
+  "permission.subtitle": { th: "กำหนดสิทธิ์การเข้าถึงตามบทบาท", en: "Define access permissions by role" },
+  "permission.module": { th: "โมดูล", en: "Module" },
+  "permission.read": { th: "อ่าน", en: "Read" },
+  "permission.write": { th: "เขียน", en: "Write" },
+
+  // Recurring Inspections
+  "recurring.title": { th: "นัดตรวจซ้ำ", en: "Recurring Inspections" },
+  "recurring.subtitle": { th: "จัดการตารางนัดตรวจพื้นที่ซ้ำ", en: "Manage recurring inspection schedules" },
+  "recurring.frequency": { th: "ความถี่", en: "Frequency" },
+  "recurring.monthly": { th: "รายเดือน", en: "Monthly" },
+  "recurring.quarterly": { th: "รายไตรมาส", en: "Quarterly" },
+  "recurring.yearly": { th: "รายปี", en: "Yearly" },
 };
 
 type I18nContextType = {

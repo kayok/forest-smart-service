@@ -8,12 +8,13 @@ import {
   faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
   documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments, permissionTemplates,
   apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
-  recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents, permitConditionTemplates,
+  recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents, permitConditionTemplates, officerSignatures,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
   type InsertApiIntegration, type InsertThaIDVerification,
   type InsertExternalVerification, type InsertVerificationGate,
+  type InsertOfficerSignature,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -4392,4 +4393,156 @@ export async function deletePermitConditionTemplate(id: number) {
   const db = await getDb(); if (!db) throw new Error("Database not available");
   await db.update(permitConditionTemplates).set({ isActive: false }).where(eq(permitConditionTemplates.id, id));
   return { success: true };
+}
+
+// ─── Officer E-Signatures ───
+export async function getOfficerSignatures(userId: number) {
+  const dbInstance = await getDb();
+  if (!dbInstance) return [];
+  return dbInstance.select().from(officerSignatures)
+    .where(and(eq(officerSignatures.userId, userId), eq(officerSignatures.isActive, true)))
+    .orderBy(desc(officerSignatures.createdAt));
+}
+
+export async function getDefaultOfficerSignature(userId: number) {
+  const dbInstance = await getDb();
+  if (!dbInstance) return null;
+  const [sig] = await dbInstance.select().from(officerSignatures)
+    .where(and(
+      eq(officerSignatures.userId, userId),
+      eq(officerSignatures.isDefault, true),
+      eq(officerSignatures.isActive, true),
+    ))
+    .limit(1);
+  return sig || null;
+}
+
+export async function createOfficerSignature(data: InsertOfficerSignature) {
+  const dbInstance = await getDb();
+  if (!dbInstance) throw new Error("DB not available");
+  // If setting as default, unset other defaults first
+  if (data.isDefault) {
+    await dbInstance.update(officerSignatures)
+      .set({ isDefault: false })
+      .where(eq(officerSignatures.userId, data.userId));
+  }
+  const [result] = await dbInstance.insert(officerSignatures).values(data).$returningId();
+  return { id: result.id };
+}
+
+export async function deleteOfficerSignature(id: number, userId: number) {
+  const dbInstance = await getDb();
+  if (!dbInstance) throw new Error("DB not available");
+  await dbInstance.update(officerSignatures)
+    .set({ isActive: false })
+    .where(and(eq(officerSignatures.id, id), eq(officerSignatures.userId, userId)));
+  return { success: true };
+}
+
+export async function setDefaultOfficerSignature(id: number, userId: number) {
+  const dbInstance = await getDb();
+  if (!dbInstance) throw new Error("DB not available");
+  await dbInstance.update(officerSignatures)
+    .set({ isDefault: false })
+    .where(eq(officerSignatures.userId, userId));
+  await dbInstance.update(officerSignatures)
+    .set({ isDefault: true })
+    .where(and(eq(officerSignatures.id, id), eq(officerSignatures.userId, userId)));
+  return { success: true };
+}
+
+
+// ─── Advanced Analytics Helpers ───
+export async function getAvgProcessingTimeByService() {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT serviceType, 
+     ROUND(AVG(DATEDIFF(updatedAt, createdAt)), 1) as avgDays,
+     MIN(DATEDIFF(updatedAt, createdAt)) as minDays,
+     MAX(DATEDIFF(updatedAt, createdAt)) as maxDays,
+     COUNT(*) as count
+     FROM applications 
+     WHERE status IN ('permit_issued','payment_completed','rejected')
+     GROUP BY serviceType ORDER BY avgDays DESC`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { serviceType: string; avgDays: number; minDays: number; maxDays: number; count: number }[];
+}
+
+export async function getWeeklyApplicationTrend() {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%u') as week,
+     YEARWEEK(createdAt) as weekNum,
+     MIN(DATE(createdAt)) as weekStart,
+     COUNT(*) as count
+     FROM applications
+     WHERE createdAt >= DATE_SUB(NOW(), INTERVAL 12 WEEK)
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%u'), YEARWEEK(createdAt)
+     ORDER BY weekNum`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { week: string; weekNum: number; weekStart: string; count: number }[];
+}
+
+export async function getHourlyDistribution() {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT HOUR(createdAt) as hour, COUNT(*) as count
+     FROM applications
+     GROUP BY HOUR(createdAt)
+     ORDER BY hour`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { hour: number; count: number }[];
+}
+
+export async function getApprovalRateByMonth() {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m') as month,
+     COUNT(*) as total,
+     SUM(CASE WHEN status IN ('permit_issued','payment_completed','committee_approved','governor_approved','officer_approved') THEN 1 ELSE 0 END) as approved,
+     SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+     ROUND(SUM(CASE WHEN status IN ('permit_issued','payment_completed','committee_approved','governor_approved','officer_approved') THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0), 1) as approvalRate
+     FROM applications
+     WHERE createdAt >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m')
+     ORDER BY month`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { month: string; total: number; approved: number; rejected: number; approvalRate: number }[];
+}
+
+export async function getStatusTransitionTime() {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT status,
+     COUNT(*) as count,
+     ROUND(AVG(DATEDIFF(updatedAt, createdAt)), 1) as avgDaysInStatus
+     FROM applications
+     WHERE status NOT IN ('draft')
+     GROUP BY status
+     ORDER BY count DESC`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { status: string; count: number; avgDaysInStatus: number }[];
+}
+
+export async function getTopProvincesDetailed() {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.execute(sql.raw(
+    `SELECT locationProvince as province,
+     COUNT(*) as total,
+     SUM(CASE WHEN status IN ('permit_issued','payment_completed') THEN 1 ELSE 0 END) as approved,
+     SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+     SUM(CASE WHEN status IN ('submitted','under_review','governor_review','committee_review') THEN 1 ELSE 0 END) as pending
+     FROM applications
+     WHERE locationProvince IS NOT NULL AND locationProvince != ''
+     GROUP BY locationProvince
+     ORDER BY total DESC
+     LIMIT 15`
+  ));
+  return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { province: string; total: number; approved: number; rejected: number; pending: number }[];
 }

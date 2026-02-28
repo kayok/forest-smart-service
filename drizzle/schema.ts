@@ -850,3 +850,17 @@ export const permitConditionTemplates = mysqlTable("permit_condition_templates",
 });
 export type PermitConditionTemplateType = typeof permitConditionTemplates.$inferSelect;
 export type InsertPermitConditionTemplate = typeof permitConditionTemplates.$inferInsert;
+
+// ─── Officer E-Signatures ───
+export const officerSignatures = mysqlTable("officer_signatures", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  signatureUrl: text("signatureUrl").notNull(),
+  signatureType: mysqlEnum("signatureType", ["draw", "upload"]).notNull(),
+  isDefault: boolean("isDefault").default(true).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type OfficerSignatureType = typeof officerSignatures.$inferSelect;
+export type InsertOfficerSignature = typeof officerSignatures.$inferInsert;

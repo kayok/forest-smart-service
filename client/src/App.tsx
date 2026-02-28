@@ -64,6 +64,8 @@ import InspectionMapView from "./pages/InspectionMapView";
 import InspectionAnalytics from "./pages/InspectionAnalytics";
 import PermitRenewal from "./pages/PermitRenewal";
 import PermitConditionTemplates from "./pages/PermitConditionTemplates";
+import ESignatureManagement from "./pages/ESignatureManagement";
+import AnalyticsDashboard from "./pages/AnalyticsDashboard";
 import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -155,6 +157,7 @@ function Router() {
       <Route path={"/inspections/analytics"}>{() => <OfficerRoute component={InspectionAnalytics} />}</Route>
       <Route path={"/permits/renewal"}>{() => <OfficerRoute component={PermitRenewal} />}</Route>
       <Route path={"/officer/permit-templates"}>{() => <OfficerRoute component={PermitConditionTemplates} />}</Route>
+      <Route path={"/officer/e-signature"}>{() => <OfficerRoute component={ESignatureManagement} />}</Route>
       <Route path={"/officer/chat/:conversationKey"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/chat"}>{() => <OfficerRoute component={ChatPage} />}</Route>
       <Route path={"/officer/announcements"}>{() => <OfficerRoute component={Announcements} />}</Route>
@@ -167,6 +170,7 @@ function Router() {
       <Route path={"/officer/verification-stats"}>{() => <OfficerRoute component={VerificationStatsDashboard} />}</Route>
       <Route path={"/officer/unresolved-comments"}>{() => <OfficerRoute component={UnresolvedComments} />}</Route>
       <Route path={"/officer/legal-check-stats"}>{() => <OfficerRoute component={LegalCheckStatsReport} />}</Route>
+      <Route path={"/analytics"}>{() => <OfficerRoute component={AnalyticsDashboard} />}</Route>
 
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
