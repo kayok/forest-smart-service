@@ -1980,3 +1980,25 @@
 - [x] 19. Write vitest tests for all 3 features (74 tests passing)
 - [x] 20. Full test suite passed (1,277 tests in 55 files)
 - [x] 21. Sync to GitHub
+
+## Phase 199: Conflict Detection & Heatmap Layer
+
+### Feature 1: Conflict Detection
+- [x] 1. Create DB helper to check inspector availability conflicts
+- [x] 2. Create DB helper for bulk conflict checking
+- [x] 3. Add tRPC conflictCheck router (check, bulkCheck, calendarConflicts)
+- [x] 4. Integrate conflict indicators in calendar view
+- [x] 5. Conflict alert panel with severity levels (warning/error)
+- [x] 6. Show conflict warnings in MonthView/WeekView (amber/red backgrounds + icons)
+- [x] 7. Conflict legend in sidebar + tooltip on hover
+
+### Feature 2: Heatmap Layer
+- [x] 8. Add heatmap toggle button (orange Flame icon)
+- [x] 9. Implement HeatmapLayer with green-to-red gradient + weighted data
+- [x] 10. Add radius/opacity slider controls in settings panel
+- [x] 11. Toggle hides markers when heatmap active, shows on deactivate
+
+### Testing & Delivery
+- [x] 12. Write vitest tests (46 tests passing)
+- [x] 13. Full test suite passed (1,323 tests in 56 files)
+- [x] 14. Sync to GitHub

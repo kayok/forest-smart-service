@@ -7,9 +7,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { Slider } from "@/components/ui/slider";
 import {
   Map as MapIcon, Filter, List, MapPin, Calendar, User, Navigation,
-  ChevronLeft, ChevronRight, Eye, X,
+  ChevronLeft, ChevronRight, Eye, X, Flame, Layers,
 } from "lucide-react";
 
 const STATUS_COLORS: Record<string, { marker: string; label: string; bg: string }> = {
@@ -26,6 +27,7 @@ export default function InspectionMapView() {
   const markersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const infoWindowRef = useRef<google.maps.InfoWindow | null>(null);
   const directionsRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
+  const heatmapLayerRef = useRef<google.maps.visualization.HeatmapLayer | null>(null);
 
   const [dateRange, setDateRange] = useState(() => {
     const start = new Date();
@@ -39,6 +41,9 @@ export default function InspectionMapView() {
   const [showList, setShowList] = useState(true);
   const [selectedInspection, setSelectedInspection] = useState<any>(null);
   const [showRoute, setShowRoute] = useState(false);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [heatmapRadius, setHeatmapRadius] = useState(30);
+  const [heatmapOpacity, setHeatmapOpacity] = useState(0.7);
 
   const { data: inspections = [] } = trpc.inspection.calendar.useQuery({
     startDate: dateRange.start,
@@ -67,6 +72,57 @@ export default function InspectionMapView() {
       directionsRendererRef.current = null;
     }
     setShowRoute(false);
+  }, []);
+
+  // Heatmap layer management
+  const updateHeatmap = useCallback(() => {
+    if (!mapRef.current || !window.google) return;
+    // Remove existing heatmap
+    if (heatmapLayerRef.current) {
+      heatmapLayerRef.current.setMap(null);
+      heatmapLayerRef.current = null;
+    }
+    if (!showHeatmap) return;
+
+    const heatmapData = filteredInspections.map((i: any) => ({
+      location: new google.maps.LatLng(i.locationLat!, i.locationLng!),
+      weight: i.status === "completed" ? 1 : i.status === "in_progress" ? 2 : 1.5,
+    }));
+
+    heatmapLayerRef.current = new google.maps.visualization.HeatmapLayer({
+      data: heatmapData,
+      map: mapRef.current,
+      radius: heatmapRadius,
+      opacity: heatmapOpacity,
+      gradient: [
+        "rgba(0, 255, 0, 0)",
+        "rgba(0, 255, 0, 1)",
+        "rgba(128, 255, 0, 1)",
+        "rgba(255, 255, 0, 1)",
+        "rgba(255, 200, 0, 1)",
+        "rgba(255, 128, 0, 1)",
+        "rgba(255, 0, 0, 1)",
+      ],
+    });
+  }, [filteredInspections, showHeatmap, heatmapRadius, heatmapOpacity]);
+
+  useEffect(() => {
+    updateHeatmap();
+  }, [updateHeatmap]);
+
+  // Toggle heatmap - hide markers when heatmap is shown
+  const toggleHeatmap = useCallback(() => {
+    setShowHeatmap(prev => {
+      const next = !prev;
+      if (next) {
+        // Hide markers when heatmap is on
+        markersRef.current.forEach(m => m.map = null);
+      } else {
+        // Show markers when heatmap is off
+        markersRef.current.forEach(m => m.map = mapRef.current);
+      }
+      return next;
+    });
   }, []);
 
   const createMarkerContent = (status: string, isSelected: boolean) => {
@@ -144,7 +200,8 @@ export default function InspectionMapView() {
   const handleMapReady = useCallback((map: google.maps.Map) => {
     mapRef.current = map;
     updateMarkers();
-  }, [updateMarkers]);
+    if (showHeatmap) updateHeatmap();
+  }, [updateMarkers, showHeatmap, updateHeatmap]);
 
   const focusInspection = (insp: any) => {
     setSelectedInspection(insp);
@@ -225,6 +282,10 @@ export default function InspectionMapView() {
           <Button variant={showList ? "default" : "outline"} size="sm" onClick={() => setShowList(!showList)}>
             <List className="h-4 w-4 mr-1" /> รายการ
           </Button>
+          <Button variant={showHeatmap ? "default" : "outline"} size="sm" onClick={toggleHeatmap}
+            className={showHeatmap ? "bg-orange-500 hover:bg-orange-600" : ""}>
+            <Flame className="h-4 w-4 mr-1" /> Heatmap
+          </Button>
           <Button variant="outline" size="sm" onClick={planRoute} disabled={withLocationCount < 2}>
             <Navigation className="h-4 w-4 mr-1" /> วางแผนเส้นทาง
           </Button>
@@ -274,7 +335,7 @@ export default function InspectionMapView() {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {Object.entries(STATUS_COLORS).map(([key, cfg]) => (
           <div key={key} className="flex items-center gap-1.5 text-xs">
             <svg width="12" height="12" viewBox="0 0 24 24" fill={cfg.marker}><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
@@ -282,6 +343,57 @@ export default function InspectionMapView() {
           </div>
         ))}
       </div>
+
+      {/* Heatmap Controls */}
+      {showHeatmap && (
+        <Card className="border-orange-200 bg-orange-50 dark:bg-orange-950/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Flame className="h-4 w-4 text-orange-500" />
+              <span className="text-sm font-medium">ตั้งค่า Heatmap</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">รัศมี (Radius): {heatmapRadius}px</label>
+                <Slider
+                  value={[heatmapRadius]}
+                  onValueChange={([v]) => setHeatmapRadius(v)}
+                  min={10}
+                  max={80}
+                  step={5}
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">ความโปร่งใส (Opacity): {(heatmapOpacity * 100).toFixed(0)}%</label>
+                <Slider
+                  value={[heatmapOpacity]}
+                  onValueChange={([v]) => setHeatmapOpacity(v)}
+                  min={0.1}
+                  max={1}
+                  step={0.1}
+                  className="w-full"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-4 mt-3">
+              <div className="flex items-center gap-1 text-xs">
+                <div className="w-3 h-3 rounded-full bg-green-500" />
+                <span>น้อย</span>
+              </div>
+              <div className="flex items-center gap-1 text-xs">
+                <div className="w-3 h-3 rounded-full bg-yellow-500" />
+                <span>ปานกลาง</span>
+              </div>
+              <div className="flex items-center gap-1 text-xs">
+                <div className="w-3 h-3 rounded-full bg-red-500" />
+                <span>หนาแน่น</span>
+              </div>
+              <span className="text-xs text-muted-foreground ml-auto">แสดงความหนาแน่นของจุดตรวจพื้นที่</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Map + List */}
       <div className="flex gap-4">

@@ -1,4 +1,4 @@
-import { eq, desc, asc, and, sql, count, like, or, inArray, gte, lte, lt, isNotNull } from "drizzle-orm";
+import { eq, desc, asc, and, sql, count, like, or, inArray, gte, lte, lt, isNotNull, ne, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, applications, applicationWorkflow, applicationDocuments,
@@ -3849,6 +3849,92 @@ export async function bulkSetInspectorAvailability(entries: Array<{
   for (const entry of entries) {
     const id = await setInspectorAvailability(entry);
     if (id) results.push(id);
+  }
+  return results;
+}
+
+// ─── Conflict Detection ───
+export async function checkInspectorConflicts(inspectorId: number, date: Date, excludeInspectionId?: number) {
+  const db = await getDb(); if (!db) return { availability: null, inspections: [], hasConflict: false, conflicts: [] };
+
+  // 1. Check availability status
+  const dateStart = new Date(date);
+  dateStart.setHours(0, 0, 0, 0);
+  const dateEnd = new Date(date);
+  dateEnd.setHours(23, 59, 59, 999);
+
+  const availRecords = await db.select().from(inspectorAvailability)
+    .where(and(
+      eq(inspectorAvailability.inspectorId, inspectorId),
+      gte(inspectorAvailability.date, dateStart),
+      lte(inspectorAvailability.date, dateEnd),
+    )).limit(1);
+
+  const availability = availRecords[0] || null;
+
+  // 2. Check existing inspections on same day
+  const existingInspections = await db.select().from(siteInspections)
+    .where(and(
+      eq(siteInspections.inspectorId, inspectorId),
+      gte(siteInspections.scheduledDate, dateStart),
+      lte(siteInspections.scheduledDate, dateEnd),
+      ne(siteInspections.status, "cancelled" as any),
+      ...(excludeInspectionId ? [ne(siteInspections.id, excludeInspectionId)] : []),
+    ));
+
+  const conflicts: Array<{ type: string; severity: "error" | "warning"; message: string; details?: any }> = [];
+
+  // Availability conflict
+  if (availability && ["busy", "leave", "training"].includes(availability.status)) {
+    const statusLabels: Record<string, string> = {
+      busy: "ไม่ว่าง", leave: "ลา", training: "อบรม",
+    };
+    conflicts.push({
+      type: "availability",
+      severity: availability.status === "leave" ? "error" : "warning",
+      message: `เจ้าหน้าที่มีสถานะ "${statusLabels[availability.status] || availability.status}" ในวันนี้`,
+      details: { status: availability.status, notes: availability.notes },
+    });
+  }
+
+  // Workload conflict (3+ inspections on same day)
+  if (existingInspections.length >= 3) {
+    conflicts.push({
+      type: "workload",
+      severity: "warning",
+      message: `เจ้าหน้าที่มีนัดตรวจ ${existingInspections.length} รายการในวันนี้แล้ว`,
+      details: { count: existingInspections.length },
+    });
+  }
+
+  // Field work conflict
+  if (availability && availability.status === "field_work") {
+    conflicts.push({
+      type: "field_work",
+      severity: "warning",
+      message: "เจ้าหน้าที่มีกำหนดลงพื้นที่อื่นในวันนี้",
+      details: { notes: availability.notes },
+    });
+  }
+
+  return {
+    availability,
+    inspections: existingInspections,
+    hasConflict: conflicts.length > 0,
+    conflicts,
+  };
+}
+
+export async function checkBulkInspectorConflicts(entries: Array<{ inspectorId: number; date: Date; inspectionId?: number }>) {
+  const results: Array<{ inspectorId: number; date: Date; hasConflict: boolean; conflicts: any[] }> = [];
+  for (const entry of entries) {
+    const result = await checkInspectorConflicts(entry.inspectorId, entry.date, entry.inspectionId);
+    results.push({
+      inspectorId: entry.inspectorId,
+      date: entry.date,
+      hasConflict: result.hasConflict,
+      conflicts: result.conflicts,
+    });
   }
   return results;
 }

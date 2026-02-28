@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import {
   ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, MapPin,
   User, FileText, Eye, LayoutGrid, List, BarChart3, Plus, GripVertical, ArrowRight,
+  AlertTriangle, ShieldAlert,
 } from "lucide-react";
 
 type ViewMode = "month" | "week" | "day";
@@ -136,6 +137,23 @@ export default function InspectionCalendar() {
     endDate: dateRange.end,
   });
 
+  // Conflict detection
+  const { data: conflictData } = trpc.conflictCheck.calendarConflicts.useQuery({
+    startDate: dateRange.start,
+    endDate: dateRange.end,
+  });
+
+  const conflictsByDate = useMemo(() => {
+    const map = new Map<string, Array<{ inspectionId: number; type: string; severity: string; message: string }>>();
+    if (!conflictData?.conflicts) return map;
+    for (const c of conflictData.conflicts) {
+      const key = formatDateKey(new Date(c.date));
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(c);
+    }
+    return map;
+  }, [conflictData]);
+
   const rescheduleMutation = trpc.inspection.reschedule.useMutation({
     onSuccess: () => {
       toast.success(isTh ? "เลื่อนนัดสำเร็จ — เปลี่ยนวันนัดหมายเรียบร้อยแล้ว" : "Rescheduled Successfully — Inspection date has been updated");
@@ -200,6 +218,7 @@ export default function InspectionCalendar() {
   const scheduledCount = inspections.filter(i => i.status === "scheduled" || i.status === "confirmed").length;
   const completedCount = inspections.filter(i => i.status === "completed").length;
   const cancelledCount = inspections.filter(i => i.status === "cancelled").length;
+  const conflictCount = conflictData?.totalConflicts || 0;
 
   // Quick-Create handler
   const handleQuickCreate = useCallback((date: Date) => {
@@ -288,7 +307,7 @@ export default function InspectionCalendar() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-foreground">{totalInspections}</div>
@@ -311,6 +330,15 @@ export default function InspectionCalendar() {
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-red-500">{cancelledCount}</div>
             <div className="text-xs text-muted-foreground">{isTh ? "ยกเลิก" : "Cancelled"}</div>
+          </CardContent>
+        </Card>
+        <Card className={conflictCount > 0 ? "border-amber-400 bg-amber-50 dark:bg-amber-950/20" : ""}>
+          <CardContent className="p-4 text-center">
+            <div className="text-2xl font-bold text-amber-600 flex items-center justify-center gap-1">
+              {conflictCount > 0 && <AlertTriangle className="h-5 w-5" />}
+              {conflictCount}
+            </div>
+            <div className="text-xs text-muted-foreground">{isTh ? "ข้อขัดแย้ง" : "Conflicts"}</div>
           </CardContent>
         </Card>
       </div>
@@ -380,6 +408,7 @@ export default function InspectionCalendar() {
                 <MonthView
                   year={year} month={month} dayNames={dayNames}
                   inspectionsByDate={inspectionsByDate}
+                  conflictsByDate={conflictsByDate}
                   statusColors={STATUS_COLORS}
                   onSelectInspection={setSelectedInspection}
                   onSelectDate={(d) => { setCurrentDate(d); setViewMode("day"); }}
@@ -397,6 +426,7 @@ export default function InspectionCalendar() {
                 <WeekView
                   currentDate={currentDate} dayNames={dayNames}
                   inspectionsByDate={inspectionsByDate}
+                  conflictsByDate={conflictsByDate}
                   statusColors={STATUS_COLORS}
                   statusLabels={statusLabels}
                   isTh={isTh}
@@ -495,6 +525,14 @@ export default function InspectionCalendar() {
                   <Plus className="h-3 w-3" />
                   {isTh ? "คลิก + เพื่อสร้างนัดใหม่" : "Click + to create new"}
                 </p>
+                <p className="text-[10px] text-amber-600 flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3" />
+                  {isTh ? "ข้อขัดแย้งตาราง (เจ้าหน้าที่ลา/ไม่ว่าง)" : "Schedule conflict (leave/busy)"}
+                </p>
+                <p className="text-[10px] text-red-500 flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3" />
+                  {isTh ? "ข้อขัดแย้งร้ายแรง (เจ้าหน้าที่ลางาน)" : "Critical conflict (on leave)"}
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -533,6 +571,37 @@ export default function InspectionCalendar() {
             utils.inspection.inspectorWorkload.invalidate();
           }}
         />
+      )}
+
+      {/* Conflict Alert Panel */}
+      {conflictCount > 0 && (
+        <Card className="border-amber-400 bg-amber-50 dark:bg-amber-950/20">
+          <CardContent className="p-4">
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-medium text-amber-800 dark:text-amber-200">
+                  {isTh ? `พบข้อขัดแย้ง ${conflictCount} รายการ` : `${conflictCount} Conflict(s) Detected`}
+                </h3>
+                <div className="mt-2 space-y-1">
+                  {conflictData?.conflicts.slice(0, 5).map((c: any, i: number) => (
+                    <div key={i} className="flex items-center gap-2 text-sm">
+                      <AlertTriangle className={`h-3.5 w-3.5 flex-shrink-0 ${c.severity === "error" ? "text-red-500" : "text-amber-500"}`} />
+                      <span className="text-amber-900 dark:text-amber-100">
+                        <span className="font-medium">{c.applicationNumber}</span> — {c.message}
+                      </span>
+                    </div>
+                  ))}
+                  {(conflictData?.totalConflicts || 0) > 5 && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300 ml-5">
+                      {isTh ? `และอีก ${(conflictData?.totalConflicts || 0) - 5} รายการ...` : `and ${(conflictData?.totalConflicts || 0) - 5} more...`}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Reschedule Confirmation Dialog */}
@@ -807,11 +876,12 @@ function QuickCreateDialog({
 
 // ─── Month View ───
 function MonthView({
-  year, month, dayNames, inspectionsByDate, statusColors, onSelectInspection, onSelectDate,
+  year, month, dayNames, inspectionsByDate, conflictsByDate, statusColors, onSelectInspection, onSelectDate,
   onQuickCreate, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, dropTargetDate, draggedInspection, isTh,
 }: {
   year: number; month: number; dayNames: string[];
   inspectionsByDate: Map<string, any[]>;
+  conflictsByDate: Map<string, Array<{ inspectionId: number; type: string; severity: string; message: string }>>;
   statusColors: Record<string, string>;
   onSelectInspection: (i: any) => void;
   onSelectDate: (d: Date) => void;
@@ -851,8 +921,11 @@ function MonthView({
           if (day === null) return <div key={idx} className="border-r border-b bg-muted/30 min-h-[100px]" />;
           const dateKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
           const dayInspections = inspectionsByDate.get(dateKey) || [];
+          const dayConflicts = conflictsByDate.get(dateKey) || [];
           const isToday = dateKey === todayKey;
           const isDropTarget = dropTargetDate === dateKey;
+          const hasConflict = dayConflicts.length > 0;
+          const hasError = dayConflicts.some(c => c.severity === "error");
           const cellDate = new Date(year, month, day);
 
           return (
@@ -861,17 +934,25 @@ function MonthView({
               className={`border-r border-b min-h-[100px] p-1 transition-colors group relative
                 ${isToday ? "bg-emerald-50 dark:bg-emerald-950/20" : ""}
                 ${isDropTarget ? "bg-purple-100 dark:bg-purple-950/30 ring-2 ring-purple-400 ring-inset" : ""}
+                ${hasConflict && !isDropTarget ? (hasError ? "bg-red-50 dark:bg-red-950/10" : "bg-amber-50 dark:bg-amber-950/10") : ""}
               `}
               onDragOver={(e) => onDragOver(e, dateKey)}
               onDragLeave={onDragLeave}
               onDrop={(e) => onDrop(e, cellDate)}
             >
               <div className="flex items-center justify-between">
-                <div
-                  className={`text-xs font-medium cursor-pointer hover:underline ${isToday ? "bg-emerald-600 text-white w-6 h-6 rounded-full flex items-center justify-center" : "text-muted-foreground"}`}
-                  onClick={() => onSelectDate(cellDate)}
-                >
-                  {day}
+                <div className="flex items-center gap-0.5">
+                  <div
+                    className={`text-xs font-medium cursor-pointer hover:underline ${isToday ? "bg-emerald-600 text-white w-6 h-6 rounded-full flex items-center justify-center" : "text-muted-foreground"}`}
+                    onClick={() => onSelectDate(cellDate)}
+                  >
+                    {day}
+                  </div>
+                  {hasConflict && (
+                    <span title={dayConflicts.map(c => c.message).join("\n")} className="cursor-help">
+                      <AlertTriangle className={`h-3 w-3 ${hasError ? "text-red-500" : "text-amber-500"}`} />
+                    </span>
+                  )}
                 </div>
                 <button
                   className="opacity-0 group-hover:opacity-100 transition-opacity h-5 w-5 rounded-full bg-emerald-100 dark:bg-emerald-900 hover:bg-emerald-200 dark:hover:bg-emerald-800 flex items-center justify-center"
@@ -920,11 +1001,12 @@ function MonthView({
 
 // ─── Week View ───
 function WeekView({
-  currentDate, dayNames, inspectionsByDate, statusColors, statusLabels, isTh, onSelectInspection,
+  currentDate, dayNames, inspectionsByDate, conflictsByDate, statusColors, statusLabels, isTh, onSelectInspection,
   onQuickCreate, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, dropTargetDate, draggedInspection,
 }: {
   currentDate: Date; dayNames: string[];
   inspectionsByDate: Map<string, any[]>;
+  conflictsByDate: Map<string, Array<{ inspectionId: number; type: string; severity: string; message: string }>>;
   statusColors: Record<string, string>;
   statusLabels: Record<string, string>;
   isTh: boolean;
@@ -946,8 +1028,11 @@ function WeekView({
       {weekDates.map((date, idx) => {
         const dateKey = formatDateKey(date);
         const dayInspections = inspectionsByDate.get(dateKey) || [];
+        const dayConflicts = conflictsByDate.get(dateKey) || [];
         const isToday = dateKey === todayKey;
         const isDropTarget = dropTargetDate === dateKey;
+        const hasConflict = dayConflicts.length > 0;
+        const hasError = dayConflicts.some(c => c.severity === "error");
 
         return (
           <div
@@ -955,6 +1040,7 @@ function WeekView({
             className={`border-b last:border-b-0 transition-colors group
               ${isToday ? "bg-emerald-50 dark:bg-emerald-950/20" : ""}
               ${isDropTarget ? "bg-purple-100 dark:bg-purple-950/30 ring-2 ring-purple-400 ring-inset" : ""}
+              ${hasConflict && !isDropTarget ? (hasError ? "bg-red-50 dark:bg-red-950/10" : "bg-amber-50 dark:bg-amber-950/10") : ""}
             `}
             onDragOver={(e) => onDragOver(e, dateKey)}
             onDragLeave={onDragLeave}
@@ -964,6 +1050,11 @@ function WeekView({
               <div className="w-16 flex-shrink-0 text-center">
                 <div className="text-xs text-muted-foreground">{dayNames[idx]}</div>
                 <div className={`text-lg font-bold ${isToday ? "text-emerald-600" : ""}`}>{date.getDate()}</div>
+                {hasConflict && (
+                  <span title={dayConflicts.map(c => c.message).join("\n")} className="cursor-help inline-flex justify-center">
+                    <AlertTriangle className={`h-3.5 w-3.5 ${hasError ? "text-red-500" : "text-amber-500"}`} />
+                  </span>
+                )}
               </div>
               <div className="flex-1 space-y-2">
                 {isDropTarget && draggedInspection && (

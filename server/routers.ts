@@ -86,6 +86,7 @@ import {
   createRecurringInspection, getRecurringInspections, getRecurringInspectionById,
   updateRecurringInspection, deleteRecurringInspection, getDueRecurringInspections, calculateNextDate,
   setInspectorAvailability, getInspectorAvailabilityRange, deleteInspectorAvailability, bulkSetInspectorAvailability,
+  checkInspectorConflicts, checkBulkInspectorConflicts,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -2276,6 +2277,79 @@ export const appRouter = router({
         resourceId: String(input.id),
       });
       return { success: true };
+    }),
+  }),
+
+  // ─── Conflict Detection ───
+  conflictCheck: router({
+    check: protectedProcedure.input(z.object({
+      inspectorId: z.number(),
+      date: z.date(),
+      excludeInspectionId: z.number().optional(),
+    })).query(async ({ input }) => {
+      return checkInspectorConflicts(input.inspectorId, input.date, input.excludeInspectionId);
+    }),
+
+    bulkCheck: protectedProcedure.input(z.object({
+      entries: z.array(z.object({
+        inspectorId: z.number(),
+        date: z.date(),
+        inspectionId: z.number().optional(),
+      })),
+    })).query(async ({ input }) => {
+      return checkBulkInspectorConflicts(input.entries);
+    }),
+
+    calendarConflicts: protectedProcedure.input(z.object({
+      startDate: z.date(),
+      endDate: z.date(),
+    })).query(async ({ input }) => {
+      // Get all inspections in range
+      const inspections = await getInspectionsForCalendar(input.startDate, input.endDate);
+      // Get all availability in range
+      const availability = await getInspectorAvailabilityRange(input.startDate, input.endDate);
+      // Find conflicts
+      const conflicts: Array<{
+        inspectionId: number; applicationNumber: string; inspectorId: number;
+        inspectorName: string | null; date: Date; type: string; severity: string; message: string;
+      }> = [];
+      for (const insp of inspections) {
+        if (["cancelled"].includes(insp.status)) continue;
+        const dateStr = new Date(insp.scheduledDate).toISOString().split("T")[0];
+        // Check availability
+        const avail = availability.find((a: any) => {
+          const aDate = new Date(a.date).toISOString().split("T")[0];
+          return a.inspectorId === insp.inspectorId && aDate === dateStr;
+        });
+        if (avail && ["busy", "leave", "training"].includes(avail.status)) {
+          const labels: Record<string, string> = { busy: "ไม่ว่าง", leave: "ลา", training: "อบรม" };
+          conflicts.push({
+            inspectionId: insp.id, applicationNumber: insp.applicationNumber,
+            inspectorId: insp.inspectorId, inspectorName: insp.inspectorName,
+            date: insp.scheduledDate, type: "availability",
+            severity: avail.status === "leave" ? "error" : "warning",
+            message: `${insp.inspectorName || "เจ้าหน้าที่"} มีสถานะ "${labels[avail.status]}" ในวันนี้`,
+          });
+        }
+        // Check workload
+        const sameDayCount = inspections.filter((i: any) => {
+          if (i.inspectorId !== insp.inspectorId || ["cancelled"].includes(i.status)) return false;
+          return new Date(i.scheduledDate).toISOString().split("T")[0] === dateStr;
+        }).length;
+        if (sameDayCount >= 3) {
+          const existing = conflicts.find(c => c.inspectorId === insp.inspectorId && new Date(c.date).toISOString().split("T")[0] === dateStr && c.type === "workload");
+          if (!existing) {
+            conflicts.push({
+              inspectionId: insp.id, applicationNumber: insp.applicationNumber,
+              inspectorId: insp.inspectorId, inspectorName: insp.inspectorName,
+              date: insp.scheduledDate, type: "workload",
+              severity: "warning",
+              message: `${insp.inspectorName || "เจ้าหน้าที่"} มีนัดตรวจ ${sameDayCount} รายการในวันเดียวกัน`,
+            });
+          }
+        }
+      }
+      return { conflicts, totalConflicts: conflicts.length };
     }),
   }),
 
