@@ -2295,6 +2295,101 @@ export const appRouter = router({
       });
       return { success: true };
     }),
+    syncOfflineResult: protectedProcedure.input(z.object({
+      inspectionId: z.number(),
+      result: z.string(),
+      resultNotes: z.string(),
+      locationLat: z.number().optional(),
+      locationLng: z.number().optional(),
+      signatureBase64: z.string().optional(),
+      signedByName: z.string().optional(),
+      photos: z.array(z.object({
+        fileName: z.string(),
+        fileBase64: z.string(),
+        fileType: z.string(),
+        fileSize: z.number(),
+      })).optional(),
+      offlineId: z.string(),
+      offlineCreatedAt: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      const { inspectionId, result, resultNotes, locationLat, locationLng, signatureBase64, signedByName, photos, offlineId, offlineCreatedAt } = input;
+      // Verify inspection exists
+      const inspection = await getSiteInspectionById(inspectionId);
+      if (!inspection) throw new TRPCError({ code: "NOT_FOUND", message: "Inspection not found" });
+      // If already completed, skip (idempotent)
+      if (inspection.status === "completed") {
+        return { success: true, alreadySynced: true, inspectionId };
+      }
+      // Upload signature if provided
+      let signatureUrl: string | undefined;
+      if (signatureBase64) {
+        try {
+          const sigBuffer = Buffer.from(signatureBase64.replace(/^data:image\/\w+;base64,/, ""), "base64");
+          const sigKey = `inspection-attachments/${inspectionId}/signature-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.png`;
+          const { url } = await storagePut(sigKey, sigBuffer, "image/png");
+          signatureUrl = url;
+        } catch {
+          signatureUrl = signatureBase64; // fallback
+        }
+      }
+      // Update inspection result
+      const updateData: Record<string, any> = {
+        status: "completed",
+        result,
+        resultNotes,
+        locationLat,
+        locationLng,
+        signatureUrl,
+        signedByName,
+      };
+      if (signatureUrl) updateData.signedAt = new Date();
+      await updateSiteInspection(inspectionId, updateData);
+      // Upload photos
+      const uploadedPhotos: string[] = [];
+      if (photos && photos.length > 0) {
+        for (const photo of photos) {
+          try {
+            const buffer = Buffer.from(photo.fileBase64, "base64");
+            const ext = photo.fileName.split(".").pop() || "jpg";
+            const randomSuffix = Math.random().toString(36).substring(2, 10);
+            const fileKey = `inspection-attachments/${inspectionId}/${Date.now()}-${randomSuffix}.${ext}`;
+            const { url } = await storagePut(fileKey, buffer, photo.fileType);
+            await addInspectionAttachment({
+              inspectionId,
+              fileName: photo.fileName,
+              fileUrl: url,
+              fileKey,
+              fileType: photo.fileType,
+              fileSize: photo.fileSize,
+              uploadedById: ctx.user.id,
+              uploadedByName: ctx.user.name || undefined,
+            });
+            uploadedPhotos.push(url);
+          } catch {
+            // Continue with other photos
+          }
+        }
+      }
+      // Notify applicant
+      if (inspection.applicantId) {
+        const resultText = result === "passed" ? "ผ่าน" : result === "failed" ? "ไม่ผ่าน" : "มีเงื่อนไข";
+        await createNotification({
+          userId: inspection.applicantId,
+          titleTh: "ผลการตรวจพื้นที่ (ซิงค์จากออฟไลน์)",
+          titleEn: "Site Inspection Result (Synced from Offline)",
+          messageTh: `การตรวจพื้นที่สำหรับคำขอ ${inspection.applicationNumber} เสร็จสิ้น ผล: ${resultText}`,
+          messageEn: `Site inspection for application ${inspection.applicationNumber} completed. Result: ${result === "passed" ? "Passed" : result === "failed" ? "Failed" : "Conditional"}`,
+          type: "inspection_result",
+        });
+      }
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "sync_offline_result", resource: "inspection",
+        resourceId: String(inspectionId),
+        details: { offlineId, offlineCreatedAt, result, photosCount: uploadedPhotos.length },
+      });
+      return { success: true, alreadySynced: false, inspectionId, photosUploaded: uploadedPhotos.length };
+    }),
   }),
 
   // ─── Recurring Inspections ───

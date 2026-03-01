@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,10 +13,16 @@ import { toast } from "sonner";
 import {
   TreePine, Calendar, User, MapPin, CheckCircle2, XCircle, Clock,
   AlertTriangle, Loader2, Plus, FileText, Camera, Navigation, Map as MapIcon, Pen,
+  // Wifi/WifiOff/RefreshCw/CloudUpload imported below with offline queue
 } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { MapView } from "@/components/Map";
 import { InspectionGallery } from "@/components/InspectionGallery";
+import { useOfflineQueue } from "@/hooks/useOnlineStatus";
+import { addToQueue } from "@/lib/offlineInspectionQueue";
+import OfflineSyncBanner from "@/components/OfflineSyncBanner";
+import { WifiOff } from "lucide-react";
+import InspectionPdfButton from "@/components/InspectionPdfButton";
 
 
 const INSPECTION_STATUS: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
@@ -214,13 +220,61 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
     });
   };
 
+  // Offline queue hook
+  const { isOnline: networkOnline, pendingCount: offlinePendingCount, refreshCount: refreshOfflineCount } = useOfflineQueue();
+
   const handleRecordResult = async () => {
     if (!resultDialog) return;
     if (!resultForm.findings.trim()) {
       toast.error("กรุณากรอกผลการตรวจสอบ");
       return;
     }
-    // Upload signature to S3 if provided
+
+    // If offline, save to IndexedDB queue
+    if (!navigator.onLine) {
+      try {
+        // Compress photos to base64 for offline storage
+        const offlinePhotos: { base64: string; fileName: string; fileType: string; fileSize: number }[] = [];
+        for (const photo of pendingPhotos) {
+          const base64 = await compressImage(photo.file);
+          offlinePhotos.push({
+            base64,
+            fileName: photo.file.name || `photo-${Date.now()}.jpg`,
+            fileType: "image/jpeg",
+            fileSize: photo.file.size,
+          });
+        }
+        const inspectorName = inspections?.find((i: any) => i.id === resultDialog)?.inspectorName || "";
+        await addToQueue({
+          inspectionId: resultDialog,
+          applicationId,
+          result: resultForm.result,
+          findings: resultForm.findings,
+          conditions: resultForm.conditions || undefined,
+          recommendations: resultForm.recommendations || undefined,
+          gpsLat: resultForm.gpsLat ? parseFloat(resultForm.gpsLat) : undefined,
+          gpsLng: resultForm.gpsLng ? parseFloat(resultForm.gpsLng) : undefined,
+          photos: offlinePhotos,
+          signatureDataUrl: signatureDataUrl || undefined,
+          signedByName: signatureDataUrl ? inspectorName : undefined,
+        });
+        await refreshOfflineCount();
+        setResultDialog(null);
+        setResultForm({ result: "passed", findings: "", conditions: "", recommendations: "", gpsLat: "", gpsLng: "" });
+        setPendingPhotos([]);
+        setSignatureDataUrl(null);
+        setShowSignaturePad(false);
+        toast.success("บันทึกผลออฟไลน์สำเร็จ", {
+          description: "ข้อมูลจะถูกซิงค์อัตโนมัติเมื่อกลับมาออนไลน์",
+        });
+        return;
+      } catch (err: any) {
+        toast.error("ไม่สามารถบันทึกออฟไลน์ได้: " + (err?.message || "Unknown error"));
+        return;
+      }
+    }
+
+    // Online flow: Upload signature to S3 if provided
     let signatureUrl: string | undefined;
     if (signatureDataUrl) {
       try {
@@ -269,6 +323,11 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {/* Offline Sync Banner */}
+        {isOfficer && (
+          <OfflineSyncBanner onSyncComplete={() => refetch()} />
+        )}
+
         {(!inspections || inspections.length === 0) && (
           <div className="text-center py-4 text-sm text-muted-foreground">
             <TreePine className="h-8 w-8 mx-auto mb-2 opacity-30" />
@@ -384,6 +443,16 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
                 </div>
               )}
 
+              {/* PDF Report Button for completed inspections */}
+              {insp.status === "completed" && (
+                <InspectionPdfButton
+                  inspection={insp}
+                  className="w-full text-xs"
+                  variant="outline"
+                  size="sm"
+                />
+              )}
+
               {/* Action buttons */}
               {isOfficer && insp.status === "scheduled" && (
                 <div className="flex gap-2 pt-1">
@@ -392,7 +461,12 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
                     onClick={() => setResultDialog(insp.id)}
                     className="gap-1 text-xs flex-1"
                   >
-                    <FileText className="h-3.5 w-3.5" /> บันทึกผล
+                    <FileText className="h-3.5 w-3.5" />
+                    {!navigator.onLine ? (
+                      <><WifiOff className="h-3 w-3" /> บันทึกผล (ออฟไลน์)</>
+                    ) : (
+                      "บันทึกผล"
+                    )}
                   </Button>
                   <Button
                     size="sm" variant="outline"
@@ -840,10 +914,24 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
             </p>
           </div>
 
+          {/* Offline notice in dialog */}
+          {!networkOnline && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-center gap-2 text-xs">
+              <WifiOff className="h-4 w-4 text-amber-600 shrink-0" />
+              <span className="text-amber-700">ออฟไลน์ - ผลจะถูกบันทึกไว้ในเครื่องและซิงค์อัตโนมัติเมื่อกลับมาออนไลน์</span>
+            </div>
+          )}
+
           <DialogFooter>
             <Button variant="outline" onClick={() => { setResultDialog(null); setSignatureDataUrl(null); setShowSignaturePad(false); }}>ยกเลิก</Button>
-            <Button onClick={handleRecordResult} disabled={updateMut.isPending || uploadingPhotos}>
-              {updateMut.isPending || uploadingPhotos ? "กำลังบันทึก..." : "บันทึกผล"}
+            <Button onClick={handleRecordResult} disabled={updateMut.isPending || uploadingPhotos} className="gap-1">
+              {updateMut.isPending || uploadingPhotos ? (
+                "กำลังบันทึก..."
+              ) : !networkOnline ? (
+                <><WifiOff className="h-3.5 w-3.5" /> บันทึกออฟไลน์</>
+              ) : (
+                "บันทึกผล"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

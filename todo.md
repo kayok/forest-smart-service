@@ -2521,3 +2521,9 @@
 - [x] 2. Digital signature pad in inspection result recording (canvas-based signature, save as image to S3)
 - [x] 3. Write vitest tests for both features (27 tests passed)
 - [x] 4. Save checkpoint and sync to GitHub
+
+## Phase 224: Offline Mode & PDF Report
+- [x] 1. Offline Mode for field inspection (IndexedDB queue, auto-sync when online, offline/online indicator banner, offline result recording)
+- [x] 2. PDF Report for inspection results (auto-generate PDF with Thai Sarabun font, photos, signature, GPS coordinates, color-coded result badge)
+- [x] 3. Write vitest tests for both features (120 tests passed)
+- [x] 4. Save checkpoint and sync to GitHub
