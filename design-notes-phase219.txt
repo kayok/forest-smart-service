@@ -1,0 +1,44 @@
+Phase 219 Design Notes: Workflow Flow Diagram Redesign
+
+DESIGN APPROACH:
+- Vertical stepper with connected line (like PatternFly/Benevity stepper)
+- Each step has: circle icon + step name + status badge + collapse chevron
+- Connected vertical line between steps shows flow direction
+- Collapsible accordion for each step's details
+- Color-coded status: green=complete, blue=current, orange=pending/hop-out, gray=upcoming
+- Hop-out indicator: when step requires external agency, show a "branch" visual with dotted line
+- Pending state: pulsing/animated indicator showing "waiting for external input"
+
+STEP STATES:
+1. completed - green circle with checkmark, green connector line
+2. current - blue circle with dot, animated pulse
+3. pending_external - orange circle with clock, dotted connector, "hop-out" branch label
+4. waiting - gray circle with number, gray connector
+5. skipped/exempt - gray circle with dash
+
+FLOW STRUCTURE (from screenshots):
+Main Flow Steps:
+1. ร่างคำขอ (Draft)
+2. ยื่นคำขอ (Submit)
+3. ตรวจสอบเอกสาร (Document Review)
+4. ตรวจสอบคุณสมบัติจากหน่วยงานภายนอก (External Verification) → HOP OUT
+   - ศาลยุติธรรม
+   - กรมพัฒนาธุรกิจการค้า
+   - กรมบังคับคดี
+   - ThaID ยืนยันตัวตน
+5. ตรวจสอบพื้นที่ (Field Inspection) → HOP OUT
+6. เจ้าหน้าที่อนุมัติ (Officer Approval)
+7. ส่งผู้ว่าราชการจังหวัด (Forward to Governor)
+8. ผู้ว่าฯ อนุมัติ (Governor Approval)
+9. คณะกรรมการอนุมัติ (Committee Approval)
+10. รอชำระเงิน (Payment Pending)
+11. ชำระเงินแล้ว (Payment Complete)
+12. ออกใบอนุญาต (Issue Permit)
+
+KEY DESIGN DECISIONS:
+- Merge Verification Gates INTO the flow as sub-steps (not separate section)
+- External verification steps show as "hop-out" branches from the main flow
+- Each hop-out shows which agencies need to respond
+- Collapsible: click step to expand details (who did what, when, comments)
+- Progress bar at top shows overall completion
+- SLA info integrated into the flow header

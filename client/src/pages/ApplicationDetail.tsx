@@ -397,10 +397,20 @@ export default function ApplicationDetail() {
 
         {/* Sidebar - stacked vertically, no overlap on mobile */}
         <div className="space-y-6 min-w-0">
-          {/* SLA is now integrated into WorkflowProgress below */}
-
-          {/* Workflow Progress */}
-          <WorkflowProgress applicationId={app.id} serviceType={app.serviceType} currentStatus={app.status} slaDeadline={app.slaDeadline} submittedAt={app.submittedAt} completedAt={app.completedAt} />
+          {/* Unified Workflow Progress + Verification Gates */}
+          <WorkflowProgress
+            applicationId={app.id}
+            serviceType={app.serviceType}
+            currentStatus={app.status}
+            slaDeadline={app.slaDeadline}
+            submittedAt={app.submittedAt}
+            completedAt={app.completedAt}
+            applicantType={app.applicantType || undefined}
+            citizenId={(app.formData as any)?.citizenId}
+            fullName={app.applicantName || undefined}
+            isOfficer={isOfficer}
+            isAdmin={user?.role ? isAdminRole(user.role) : false}
+          />
 
           {app.status === "payment_pending" && (
             <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-700 text-white"
@@ -409,18 +419,7 @@ export default function ApplicationDetail() {
             </Button>
           )}
 
-          {/* Verification Gates Panel - shows for officers when app is under review */}
-          {isOfficerView && isOfficer && app.status !== "draft" && app.status !== "submitted" && (
-            <VerificationGatesPanel
-              applicationId={app.id}
-              applicantType={app.applicantType || undefined}
-              serviceType={app.serviceType}
-              citizenId={(app.formData as any)?.citizenId}
-              fullName={app.applicantName || undefined}
-              isOfficer={isOfficer}
-              isAdmin={user?.role ? isAdminRole(user.role) : false}
-            />
-          )}
+          {/* VerificationGatesPanel is now integrated into WorkflowProgress above */}
 
           {/* Field Inspection Panel */}
           {isOfficerView && isOfficer && app.status !== "draft" && app.status !== "submitted" && (

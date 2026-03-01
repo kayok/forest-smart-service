@@ -1,12 +1,18 @@
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import {
   FileText, CheckCircle2, XCircle, Send, UserCheck, AlertTriangle,
-  CreditCard, ArrowRight, Loader2, GitBranch, Shield, ChevronDown, ChevronUp,
+  CreditCard, ArrowRight, Loader2, Shield, ChevronDown, ChevronUp,
   CircleDot, Circle, Ban, RotateCcw, RefreshCw, Clock, Timer, AlertCircle,
-  Building2, TreePine,
+  Building2, TreePine, Fingerprint, MapPin, Scale, Eye, PlayCircle,
+  ShieldCheck, ExternalLink, Pause, ArrowRightLeft,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ServiceType } from "../../../shared/services";
@@ -19,18 +25,58 @@ interface WorkflowStepDef {
   icon: typeof FileText;
   color: string;
   dimColor: string;
+  /** If this step requires external agency hop-out */
+  hopOut?: {
+    type: "external_verification" | "field_inspection" | "governor_approval" | "committee_approval";
+    labelTh: string;
+    labelEn: string;
+    agencies?: string[];
+  };
 }
 
 const ALL_STEPS: WorkflowStepDef[] = [
   { status: "draft", labelTh: "ร่างคำขอ", labelEn: "Draft", icon: FileText, color: "bg-slate-500", dimColor: "bg-slate-200" },
   { status: "submitted", labelTh: "ยื่นคำขอ", labelEn: "Submitted", icon: Send, color: "bg-blue-500", dimColor: "bg-blue-100" },
   { status: "under_review", labelTh: "ตรวจสอบเอกสาร", labelEn: "Document Review", icon: Shield, color: "bg-indigo-500", dimColor: "bg-indigo-100" },
-  { status: "pending_verification", labelTh: "รอตรวจสอบหน่วยงานภายนอก", labelEn: "External Verification", icon: Building2, color: "bg-teal-500", dimColor: "bg-teal-100" },
-  { status: "pending_inspection", labelTh: "รอตรวจสอบพื้นที่", labelEn: "Field Inspection", icon: TreePine, color: "bg-emerald-400", dimColor: "bg-emerald-100" },
+  {
+    status: "pending_verification", labelTh: "รอตรวจสอบหน่วยงานภายนอก", labelEn: "External Verification",
+    icon: Building2, color: "bg-teal-500", dimColor: "bg-teal-100",
+    hopOut: {
+      type: "external_verification",
+      labelTh: "ส่งตรวจสอบหน่วยงานภายนอก",
+      labelEn: "Sent to External Agencies",
+      agencies: ["thaid", "dbd", "court", "led"],
+    },
+  },
+  {
+    status: "pending_inspection", labelTh: "รอตรวจสอบพื้นที่", labelEn: "Field Inspection",
+    icon: TreePine, color: "bg-emerald-400", dimColor: "bg-emerald-100",
+    hopOut: {
+      type: "field_inspection",
+      labelTh: "ส่งเจ้าหน้าที่ตรวจสอบพื้นที่",
+      labelEn: "Sent for Field Inspection",
+    },
+  },
   { status: "officer_approved", labelTh: "เจ้าหน้าที่อนุมัติ", labelEn: "Officer Approved", icon: UserCheck, color: "bg-emerald-500", dimColor: "bg-emerald-100" },
-  { status: "governor_review", labelTh: "ส่งผู้ว่าราชการจังหวัด", labelEn: "Governor Review", icon: ArrowRight, color: "bg-purple-500", dimColor: "bg-purple-100" },
+  {
+    status: "governor_review", labelTh: "ส่งผู้ว่าราชการจังหวัด", labelEn: "Governor Review",
+    icon: ArrowRight, color: "bg-purple-500", dimColor: "bg-purple-100",
+    hopOut: {
+      type: "governor_approval",
+      labelTh: "รอผู้ว่าราชการจังหวัดพิจารณา",
+      labelEn: "Awaiting Governor Decision",
+    },
+  },
   { status: "governor_approved", labelTh: "ผู้ว่าฯ อนุมัติ", labelEn: "Governor Approved", icon: CheckCircle2, color: "bg-purple-600", dimColor: "bg-purple-100" },
-  { status: "committee_review", labelTh: "ส่งคณะกรรมการ", labelEn: "Committee Review", icon: ArrowRight, color: "bg-amber-500", dimColor: "bg-amber-100" },
+  {
+    status: "committee_review", labelTh: "ส่งคณะกรรมการ", labelEn: "Committee Review",
+    icon: ArrowRight, color: "bg-amber-500", dimColor: "bg-amber-100",
+    hopOut: {
+      type: "committee_approval",
+      labelTh: "รอคณะกรรมการพิจารณา",
+      labelEn: "Awaiting Committee Decision",
+    },
+  },
   { status: "committee_approved", labelTh: "คณะกรรมการอนุมัติ", labelEn: "Committee Approved", icon: CheckCircle2, color: "bg-amber-600", dimColor: "bg-amber-100" },
   { status: "payment_pending", labelTh: "รอชำระเงิน", labelEn: "Payment Pending", icon: CreditCard, color: "bg-cyan-500", dimColor: "bg-cyan-100" },
   { status: "payment_completed", labelTh: "ชำระเงินแล้ว", labelEn: "Payment Completed", icon: CreditCard, color: "bg-cyan-600", dimColor: "bg-cyan-100" },
@@ -110,7 +156,6 @@ interface TimelineEvent {
   createdAt: string | Date;
 }
 
-// ─── A rendered flow node (either a main step or a revision sub-step) ───
 interface FlowNode {
   type: "main" | "revision";
   status: string;
@@ -125,7 +170,6 @@ interface FlowNode {
   isPending: boolean;
 }
 
-// ─── SLA tracking item type ───
 interface SlaTrackingItem {
   id: number;
   applicationId: number;
@@ -139,12 +183,29 @@ interface SlaTrackingItem {
   daysRemaining?: number | null;
 }
 
-// ─── SLA Status Badge ───
+// ─── Agency info for external verification hop-out ───
+const AGENCY_INFO: Record<string, { labelTh: string; labelEn: string; icon: typeof FileText }> = {
+  thaid: { labelTh: "ThaID ยืนยันตัวตน", labelEn: "ThaID Identity", icon: Fingerprint },
+  dbd: { labelTh: "กรมพัฒนาธุรกิจการค้า", labelEn: "Dept. of Business Dev.", icon: Building2 },
+  court: { labelTh: "ศาลยุติธรรม", labelEn: "Court of Justice", icon: Scale },
+  led: { labelTh: "กรมบังคับคดี", labelEn: "Legal Execution Dept.", icon: MapPin },
+};
+
+const GATE_STATUS_INFO: Record<string, { labelTh: string; labelEn: string; color: string; bgColor: string }> = {
+  pending: { labelTh: "รอดำเนินการ", labelEn: "Pending", color: "text-gray-500", bgColor: "bg-gray-100" },
+  in_progress: { labelTh: "กำลังดำเนินการ", labelEn: "In Progress", color: "text-blue-600", bgColor: "bg-blue-100" },
+  passed: { labelTh: "ผ่าน", labelEn: "Passed", color: "text-emerald-600", bgColor: "bg-emerald-100" },
+  failed: { labelTh: "ไม่ผ่าน", labelEn: "Failed", color: "text-red-600", bgColor: "bg-red-100" },
+  waived: { labelTh: "ยกเว้น", labelEn: "Waived", color: "text-amber-600", bgColor: "bg-amber-100" },
+  not_required: { labelTh: "ไม่จำเป็น", labelEn: "N/A", color: "text-gray-400", bgColor: "bg-gray-50" },
+  error: { labelTh: "ผิดพลาด", labelEn: "Error", color: "text-red-600", bgColor: "bg-red-100" },
+};
+
+// ─── SLA Status Badge (compact) ───
 function SlaStepBadge({ slaItem, language }: { slaItem: SlaTrackingItem; language: string }) {
   const now = new Date();
   const dueAt = new Date(slaItem.dueAt);
   const startedAt = new Date(slaItem.startedAt);
-
   const daysRemaining = Math.ceil((dueAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   const totalDays = Math.ceil((dueAt.getTime() - startedAt.getTime()) / (1000 * 60 * 60 * 24));
   const daysElapsed = Math.max(0, totalDays - daysRemaining);
@@ -180,18 +241,15 @@ function SlaStepBadge({ slaItem, language }: { slaItem: SlaTrackingItem; languag
     statusIcon = <Timer className="h-3 w-3" />;
     statusText = language === "th" ? `เหลือ ${daysRemaining} วัน` : `${daysRemaining}d left`;
   } else {
-    statusColor = "text-green-600 bg-green-50 border-green-200";
-    statusIcon = <Clock className="h-3 w-3" />;
     statusText = language === "th" ? `เหลือ ${daysRemaining} วัน` : `${daysRemaining}d left`;
   }
 
   return (
-    <div className={`mt-1.5 flex items-center gap-2 ${statusColor}`}>
+    <div className={`mt-1 flex items-center gap-2 ${statusColor}`}>
       <div className={`flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded border ${statusColor}`}>
         {statusIcon}
         <span>{statusText}</span>
       </div>
-      {/* Mini progress bar */}
       {slaItem.status !== "completed" && !slaItem.completedAt && slaItem.status !== "paused" && (
         <div className="flex-1 max-w-[60px] h-1.5 bg-gray-100 rounded-full overflow-hidden">
           <div
@@ -208,13 +266,7 @@ function SlaStepBadge({ slaItem, language }: { slaItem: SlaTrackingItem; languag
 
 // ─── Overall SLA Summary ───
 function OverallSlaSummary({
-  slaDeadline,
-  slaTracking,
-  language,
-  currentStatus,
-  submittedAt,
-  completedAt,
-  events,
+  slaDeadline, slaTracking, language, currentStatus, submittedAt, completedAt, events,
 }: {
   slaDeadline?: string | Date | null;
   slaTracking: SlaTrackingItem[];
@@ -224,29 +276,20 @@ function OverallSlaSummary({
   completedAt?: string | Date | null;
   events?: Array<{ action: string; toStatus?: string | null; createdAt: Date | string }> | null;
 }) {
-  // Determine if the application is fully completed
   const terminalStatuses = ["permit_issued", "approved", "rejected", "cancelled", "expired"];
   const isCompleted = terminalStatuses.includes(currentStatus);
   const isPermitIssued = currentStatus === "permit_issued" || currentStatus === "approved";
   const isRejected = currentStatus === "rejected";
-  const isCancelled = currentStatus === "cancelled";
 
-  // Always show for completed applications even without SLA data
   if (!isCompleted && !slaDeadline && slaTracking.length === 0) return null;
 
   const now = new Date();
   const deadline = slaDeadline ? new Date(slaDeadline) : null;
 
-  // Find the completion date from multiple sources (priority order):
-  // 1. completedAt field from application
-  // 2. Latest completedAt from SLA tracking items
-  // 3. createdAt of the terminal status event from workflow events
-  // 4. Fallback to "now" for completed apps (shouldn't happen in production)
   let completionDate: Date | null = null;
   if (isCompleted) {
-    if (completedAt) {
-      completionDate = new Date(completedAt);
-    } else if (slaTracking.length > 0) {
+    if (completedAt) completionDate = new Date(completedAt);
+    else if (slaTracking.length > 0) {
       const completedItems = slaTracking.filter(s => s.completedAt);
       if (completedItems.length > 0) {
         completionDate = completedItems.reduce((latest, item) => {
@@ -255,20 +298,13 @@ function OverallSlaSummary({
         }, new Date(0));
       }
     }
-    // Try to find from workflow events
     if (!completionDate && events && events.length > 0) {
       const terminalEvent = events.find(e => e.toStatus === currentStatus);
-      if (terminalEvent) {
-        completionDate = new Date(terminalEvent.createdAt);
-      }
+      if (terminalEvent) completionDate = new Date(terminalEvent.createdAt);
     }
-    // Final fallback for completed apps
-    if (!completionDate) {
-      completionDate = now;
-    }
+    if (!completionDate) completionDate = now;
   }
 
-  // Calculate start date (from submittedAt or earliest SLA tracking)
   let startDate: Date | null = submittedAt ? new Date(submittedAt) : null;
   if (!startDate && slaTracking.length > 0) {
     startDate = slaTracking.reduce((earliest, item) => {
@@ -276,48 +312,26 @@ function OverallSlaSummary({
       return d < earliest ? d : earliest;
     }, new Date());
   }
-  // Fallback: use earliest workflow event
   if (!startDate && events && events.length > 0) {
     const submitEvent = events.find(e => e.toStatus === "submitted");
-    if (submitEvent) {
-      startDate = new Date(submitEvent.createdAt);
-    }
+    if (submitEvent) startDate = new Date(submitEvent.createdAt);
   }
 
-  // Calculate SLA limit in days
   const slaLimitDays = deadline && startDate
     ? Math.ceil((deadline.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24))
-    : 90; // default 90 days
+    : 90;
 
-  // Calculate total days used
   const endDate = completionDate || now;
   const totalDaysUsed = startDate
     ? Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)))
     : null;
 
-  // For in-progress: days remaining
   const daysRemaining = deadline && !isCompleted
     ? Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
     : null;
 
-  // For completed: days saved or exceeded
-  const daysDiff = isCompleted && totalDaysUsed !== null
-    ? slaLimitDays - totalDaysUsed
-    : null;
+  const daysDiff = isCompleted && totalDaysUsed !== null ? slaLimitDays - totalDaysUsed : null;
 
-  // Calculate overall SLA stats
-  const completedSteps = slaTracking.filter(s => s.status === "completed" || s.completedAt);
-  const activeSteps = slaTracking.filter(s => !s.completedAt && s.status !== "completed" && s.status !== "paused");
-  const overdueSteps = slaTracking.filter(s => {
-    if (s.completedAt || s.status === "completed" || s.status === "paused") return false;
-    return new Date(s.dueAt).getTime() < now.getTime();
-  });
-  const warningSteps = activeSteps.filter(s => {
-    const dr = Math.ceil((new Date(s.dueAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    return dr > 0 && dr <= 7;
-  });
-
-  // Overall status color
   let overallColor = "border-green-200 bg-green-50/50";
   let overallTextColor = "text-green-700";
   let overallIcon = <Clock className="h-4 w-4 text-green-600" />;
@@ -325,12 +339,8 @@ function OverallSlaSummary({
   if (isCompleted) {
     if (isPermitIssued) {
       if (daysDiff !== null && daysDiff >= 0) {
-        // Completed within SLA
-        overallColor = "border-green-200 bg-green-50/50";
-        overallTextColor = "text-green-700";
         overallIcon = <CheckCircle2 className="h-4 w-4 text-green-600" />;
       } else {
-        // Completed but exceeded SLA
         overallColor = "border-amber-200 bg-amber-50/50";
         overallTextColor = "text-amber-700";
         overallIcon = <AlertTriangle className="h-4 w-4 text-amber-600" />;
@@ -344,18 +354,29 @@ function OverallSlaSummary({
       overallTextColor = "text-gray-600";
       overallIcon = <Ban className="h-4 w-4 text-gray-500" />;
     }
-  } else if (overdueSteps.length > 0 || (daysRemaining !== null && daysRemaining < 0)) {
-    overallColor = "border-red-200 bg-red-50/50";
-    overallTextColor = "text-red-700";
-    overallIcon = <AlertCircle className="h-4 w-4 text-red-600" />;
-  } else if (warningSteps.length > 0 || (daysRemaining !== null && daysRemaining <= 7)) {
-    overallColor = "border-amber-200 bg-amber-50/50";
-    overallTextColor = "text-amber-700";
-    overallIcon = <AlertTriangle className="h-4 w-4 text-amber-600" />;
+  } else {
+    const overdueSteps = slaTracking.filter(s => {
+      if (s.completedAt || s.status === "completed" || s.status === "paused") return false;
+      return new Date(s.dueAt).getTime() < now.getTime();
+    });
+    const warningSteps = slaTracking.filter(s => {
+      if (s.completedAt || s.status === "completed" || s.status === "paused") return false;
+      const dr = Math.ceil((new Date(s.dueAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      return dr > 0 && dr <= 7;
+    });
+    if (overdueSteps.length > 0 || (daysRemaining !== null && daysRemaining < 0)) {
+      overallColor = "border-red-200 bg-red-50/50";
+      overallTextColor = "text-red-700";
+      overallIcon = <AlertCircle className="h-4 w-4 text-red-600" />;
+    } else if (warningSteps.length > 0 || (daysRemaining !== null && daysRemaining <= 7)) {
+      overallColor = "border-amber-200 bg-amber-50/50";
+      overallTextColor = "text-amber-700";
+      overallIcon = <AlertTriangle className="h-4 w-4 text-amber-600" />;
+    }
   }
 
   return (
-    <div className={`rounded-lg border p-3 mb-3 ${overallColor}`}>
+    <div className={`rounded-lg border p-3 mb-4 ${overallColor}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {overallIcon}
@@ -376,52 +397,32 @@ function OverallSlaSummary({
         )}
       </div>
 
-      {/* Completed application: show summary */}
       {isCompleted && totalDaysUsed !== null && (
         <div className="mt-2 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className={overallTextColor}>
-              {language === "th"
-                ? `ใช้เวลาทั้งสิ้น ${totalDaysUsed} วัน`
-                : `Total time: ${totalDaysUsed} days`}
+              {language === "th" ? `ใช้เวลาทั้งสิ้น ${totalDaysUsed} วัน` : `Total time: ${totalDaysUsed} days`}
             </span>
             <span className="text-xs text-muted-foreground">
-              {language === "th"
-                ? `SLA กำหนด ${slaLimitDays} วัน`
-                : `SLA limit: ${slaLimitDays} days`}
+              {language === "th" ? `SLA กำหนด ${slaLimitDays} วัน` : `SLA limit: ${slaLimitDays} days`}
             </span>
           </div>
           {daysDiff !== null && (
-            <div className={`flex items-center gap-1.5 text-xs font-medium ${
-              daysDiff >= 0 ? "text-green-600" : "text-red-600"
-            }`}>
-              {daysDiff >= 0
-                ? <CheckCircle2 className="h-3.5 w-3.5" />
-                : <AlertCircle className="h-3.5 w-3.5" />}
+            <div className={`flex items-center gap-1.5 text-xs font-medium ${daysDiff >= 0 ? "text-green-600" : "text-red-600"}`}>
+              {daysDiff >= 0 ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
               <span>
                 {daysDiff >= 0
-                  ? (language === "th"
-                    ? `เร็วกว่า SLA ${daysDiff} วัน`
-                    : `${daysDiff} days ahead of SLA`)
-                  : (language === "th"
-                    ? `ช้ากว่า SLA ${Math.abs(daysDiff)} วัน`
-                    : `${Math.abs(daysDiff)} days behind SLA`)}
+                  ? (language === "th" ? `เร็วกว่า SLA ${daysDiff} วัน` : `${daysDiff} days ahead of SLA`)
+                  : (language === "th" ? `ช้ากว่า SLA ${Math.abs(daysDiff)} วัน` : `${Math.abs(daysDiff)} days behind SLA`)}
               </span>
             </div>
           )}
-          {/* Completed progress bar - always full */}
           <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${
-                daysDiff !== null && daysDiff >= 0 ? "bg-green-500" : "bg-amber-500"
-              }`}
-              style={{ width: "100%" }}
-            />
+            <div className={`h-full rounded-full transition-all ${daysDiff !== null && daysDiff >= 0 ? "bg-green-500" : "bg-amber-500"}`} style={{ width: "100%" }} />
           </div>
         </div>
       )}
 
-      {/* In-progress application: show remaining days */}
       {!isCompleted && daysRemaining !== null && (
         <div className="mt-2">
           <div className="flex items-center justify-between text-xs mb-1">
@@ -432,49 +433,18 @@ function OverallSlaSummary({
             </span>
             {totalDaysUsed !== null && (
               <span className="text-xs text-muted-foreground">
-                {language === "th"
-                  ? `ใช้ไปแล้ว ${totalDaysUsed} / ${slaLimitDays} วัน`
-                  : `Used ${totalDaysUsed} / ${slaLimitDays} days`}
+                {language === "th" ? `ใช้ไปแล้ว ${totalDaysUsed} / ${slaLimitDays} วัน` : `Used ${totalDaysUsed} / ${slaLimitDays} days`}
               </span>
             )}
           </div>
-          {/* In-progress progress bar */}
           <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${
-                daysRemaining < 0 ? "bg-red-500" : daysRemaining <= 7 ? "bg-amber-500" : "bg-green-500"
-              }`}
+              className={`h-full rounded-full transition-all ${daysRemaining < 0 ? "bg-red-500" : daysRemaining <= 7 ? "bg-amber-500" : "bg-green-500"}`}
               style={{
                 width: `${Math.min(100, Math.max(5, totalDaysUsed !== null ? (totalDaysUsed / slaLimitDays) * 100 : (daysRemaining < 0 ? 100 : ((slaLimitDays - daysRemaining) / slaLimitDays) * 100)))}%`,
               }}
             />
           </div>
-        </div>
-      )}
-
-      {/* Step-level SLA summary */}
-      {slaTracking.length > 0 && (
-        <div className="mt-2 flex items-center gap-3 text-[10px] flex-wrap">
-          {completedSteps.length > 0 && (
-            <span className="flex items-center gap-1 text-green-600">
-              <CheckCircle2 className="h-3 w-3" /> {completedSteps.length} {language === "th" ? "เสร็จ" : "done"}
-            </span>
-          )}
-          {!isCompleted && activeSteps.length > 0 && (
-            <span className="flex items-center gap-1 text-blue-600">
-              <CircleDot className="h-3 w-3" /> {activeSteps.length} {language === "th" ? "กำลังดำเนินการ" : "active"}
-            </span>
-          )}
-          {!isCompleted && overdueSteps.length > 0 && (
-            <span className="flex items-center gap-1 text-red-600">
-              <AlertCircle className="h-3 w-3" /> {overdueSteps.length} {language === "th" ? "เกินกำหนด" : "overdue"}
-            </span>
-          )}
-          {!isCompleted && warningSteps.length > 0 && overdueSteps.length === 0 && (
-            <span className="flex items-center gap-1 text-amber-600">
-              <AlertTriangle className="h-3 w-3" /> {warningSteps.length} {language === "th" ? "ใกล้ครบ" : "warning"}
-            </span>
-          )}
         </div>
       )}
     </div>
@@ -483,6 +453,10 @@ function OverallSlaSummary({
 
 export { SERVICE_WORKFLOW, ALL_STEPS };
 
+// ═══════════════════════════════════════════════════════════════
+// ─── MAIN COMPONENT: WorkflowProgress ─────────────────────────
+// ═══════════════════════════════════════════════════════════════
+
 export function WorkflowProgress({
   applicationId,
   serviceType,
@@ -490,6 +464,12 @@ export function WorkflowProgress({
   slaDeadline,
   submittedAt,
   completedAt,
+  // Verification gates integration props
+  applicantType,
+  citizenId,
+  fullName,
+  isOfficer,
+  isAdmin,
 }: {
   applicationId: number;
   serviceType: ServiceType;
@@ -497,14 +477,61 @@ export function WorkflowProgress({
   slaDeadline?: string | Date | null;
   submittedAt?: string | Date | null;
   completedAt?: string | Date | null;
+  applicantType?: string;
+  citizenId?: string;
+  fullName?: string;
+  isOfficer?: boolean;
+  isAdmin?: boolean;
 }) {
   const { language } = useI18n();
+  const isTh = language === "th";
   const { data: events, isLoading } = trpc.application.timeline.useQuery({ id: applicationId });
   const { data: slaTrackingData } = trpc.sla.getByApplication.useQuery(
     { applicationId },
     { enabled: applicationId > 0 }
   );
+
+  // Verification gates queries
+  const { data: gates, refetch: refetchGates } = trpc.verificationGate.byApplication.useQuery({ applicationId });
+  const { data: extVerifications, refetch: refetchExt } = trpc.externalVerification.byApplication.useQuery({ applicationId });
+  const { data: canProgress } = trpc.verificationGate.canProgress.useQuery({ applicationId });
+
+  // Verification gates mutations
+  const initGatesMut = trpc.verificationGate.initialize.useMutation({
+    onSuccess: () => { refetchGates(); toast.success(isTh ? "เริ่มต้น Verification Gates สำเร็จ" : "Verification Gates initialized"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const initExtMut = trpc.externalVerification.initialize.useMutation({
+    onSuccess: () => { refetchExt(); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const runAgencyMut = trpc.externalVerification.runAgencyCheck.useMutation({
+    onSuccess: (data: any) => {
+      refetchExt(); refetchGates();
+      if (data.verified) toast.success(data.message || (isTh ? "ตรวจสอบผ่าน" : "Verified"));
+      else toast.error(data.message || (isTh ? "ตรวจสอบไม่ผ่าน" : "Not verified"));
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const runAllMut = trpc.externalVerification.runAll.useMutation({
+    onSuccess: (data: any) => {
+      refetchExt(); refetchGates();
+      if (data.allPassed) toast.success(isTh ? "ตรวจสอบทุกหน่วยงานผ่านแล้ว" : "All agencies verified");
+      else toast.info(`${isTh ? "ผ่าน" : "Passed"} ${data.stats.passed}/${data.stats.total}`);
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const waiveMut = trpc.verificationGate.waive.useMutation({
+    onSuccess: () => {
+      refetchGates(); setWaiveDialog(null); setWaiveReason("");
+      toast.success(isTh ? "ยกเว้น Gate สำเร็จ" : "Gate waived");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+  const [waiveDialog, setWaiveDialog] = useState<{ gateType: string } | null>(null);
+  const [waiveReason, setWaiveReason] = useState("");
 
   const toggleNode = (nodeKey: string) => {
     setExpandedNodes(prev => {
@@ -513,17 +540,6 @@ export function WorkflowProgress({
       else next.add(nodeKey);
       return next;
     });
-  };
-
-  const getRoleLabel = (role: string): string => {
-    const labels: Record<string, Record<string, string>> = {
-      citizen: { th: "ประชาชน", en: "Citizen" },
-      officer: { th: "เจ้าหน้าที่", en: "Officer" },
-      governor: { th: "ผู้ว่าราชการจังหวัด", en: "Governor" },
-      committee: { th: "คณะกรรมการ", en: "Committee" },
-      admin: { th: "ผู้ดูแลระบบ", en: "Admin" },
-    };
-    return labels[role]?.[language] || role;
   };
 
   const getStatusLabel = (status: string): string => {
@@ -549,24 +565,29 @@ export function WorkflowProgress({
     return labels[status]?.[language] || status;
   };
 
+  const getRoleLabel = (role: string): string => {
+    const labels: Record<string, Record<string, string>> = {
+      citizen: { th: "ประชาชน", en: "Citizen" },
+      officer: { th: "เจ้าหน้าที่", en: "Officer" },
+      governor: { th: "ผู้ว่าราชการจังหวัด", en: "Governor" },
+      committee: { th: "คณะกรรมการ", en: "Committee" },
+      admin: { th: "ผู้ดูแลระบบ", en: "Admin" },
+    };
+    return labels[role]?.[language] || role;
+  };
+
   const formatDate = (date: string | Date) => {
     const d = new Date(date);
-    if (language === "th") {
-      return d.toLocaleDateString("th-TH", {
-        year: "2-digit", month: "short", day: "numeric",
-      });
-    }
-    return d.toLocaleDateString("en-US", {
+    return d.toLocaleDateString(language === "th" ? "th-TH" : "en-US", {
       year: "2-digit", month: "short", day: "numeric",
     });
   };
 
-  // Build SLA map: workflowStep → SlaTrackingItem
+  // Build SLA map
   const slaMap = useMemo(() => {
     const map = new Map<string, SlaTrackingItem>();
     if (slaTrackingData) {
       for (const item of slaTrackingData as SlaTrackingItem[]) {
-        // Keep the latest tracking per step
         const existing = map.get(item.workflowStep);
         if (!existing || new Date(item.startedAt) > new Date(existing.startedAt)) {
           map.set(item.workflowStep, item);
@@ -576,7 +597,29 @@ export function WorkflowProgress({
     return map;
   }, [slaTrackingData]);
 
-  // ─── Build the dynamic flow nodes from timeline events ───
+  // Build gate map by type
+  const gateMap = useMemo(() => {
+    const map = new Map<string, any>();
+    if (gates) {
+      for (const g of gates as any[]) {
+        map.set(g.gateType, g);
+      }
+    }
+    return map;
+  }, [gates]);
+
+  // Build ext verification map by agency
+  const extMap = useMemo(() => {
+    const map = new Map<string, any>();
+    if (extVerifications) {
+      for (const v of extVerifications as any[]) {
+        map.set(v.agencyCode, v);
+      }
+    }
+    return map;
+  }, [extVerifications]);
+
+  // ─── Build flow nodes from timeline events ───
   const flowNodes = useMemo(() => {
     const timelineEvents = (events || []) as TimelineEvent[];
     const workflowStatuses = SERVICE_WORKFLOW[serviceType] || SERVICE_WORKFLOW.section_4_1_regional;
@@ -611,9 +654,7 @@ export function WorkflowProgress({
           statusTrace.push({ status: toStatus, events: [event] });
         } else {
           const existingCount = statusTrace.filter(t => t.status === toStatus).length;
-          if (existingCount > 0) {
-            statusCountMap[toStatus] = existingCount + 1;
-          }
+          if (existingCount > 0) statusCountMap[toStatus] = existingCount + 1;
           const lastTrace = statusTrace[statusTrace.length - 1];
           if (lastTrace && lastTrace.status === toStatus) {
             lastTrace.events.push(event);
@@ -625,7 +666,6 @@ export function WorkflowProgress({
     }
 
     const nodes: FlowNode[] = [];
-
     const reachedMainStatuses = new Set<string>();
     statusTrace.forEach(t => {
       if (workflowStatuses.includes(t.status)) reachedMainStatuses.add(t.status);
@@ -650,9 +690,7 @@ export function WorkflowProgress({
       if (matchingTraces.length > 0) {
         const latestTrace = matchingTraces[matchingTraces.length - 1];
         stepEvents.push(...latestTrace.events);
-        if (matchingTraces.length > 1) {
-          roundNumber = matchingTraces.length;
-        }
+        if (matchingTraces.length > 1) roundNumber = matchingTraces.length;
       }
 
       sortedEvents.forEach(e => {
@@ -660,9 +698,7 @@ export function WorkflowProgress({
           stepEvents.push(e);
         }
         if (step.status === "draft" && e.fromStatus === "draft" && e.toStatus === "submitted") {
-          if (!stepEvents.find(x => x.id === e.id)) {
-            stepEvents.push(e);
-          }
+          if (!stepEvents.find(x => x.id === e.id)) stepEvents.push(e);
         }
       });
 
@@ -677,9 +713,8 @@ export function WorkflowProgress({
         isPending,
       });
 
+      // Add revision nodes after completed/current steps
       if (isCompleted || isCurrent || (isTerminal && step.status === currentStatus)) {
-        const revisionNodes: FlowNode[] = [];
-
         for (const trace of statusTrace) {
           if (["additional_docs_required", "revision_required", "resubmitted"].includes(trace.status)) {
             const revEvent = trace.events[0];
@@ -689,7 +724,7 @@ export function WorkflowProgress({
                   (trace.status === "resubmitted" && ["additional_docs_required", "revision_required"].includes(fromStatus || ""))) {
                 const revDef = REVISION_STEPS[trace.status];
                 if (revDef) {
-                  revisionNodes.push({
+                  nodes.push({
                     type: "revision",
                     status: trace.status,
                     revisionLabel: { th: revDef.labelTh, en: revDef.labelEn },
@@ -705,8 +740,6 @@ export function WorkflowProgress({
             }
           }
         }
-
-        nodes.push(...revisionNodes);
       }
     }
 
@@ -726,6 +759,33 @@ export function WorkflowProgress({
     return nodes;
   }, [events, serviceType, currentStatus]);
 
+  // ─── Handle verification gate actions ───
+  const handleInitialize = () => {
+    if (!serviceType || !applicantType) {
+      toast.error(isTh ? "ไม่พบข้อมูลประเภทบริการหรือประเภทผู้ยื่น" : "Missing service/applicant type");
+      return;
+    }
+    initGatesMut.mutate({ applicationId, serviceType, applicantType });
+    initExtMut.mutate({ applicationId, applicantType });
+  };
+
+  const handleRunAll = () => {
+    if (!citizenId || !fullName) {
+      toast.error(isTh ? "ไม่พบเลขบัตรประชาชนหรือชื่อผู้ยื่น" : "Missing citizen ID or name");
+      return;
+    }
+    runAllMut.mutate({ applicationId, citizenId, fullName });
+  };
+
+  const handleRunSingle = (agencyCode: string) => {
+    const requestData: Record<string, string> = {};
+    if (agencyCode === "thaid") {
+      requestData.citizenId = citizenId || "";
+      requestData.fullName = fullName || "";
+    }
+    runAgencyMut.mutate({ applicationId, agencyCode, requestData });
+  };
+
   if (isLoading) {
     return (
       <Card>
@@ -740,34 +800,59 @@ export function WorkflowProgress({
   const isCancelled = currentStatus === "cancelled";
   const isTerminal = isRejected || isCancelled;
 
-  const mainNodes = flowNodes.filter(n => n.type === "main" && !["rejected", "cancelled"].includes(n.status));
   const workflowStatuses = SERVICE_WORKFLOW[serviceType] || SERVICE_WORKFLOW.section_4_1_regional;
+  const mainNodes = flowNodes.filter(n => n.type === "main" && !["rejected", "cancelled"].includes(n.status));
   const totalMainSteps = workflowStatuses.length;
   const completedMainSteps = mainNodes.filter(n => n.isCompleted && workflowStatuses.includes(n.status)).length;
 
   let mainStepCounter = 0;
 
+  // Check if gates are initialized
+  const hasGates = gates && (gates as any[]).length > 0;
+  const showOfficerControls = isOfficer && currentStatus !== "draft" && currentStatus !== "submitted";
+
+  // ─── Determine which step a gate belongs to ───
+  const getGateForStep = (status: string): any => {
+    const step = ALL_STEPS.find(s => s.status === status);
+    if (!step?.hopOut) return null;
+    return gateMap.get(step.hopOut.type);
+  };
+
   return (
     <Card className="overflow-visible">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <GitBranch className="h-5 w-5 text-green-600" />
-          {language === "th" ? "ความคืบหน้าในการดำเนินงาน" : "Workflow Progress"}
-          <Badge variant="secondary" className="text-xs ml-1">
-            {completedMainSteps}/{totalMainSteps}
-          </Badge>
-        </CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <div className="p-1.5 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 text-white">
+              <Shield className="h-4 w-4" />
+            </div>
+            {isTh ? "ขั้นตอนดำเนินงาน" : "Workflow Progress"}
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="text-xs font-mono">
+              {completedMainSteps}/{totalMainSteps}
+            </Badge>
+            {canProgress && !canProgress.canProgress && (
+              <Badge className="bg-amber-500 text-white text-[10px] px-1.5">
+                {isTh ? `ติดค้าง ${canProgress.blockers.length}` : `${canProgress.blockers.length} blocked`}
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        {/* Progress bar */}
         <div className="mt-2">
           <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-500 ${isRejected ? "bg-red-500" : isCancelled ? "bg-gray-400" : "bg-gradient-to-r from-green-500 to-emerald-600"}`}
-              style={{ width: `${Math.max((completedMainSteps / totalMainSteps) * 100, 5)}%` }}
+              className={`h-full rounded-full transition-all duration-700 ${isRejected ? "bg-red-500" : isCancelled ? "bg-gray-400" : "bg-gradient-to-r from-green-500 to-emerald-600"}`}
+              style={{ width: `${Math.max((completedMainSteps / totalMainSteps) * 100, 3)}%` }}
             />
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        {/* Overall SLA Summary - integrated into workflow progress */}
+
+      <CardContent className="pt-0">
+        {/* SLA Summary */}
         <OverallSlaSummary
           slaDeadline={slaDeadline}
           slaTracking={(slaTrackingData || []) as SlaTrackingItem[]}
@@ -778,24 +863,34 @@ export function WorkflowProgress({
           events={events as any}
         />
 
-        {/* Rejected/Cancelled banner */}
+        {/* Terminal banner */}
         {isTerminal && (
           <div className={`mb-4 p-3 rounded-lg border flex items-center gap-2 ${isRejected ? "bg-red-50 border-red-200 text-red-700" : "bg-gray-50 border-gray-200 text-gray-600"}`}>
             {isRejected ? <XCircle className="h-5 w-5 flex-shrink-0" /> : <Ban className="h-5 w-5 flex-shrink-0" />}
             <div>
               <p className="font-medium text-sm">
-                {isRejected
-                  ? (language === "th" ? "คำขอถูกปฏิเสธ" : "Application Rejected")
-                  : (language === "th" ? "คำขอถูกยกเลิก" : "Application Cancelled")}
+                {isRejected ? (isTh ? "คำขอถูกปฏิเสธ" : "Application Rejected") : (isTh ? "คำขอถูกยกเลิก" : "Application Cancelled")}
               </p>
-              {flowNodes.filter(n => n.status === currentStatus).flatMap(n => n.events).map(e => (
-                e.comment && <p key={e.id} className="text-xs mt-1 opacity-80">{e.comment}</p>
-              ))}
             </div>
           </div>
         )}
 
-        {/* Flow nodes */}
+        {/* Initialize button for officers */}
+        {showOfficerControls && !hasGates && (
+          <div className="mb-4 p-3 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/50 text-center">
+            <p className="text-xs text-muted-foreground mb-2">
+              {isTh ? "ยังไม่ได้เริ่มต้นระบบตรวจสอบ" : "Verification not initialized"}
+            </p>
+            <Button size="sm" onClick={handleInitialize} disabled={initGatesMut.isPending} className="gap-1.5">
+              <PlayCircle className="h-3.5 w-3.5" />
+              {initGatesMut.isPending
+                ? (isTh ? "กำลังเริ่มต้น..." : "Initializing...")
+                : (isTh ? "เริ่มต้น Verification" : "Initialize Verification")}
+            </Button>
+          </div>
+        )}
+
+        {/* ═══ FLOW DIAGRAM ═══ */}
         <div className="relative">
           {flowNodes.map((node, nodeIdx) => {
             const isLastNode = nodeIdx === flowNodes.length - 1;
@@ -812,14 +907,14 @@ export function WorkflowProgress({
             const hasEvents = node.events.length > 0;
             const isExpanded = expandedNodes.has(nodeKey);
 
-            // Get SLA data for this step
             const stepSla = isMainStep ? slaMap.get(node.status) : undefined;
 
+            // ─── Step styling ───
             let dotClass = "";
             let textClass = "";
             let StepIcon: typeof FileText;
-            const dotSize = isMainStep ? "w-10 h-10" : "w-8 h-8";
-            const iconSize = isMainStep ? "h-4 w-4" : "h-3.5 w-3.5";
+            const dotSize = isMainStep ? "w-10 h-10" : "w-7 h-7";
+            const iconSize = isMainStep ? "h-4 w-4" : "h-3 w-3";
 
             if (isRevision) {
               dotClass = `${node.revisionColor || "bg-amber-500"} text-white shadow-sm`;
@@ -838,7 +933,7 @@ export function WorkflowProgress({
               textClass = "text-foreground";
               StepIcon = CheckCircle2;
             } else if (node.isCurrent) {
-              dotClass = `${node.stepDef?.color || "bg-green-500"} text-white shadow-md ring-2 ring-offset-2 ring-green-400`;
+              dotClass = `${node.stepDef?.color || "bg-green-500"} text-white shadow-md ring-2 ring-offset-2 ring-green-400 animate-pulse`;
               textClass = "text-foreground font-semibold";
               StepIcon = CircleDot;
             } else {
@@ -849,18 +944,24 @@ export function WorkflowProgress({
 
             let label = "";
             if (isRevision) {
-              label = language === "th" ? (node.revisionLabel?.th || "") : (node.revisionLabel?.en || "");
+              label = isTh ? (node.revisionLabel?.th || "") : (node.revisionLabel?.en || "");
             } else if (node.stepDef) {
-              label = language === "th" ? node.stepDef.labelTh : node.stepDef.labelEn;
+              label = isTh ? node.stepDef.labelTh : node.stepDef.labelEn;
             } else {
               label = getStatusLabel(node.status);
             }
 
             const roundSuffix = node.roundNumber && node.roundNumber > 1
-              ? ` (${language === "th" ? `รอบที่ ${node.roundNumber}` : `Round ${node.roundNumber}`})`
+              ? ` (${isTh ? `รอบที่ ${node.roundNumber}` : `Round ${node.roundNumber}`})`
               : "";
 
             const lineColor = node.isCompleted ? "bg-green-300" : isRevision ? "bg-amber-200" : "bg-gray-200";
+
+            // Check if this step has a hop-out (external dependency)
+            const gate = isMainStep ? getGateForStep(node.status) : null;
+            const hopOutDef = isMainStep ? node.stepDef?.hopOut : undefined;
+            const isHopOutStep = !!hopOutDef;
+            const isWaitingExternal = isHopOutStep && (node.isCurrent || (gate && gate.status !== "passed" && gate.status !== "waived" && gate.status !== "not_required"));
 
             return (
               <div key={nodeKey} className="relative">
@@ -870,129 +971,319 @@ export function WorkflowProgress({
                     className={`absolute w-[2px] ${lineColor}`}
                     style={{
                       left: "19px",
-                      top: isMainStep ? "40px" : "32px",
+                      top: isMainStep ? "40px" : "28px",
                       bottom: "-8px",
                     }}
                   />
                 )}
 
-                {/* Node row */}
-                <div
-                  className={`relative flex gap-3 ${isRevision ? "pb-1 ml-0" : "pb-2"} ${hasEvents ? "cursor-pointer" : ""}`}
-                  onClick={() => hasEvents && toggleNode(nodeKey)}
-                >
-                  {/* Dot / icon */}
-                  <div className="flex-shrink-0 flex flex-col items-center" style={{ width: "40px" }}>
-                    <div className={`relative z-10 ${dotSize} rounded-full ${dotClass} flex items-center justify-center transition-all duration-300 ${isRevision ? "mx-auto" : ""}`}>
-                      {isMainStep && node.isPending && stepNumber ? (
-                        <span className="text-xs font-bold">{stepNumber}</span>
-                      ) : (
-                        <StepIcon className={iconSize} />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Content */}
-                  <div className={`flex-1 min-w-0 ${isMainStep ? "pt-1.5" : "pt-1"}`}>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                        {isMainStep && stepNumber && (
-                          <span className={`text-xs font-mono flex-shrink-0 ${node.isPending ? "text-muted-foreground" : "text-green-700"}`}>
-                            {stepNumber}.
-                          </span>
-                        )}
-                        {isRevision && (
-                          <span className="text-xs font-mono text-amber-600 flex-shrink-0">↳</span>
-                        )}
-                        <p className={`text-sm ${textClass} truncate`}>
-                          {label}{roundSuffix}
-                        </p>
-                        {isMainStep && node.isCompleted && !["rejected", "cancelled"].includes(node.status) && (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
-                        )}
-                        {node.isCurrent && !isTerminal && (
-                          <Badge className="text-[9px] py-0 px-1.5 bg-green-100 text-green-700 border-green-300 flex-shrink-0">
-                            {language === "th" ? "ขั้นตอนปัจจุบัน" : "Current"}
-                          </Badge>
-                        )}
-                        {node.roundNumber && node.roundNumber > 1 && (
-                          <Badge variant="outline" className="text-[9px] py-0 px-1.5 border-amber-300 text-amber-600 flex-shrink-0">
-                            <RefreshCw className="h-2.5 w-2.5 mr-0.5" />
-                            {language === "th" ? `ทบทวน` : `Reviewed`}
-                          </Badge>
-                        )}
+                {/* ─── Main step row ─── */}
+                <Collapsible open={isExpanded} onOpenChange={() => toggleNode(nodeKey)}>
+                  <CollapsibleTrigger asChild>
+                    <div className={`relative flex gap-3 ${isRevision ? "pb-1 ml-0" : "pb-2"} cursor-pointer group`}>
+                      {/* Step circle */}
+                      <div className="flex-shrink-0 flex flex-col items-center" style={{ width: "40px" }}>
+                        <div className={`relative z-10 ${dotSize} rounded-full ${dotClass} flex items-center justify-center transition-all duration-300 group-hover:scale-110`}>
+                          {isMainStep && node.isPending && stepNumber ? (
+                            <span className="text-xs font-bold">{stepNumber}</span>
+                          ) : (
+                            <StepIcon className={iconSize} />
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        {hasEvents && node.events[node.events.length - 1] && (
-                          <span className="text-[10px] text-muted-foreground hidden sm:inline">
-                            {formatDate(node.events[node.events.length - 1].createdAt)}
-                          </span>
-                        )}
-                        {hasEvents && (
-                          isExpanded
-                            ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
-                            : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                        )}
-                      </div>
-                    </div>
 
-                    {/* SLA indicator for this step */}
-                    {stepSla && isMainStep && (node.isCurrent || node.isCompleted) && (
-                      <SlaStepBadge slaItem={stepSla} language={language} />
-                    )}
-
-                    {/* Expanded event details */}
-                    {isExpanded && hasEvents && (
-                      <div className="mt-2 mb-2 space-y-2">
-                        {node.events.map((event) => (
-                          <div key={event.id} className={`p-2.5 rounded-lg border ${isRevision ? "bg-amber-50/50 border-amber-200" : "bg-muted/50 border-border"}`}>
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
-                                {event.actorName && (
-                                  <p className="text-[11px] text-muted-foreground">
-                                    <span className="inline-flex items-center gap-1">
-                                      <UserCheck className="h-3 w-3" />
-                                      {event.actorName}
-                                    </span>
-                                    {event.actorRole && (
-                                      <Badge variant="outline" className="ml-1 text-[9px] py-0 px-1">
-                                        {getRoleLabel(event.actorRole)}
-                                      </Badge>
-                                    )}
-                                  </p>
-                                )}
-                                {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
-                                  <div className="flex items-center gap-1 mt-1 flex-wrap">
-                                    <Badge variant="outline" className="text-[9px] py-0 px-1">
-                                      {getStatusLabel(event.fromStatus)}
-                                    </Badge>
-                                    <ArrowRight className="h-2.5 w-2.5 text-muted-foreground flex-shrink-0" />
-                                    <Badge variant="secondary" className="text-[9px] py-0 px-1">
-                                      {getStatusLabel(event.toStatus)}
-                                    </Badge>
-                                  </div>
-                                )}
-                              </div>
-                              <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0">
-                                {formatDate(event.createdAt)}
+                      {/* Step content */}
+                      <div className={`flex-1 min-w-0 ${isMainStep ? "pt-1.5" : "pt-0.5"}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                            {isMainStep && stepNumber && (
+                              <span className={`text-xs font-mono flex-shrink-0 ${node.isPending ? "text-muted-foreground" : "text-green-700"}`}>
+                                {stepNumber}.
                               </span>
-                            </div>
-                            {event.comment && (
-                              <div className="mt-1.5 p-2 rounded-md bg-background border border-border">
-                                <p className="text-[11px] text-muted-foreground leading-relaxed">{event.comment}</p>
-                              </div>
+                            )}
+                            {isRevision && (
+                              <span className="text-xs font-mono text-amber-600 flex-shrink-0">↳</span>
+                            )}
+                            <p className={`text-sm ${textClass} truncate`}>
+                              {label}{roundSuffix}
+                            </p>
+                            {isMainStep && node.isCompleted && !["rejected", "cancelled"].includes(node.status) && (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
+                            )}
+                            {node.isCurrent && !isTerminal && (
+                              <Badge className="text-[9px] py-0 px-1.5 bg-green-100 text-green-700 border-green-300 flex-shrink-0">
+                                {isTh ? "ขั้นตอนปัจจุบัน" : "Current"}
+                              </Badge>
+                            )}
+                            {/* Hop-out indicator */}
+                            {isHopOutStep && isWaitingExternal && !node.isCompleted && (
+                              <Badge className="text-[9px] py-0 px-1.5 bg-orange-100 text-orange-700 border-orange-300 flex-shrink-0 gap-0.5">
+                                <Pause className="h-2.5 w-2.5" />
+                                {isTh ? "รอหน่วยงานภายนอก" : "Waiting External"}
+                              </Badge>
                             )}
                           </div>
-                        ))}
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            {hasEvents && node.events[node.events.length - 1] && (
+                              <span className="text-[10px] text-muted-foreground hidden sm:inline">
+                                {formatDate(node.events[node.events.length - 1].createdAt)}
+                              </span>
+                            )}
+                            {(hasEvents || isHopOutStep) && (
+                              isExpanded
+                                ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
+                                : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* SLA indicator */}
+                        {stepSla && isMainStep && (node.isCurrent || node.isCompleted) && (
+                          <SlaStepBadge slaItem={stepSla} language={language} />
+                        )}
                       </div>
-                    )}
-                  </div>
-                </div>
+                    </div>
+                  </CollapsibleTrigger>
+
+                  {/* ─── Collapsible content ─── */}
+                  <CollapsibleContent>
+                    <div className="ml-[52px] mb-3 space-y-2">
+                      {/* Hop-out panel: External Verification agencies */}
+                      {isHopOutStep && hopOutDef?.type === "external_verification" && (
+                        <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-3 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <ArrowRightLeft className="h-3.5 w-3.5 text-teal-600" />
+                              <span className="text-xs font-medium text-teal-700">
+                                {isTh ? "ตรวจสอบหน่วยงานภายนอก" : "External Agency Checks"}
+                              </span>
+                            </div>
+                            {showOfficerControls && hasGates && (
+                              <Button
+                                variant="outline" size="sm"
+                                onClick={(e) => { e.stopPropagation(); handleRunAll(); }}
+                                disabled={runAllMut.isPending}
+                                className="h-6 px-2 text-[10px] gap-1 border-teal-300"
+                              >
+                                <RefreshCw className={`h-3 w-3 ${runAllMut.isPending ? "animate-spin" : ""}`} />
+                                {isTh ? "ตรวจทั้งหมด" : "Check All"}
+                              </Button>
+                            )}
+                          </div>
+
+                          {/* Agency list */}
+                          {(hopOutDef.agencies || []).map(agencyCode => {
+                            const agency = AGENCY_INFO[agencyCode];
+                            const ext = extMap.get(agencyCode);
+                            const AgencyIcon = agency?.icon || Shield;
+                            const statusInfo = ext ? (GATE_STATUS_INFO[ext.status] || GATE_STATUS_INFO.pending) : GATE_STATUS_INFO.pending;
+
+                            return (
+                              <div key={agencyCode} className="flex items-center justify-between p-2 rounded-md bg-white border border-teal-100">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className={`p-1 rounded ${ext?.status === "passed" ? "bg-emerald-100 text-emerald-600" : ext?.status === "failed" || ext?.status === "error" ? "bg-red-100 text-red-600" : "bg-gray-100 text-gray-500"}`}>
+                                    <AgencyIcon className="h-3.5 w-3.5" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-medium truncate">{isTh ? agency?.labelTh : agency?.labelEn}</p>
+                                    {ext?.notes && <p className="text-[10px] text-muted-foreground truncate">{ext.notes}</p>}
+                                    {ext?.errorMessage && <p className="text-[10px] text-red-500 truncate">{ext.errorMessage}</p>}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-shrink-0">
+                                  <Badge variant="outline" className={`text-[10px] py-0 px-1.5 gap-0.5 ${statusInfo.color}`}>
+                                    {ext?.status === "passed" ? <CheckCircle2 className="h-2.5 w-2.5" /> :
+                                     ext?.status === "failed" || ext?.status === "error" ? <XCircle className="h-2.5 w-2.5" /> :
+                                     ext?.status === "in_progress" ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> :
+                                     <Clock className="h-2.5 w-2.5" />}
+                                    {isTh ? statusInfo.labelTh : statusInfo.labelEn}
+                                  </Badge>
+                                  {showOfficerControls && ext && ext.status !== "passed" && (
+                                    <Button
+                                      variant="ghost" size="sm"
+                                      onClick={(e) => { e.stopPropagation(); handleRunSingle(agencyCode); }}
+                                      disabled={runAgencyMut.isPending}
+                                      className="h-5 px-1.5 text-[10px]"
+                                    >
+                                      <RefreshCw className={`h-2.5 w-2.5 ${runAgencyMut.isPending ? "animate-spin" : ""}`} />
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Hop-out panel: Field Inspection */}
+                      {isHopOutStep && hopOutDef?.type === "field_inspection" && (
+                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                          <div className="flex items-center gap-2">
+                            <ArrowRightLeft className="h-3.5 w-3.5 text-emerald-600" />
+                            <span className="text-xs font-medium text-emerald-700">
+                              {isTh ? "ส่งเจ้าหน้าที่ตรวจสอบพื้นที่" : "Field Inspection Required"}
+                            </span>
+                          </div>
+                          {gate && (
+                            <div className="mt-2 flex items-center gap-2">
+                              <Badge variant="outline" className={`text-[10px] gap-0.5 ${(GATE_STATUS_INFO[gate.status] || GATE_STATUS_INFO.pending).color}`}>
+                                {gate.status === "passed" ? <CheckCircle2 className="h-2.5 w-2.5" /> :
+                                 gate.status === "waived" ? <Ban className="h-2.5 w-2.5" /> :
+                                 <Clock className="h-2.5 w-2.5" />}
+                                {isTh ? (GATE_STATUS_INFO[gate.status] || GATE_STATUS_INFO.pending).labelTh : (GATE_STATUS_INFO[gate.status] || GATE_STATUS_INFO.pending).labelEn}
+                              </Badge>
+                              {isAdmin && gate.status !== "passed" && gate.status !== "waived" && (
+                                <Button
+                                  variant="ghost" size="sm"
+                                  onClick={(e) => { e.stopPropagation(); setWaiveDialog({ gateType: "field_inspection" }); }}
+                                  className="h-5 px-1.5 text-[10px]"
+                                >
+                                  {isTh ? "ยกเว้น" : "Waive"}
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Hop-out panel: Governor/Committee */}
+                      {isHopOutStep && (hopOutDef?.type === "governor_approval" || hopOutDef?.type === "committee_approval") && (
+                        <div className={`rounded-lg border p-3 ${hopOutDef.type === "governor_approval" ? "border-purple-200 bg-purple-50/50" : "border-amber-200 bg-amber-50/50"}`}>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <ExternalLink className={`h-3.5 w-3.5 ${hopOutDef.type === "governor_approval" ? "text-purple-600" : "text-amber-600"}`} />
+                              <span className={`text-xs font-medium ${hopOutDef.type === "governor_approval" ? "text-purple-700" : "text-amber-700"}`}>
+                                {isTh ? hopOutDef.labelTh : hopOutDef.labelEn}
+                              </span>
+                            </div>
+                            {gate && (
+                              <Badge variant="outline" className={`text-[10px] gap-0.5 ${(GATE_STATUS_INFO[gate.status] || GATE_STATUS_INFO.pending).color}`}>
+                                {gate.status === "passed" ? <CheckCircle2 className="h-2.5 w-2.5" /> :
+                                 gate.status === "waived" ? <Ban className="h-2.5 w-2.5" /> :
+                                 <Clock className="h-2.5 w-2.5" />}
+                                {isTh ? (GATE_STATUS_INFO[gate.status] || GATE_STATUS_INFO.pending).labelTh : (GATE_STATUS_INFO[gate.status] || GATE_STATUS_INFO.pending).labelEn}
+                              </Badge>
+                            )}
+                          </div>
+                          {isAdmin && gate && gate.status !== "passed" && gate.status !== "waived" && (
+                            <Button
+                              variant="ghost" size="sm"
+                              onClick={(e) => { e.stopPropagation(); setWaiveDialog({ gateType: hopOutDef.type }); }}
+                              className="mt-1 h-5 px-1.5 text-[10px]"
+                            >
+                              {isTh ? "ยกเว้น" : "Waive"}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Event details */}
+                      {hasEvents && (
+                        <div className="space-y-1.5">
+                          {node.events.map((event) => (
+                            <div key={event.id} className={`p-2.5 rounded-lg border ${isRevision ? "bg-amber-50/50 border-amber-200" : "bg-muted/50 border-border"}`}>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  {event.actorName && (
+                                    <p className="text-[11px] text-muted-foreground">
+                                      <span className="inline-flex items-center gap-1">
+                                        <UserCheck className="h-3 w-3" />
+                                        {event.actorName}
+                                      </span>
+                                      {event.actorRole && (
+                                        <Badge variant="outline" className="ml-1 text-[9px] py-0 px-1">
+                                          {getRoleLabel(event.actorRole)}
+                                        </Badge>
+                                      )}
+                                    </p>
+                                  )}
+                                  {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
+                                    <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                      <Badge variant="outline" className="text-[9px] py-0 px-1">
+                                        {getStatusLabel(event.fromStatus)}
+                                      </Badge>
+                                      <ArrowRight className="h-2.5 w-2.5 text-muted-foreground flex-shrink-0" />
+                                      <Badge variant="secondary" className="text-[9px] py-0 px-1">
+                                        {getStatusLabel(event.toStatus)}
+                                      </Badge>
+                                    </div>
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0">
+                                  {formatDate(event.createdAt)}
+                                </span>
+                              </div>
+                              {event.comment && (
+                                <div className="mt-1.5 p-2 rounded-md bg-background border border-border">
+                                  <p className="text-[11px] text-muted-foreground leading-relaxed">{event.comment}</p>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
               </div>
             );
           })}
         </div>
+
+        {/* Blockers warning */}
+        {canProgress && !canProgress.canProgress && canProgress.blockers.length > 0 && (
+          <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm">
+            <div className="flex items-start gap-2 text-amber-800">
+              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+              <div>
+                <p className="font-medium text-xs">{isTh ? "ไม่สามารถอนุมัติคำขอได้" : "Cannot approve application"}</p>
+                <ul className="mt-1 space-y-0.5 text-[11px]">
+                  {canProgress.blockers.map((b: string, i: number) => (
+                    <li key={i}>• {b}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
       </CardContent>
+
+      {/* Waive Dialog */}
+      <Dialog open={!!waiveDialog} onOpenChange={() => setWaiveDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{isTh ? "ยกเว้น Verification Gate" : "Waive Verification Gate"}</DialogTitle>
+            <DialogDescription>
+              {isTh ? "กรุณาระบุเหตุผลในการยกเว้น Gate นี้ การยกเว้นจะถูกบันทึกใน Audit Log" : "Please provide a reason for waiving this gate. This will be recorded in the audit log."}
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={waiveReason}
+            onChange={e => setWaiveReason(e.target.value)}
+            placeholder={isTh ? "เหตุผลในการยกเว้น..." : "Reason for waiving..."}
+            rows={3}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setWaiveDialog(null)}>{isTh ? "ยกเลิก" : "Cancel"}</Button>
+            <Button
+              onClick={() => {
+                if (!waiveDialog || !waiveReason.trim()) {
+                  toast.error(isTh ? "กรุณาระบุเหตุผล" : "Please provide a reason");
+                  return;
+                }
+                waiveMut.mutate({
+                  applicationId,
+                  gateType: waiveDialog.gateType,
+                  reason: waiveReason,
+                });
+              }}
+              disabled={waiveMut.isPending}
+            >
+              {waiveMut.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "ยืนยันยกเว้น" : "Confirm Waive")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
