@@ -98,7 +98,7 @@ import {
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
-import { sendLineStatusChangeNotify } from "./lineNotify";
+import { sendLineStatusChangeNotify, sendSystemLineNotifyWebhook, sendSystemLineNewApplicationNotify, sendSystemLinePaymentNotify, sendSystemLinePermitNotify } from "./lineNotify";
 import { generateVerificationCode, generateSignatureHash, getVerificationUrl, verifySignature } from "./digitalSignature";
 import { searchDbdByName, getDbdByJuristicId, getDbdMode } from "./dbdLookup";
 import QRCode from "qrcode";
@@ -335,6 +335,19 @@ export const appRouter = router({
             });
           }
         } catch (e) { console.warn("[LINE Notify] Failed:", e); }
+        // System-level LINE Notify Webhook (admin-configured)
+        try {
+          await sendSystemLineNotifyWebhook({
+            applicationNumber: app.applicationNumber,
+            applicantName: app.applicantName || "",
+            oldStatus,
+            newStatus: input.status,
+            officerName: ctx.user.name || "",
+            comments: input.comments,
+            serviceType: app.serviceType,
+            province: app.locationProvince || undefined,
+          });
+        } catch (e) { console.warn("[LINE Notify Webhook] Failed:", e); }
         // Web Push Notification
         try {
           const STATUS_TH: Record<string, string> = {
@@ -804,6 +817,15 @@ export const appRouter = router({
             paymentNumber: payment.paymentNumber,
           });
         }
+        // System-level LINE Notify Webhook for payment
+        try {
+          await sendSystemLinePaymentNotify({
+            applicationNumber: app.applicationNumber,
+            applicantName: app.applicantName || "",
+            amount: Number(payment.totalAmount),
+            paymentNumber: payment.paymentNumber,
+          });
+        } catch (e) { console.warn("[LINE Notify Webhook] Payment failed:", e); }
       }
       await createAuditLog({
         userId: ctx.user.id, userName: ctx.user.name || undefined,
@@ -970,6 +992,14 @@ export const appRouter = router({
             });
           }
         }
+        // System-level LINE Notify Webhook for permit
+        try {
+          await sendSystemLinePermitNotify({
+            applicationNumber: app?.applicationNumber || permit.permitNumber,
+            applicantName: app?.applicantName || permit.holderName || "",
+            permitNumber: permit.permitNumber,
+          });
+        } catch (e2) { console.warn("[LINE Notify Webhook] Permit failed:", e2); }
       } catch (e) { console.warn("[LINE Notify] Failed on permit sign:", e); }
 
       // ─── Real-time SSE Event ───
@@ -4637,6 +4667,146 @@ export const appRouter = router({
         ipAddress: ctx.req.ip || "unknown",
       });
       return { success: true };
+    }),
+    // ─── Export all configs as JSON (secrets masked) ───
+    exportConfig: adminProcedure.query(async ({ ctx }) => {
+      const integrations = await getAllApiIntegrations();
+      const exportData = integrations.map(i => {
+        const masked = maskIntegrationSecrets(i);
+        return {
+          serviceCode: masked.serviceCode,
+          serviceName: masked.serviceName,
+          serviceNameTh: masked.serviceNameTh,
+          description: masked.description,
+          descriptionTh: masked.descriptionTh,
+          provider: masked.provider,
+          baseUrl: masked.baseUrl,
+          isActive: masked.isActive,
+          additionalConfig: masked.additionalConfig,
+          // Secrets are masked for safety
+          apiKey: masked.apiKey,
+          apiSecret: masked.apiSecret,
+          clientId: masked.clientId,
+          clientSecret: masked.clientSecret,
+          accessToken: masked.accessToken,
+          refreshToken: masked.refreshToken,
+        };
+      });
+      await createAuditLog({
+        userId: ctx.user.id, action: "api_integration_export",
+        resource: "api_integration", resourceId: "all",
+        details: `Exported ${integrations.length} API integrations config`,
+        ipAddress: ctx.req.ip || "unknown",
+      });
+      return {
+        version: "1.0",
+        exportedAt: new Date().toISOString(),
+        exportedBy: ctx.user.name || "admin",
+        integrations: exportData,
+      };
+    }),
+    // ─── Export with real secrets (for backup) ───
+    exportConfigWithSecrets: adminProcedure.query(async ({ ctx }) => {
+      const integrations = await getAllApiIntegrations();
+      const exportData = integrations.map(i => {
+        // Decrypt secrets for export
+        const decrypted: any = { ...i };
+        const secretFields = ["apiKey", "apiSecret", "clientId", "clientSecret", "accessToken", "refreshToken"];
+        for (const field of secretFields) {
+          if (decrypted[field] && isEncrypted(decrypted[field])) {
+            try { decrypted[field] = decrypt(decrypted[field]); } catch { /* keep as-is */ }
+          }
+        }
+        return {
+          serviceCode: decrypted.serviceCode,
+          serviceName: decrypted.serviceName,
+          serviceNameTh: decrypted.serviceNameTh,
+          description: decrypted.description,
+          descriptionTh: decrypted.descriptionTh,
+          provider: decrypted.provider,
+          baseUrl: decrypted.baseUrl,
+          isActive: decrypted.isActive,
+          additionalConfig: decrypted.additionalConfig,
+          apiKey: decrypted.apiKey || undefined,
+          apiSecret: decrypted.apiSecret || undefined,
+          clientId: decrypted.clientId || undefined,
+          clientSecret: decrypted.clientSecret || undefined,
+          accessToken: decrypted.accessToken || undefined,
+          refreshToken: decrypted.refreshToken || undefined,
+        };
+      });
+      await createAuditLog({
+        userId: ctx.user.id, action: "api_integration_export_secrets",
+        resource: "api_integration", resourceId: "all",
+        details: `Exported ${integrations.length} API integrations with secrets`,
+        ipAddress: ctx.req.ip || "unknown",
+      });
+      return {
+        version: "1.0",
+        exportedAt: new Date().toISOString(),
+        exportedBy: ctx.user.name || "admin",
+        includesSecrets: true,
+        integrations: exportData,
+      };
+    }),
+    // ─── Import configs from JSON ───
+    importConfig: adminProcedure.input(z.object({
+      integrations: z.array(z.object({
+        serviceCode: z.string(),
+        serviceName: z.string(),
+        serviceNameTh: z.string().optional(),
+        description: z.string().optional(),
+        descriptionTh: z.string().optional(),
+        provider: z.string().optional(),
+        baseUrl: z.string().optional(),
+        apiKey: z.string().optional(),
+        apiSecret: z.string().optional(),
+        clientId: z.string().optional(),
+        clientSecret: z.string().optional(),
+        accessToken: z.string().optional(),
+        refreshToken: z.string().optional(),
+        additionalConfig: z.any().optional(),
+        isActive: z.boolean().optional(),
+      })),
+      overwrite: z.boolean().default(false),
+    })).mutation(async ({ ctx, input }) => {
+      let imported = 0;
+      let skipped = 0;
+      const results: Array<{ serviceCode: string; action: string }> = [];
+      for (const item of input.integrations) {
+        const existing = await getApiIntegrationByCode(item.serviceCode);
+        if (existing && !input.overwrite) {
+          skipped++;
+          results.push({ serviceCode: item.serviceCode, action: "skipped" });
+          continue;
+        }
+        // Encrypt secret fields before storing
+        const secretFields = ["apiKey", "apiSecret", "clientId", "clientSecret", "accessToken", "refreshToken"];
+        const cleanItem: any = { ...item, updatedBy: ctx.user.id };
+        for (const field of secretFields) {
+          const val = cleanItem[field];
+          if (val && !val.includes("\u2022") && !isEncrypted(val)) {
+            cleanItem[field] = encrypt(val);
+          } else if (val?.includes("\u2022")) {
+            // Don't import masked values - keep existing
+            if (existing) {
+              cleanItem[field] = (existing as any)[field];
+            } else {
+              delete cleanItem[field];
+            }
+          }
+        }
+        await upsertApiIntegration(cleanItem);
+        imported++;
+        results.push({ serviceCode: item.serviceCode, action: existing ? "updated" : "created" });
+      }
+      await createAuditLog({
+        userId: ctx.user.id, action: "api_integration_import",
+        resource: "api_integration", resourceId: "bulk",
+        details: `Imported ${imported} integrations, skipped ${skipped}`,
+        ipAddress: ctx.req.ip || "unknown",
+      });
+      return { imported, skipped, results };
     }),
   }),
 

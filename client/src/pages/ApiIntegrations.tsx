@@ -12,6 +12,7 @@ import {
   Settings, Eye, EyeOff, Save, RefreshCw, Plus, Trash2,
   Building2, Fingerprint, Scale, MapPin, TreePine, MessageSquare, CreditCard, Bell,
   CheckCircle2, XCircle, AlertTriangle, Loader2, Globe, ChevronDown, ChevronUp,
+  Download, Upload, Shield, FileJson,
 } from "lucide-react";
 
 // ─── Service Definitions ───
@@ -499,6 +500,11 @@ export default function ApiIntegrations() {
   const { t, language } = useI18n();
   const isTh = language === "th";
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importData, setImportData] = useState("");
+  const [importOverwrite, setImportOverwrite] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isExportingSecrets, setIsExportingSecrets] = useState(false);
   const [newService, setNewService] = useState({
     serviceCode: "", serviceName: "", serviceNameTh: "",
     description: "", descriptionTh: "", provider: "", baseUrl: "",
@@ -531,6 +537,82 @@ export default function ApiIntegrations() {
     upsertMutation.mutate({ ...newService, isActive: false });
   };
 
+  // ─── Export/Import ───
+  const exportConfigQuery = trpc.apiIntegrations.exportConfig.useQuery(undefined, { enabled: false });
+  const exportSecretsQuery = trpc.apiIntegrations.exportConfigWithSecrets.useQuery(undefined, { enabled: false });
+  const importMutation = trpc.apiIntegrations.importConfig.useMutation({
+    onSuccess: (result) => {
+      toast.success(isTh
+        ? `นำเข้าสำเร็จ ${result.imported} รายการ${result.skipped > 0 ? `, ข้าม ${result.skipped} รายการ` : ""}`
+        : `Imported ${result.imported} services${result.skipped > 0 ? `, skipped ${result.skipped}` : ""}`);
+      refetch();
+      setImportDialogOpen(false);
+      setImportData("");
+      setImportOverwrite(false);
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const handleExport = async (withSecrets: boolean) => {
+    try {
+      if (withSecrets) {
+        setIsExportingSecrets(true);
+        const result = await exportSecretsQuery.refetch();
+        if (result.data) {
+          const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `forest-api-config-secrets-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          toast.success(isTh ? "ส่งออกพร้อม Secrets สำเร็จ" : "Exported with secrets");
+        }
+      } else {
+        setIsExporting(true);
+        const result = await exportConfigQuery.refetch();
+        if (result.data) {
+          const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `forest-api-config-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          toast.success(isTh ? "ส่งออกสำเร็จ (Secrets ถูกซ่อน)" : "Exported (secrets masked)");
+        }
+      }
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setIsExporting(false);
+      setIsExportingSecrets(false);
+    }
+  };
+
+  const handleImport = () => {
+    try {
+      const parsed = JSON.parse(importData);
+      if (!parsed.integrations || !Array.isArray(parsed.integrations)) {
+        toast.error(isTh ? "รูปแบบ JSON ไม่ถูกต้อง" : "Invalid JSON format");
+        return;
+      }
+      importMutation.mutate({ integrations: parsed.integrations, overwrite: importOverwrite });
+    } catch {
+      toast.error(isTh ? "JSON ไม่ถูกต้อง" : "Invalid JSON");
+    }
+  };
+
+  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setImportData(ev.target?.result as string || "");
+    };
+    reader.readAsText(file);
+  };
+
   // Summary stats
   const totalConfigured = integrations?.filter(i =>
     (i as any).hasApiKey || (i as any).hasClientId || (i as any).hasAccessToken
@@ -556,10 +638,24 @@ export default function ApiIntegrations() {
             </p>
           </div>
         </div>
-        <Button onClick={() => setAddDialogOpen(true)} variant="outline" className="gap-2">
-          <Plus className="h-4 w-4" />
-          {isTh ? "เพิ่มระบบใหม่" : "Add New Service"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => handleExport(false)} variant="outline" size="sm" className="gap-1.5" disabled={isExporting}>
+            {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {isTh ? "ส่งออก" : "Export"}
+          </Button>
+          <Button onClick={() => handleExport(true)} variant="outline" size="sm" className="gap-1.5" disabled={isExportingSecrets}>
+            {isExportingSecrets ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Shield className="h-3.5 w-3.5" />}
+            {isTh ? "ส่งออก + Secrets" : "Export + Secrets"}
+          </Button>
+          <Button onClick={() => setImportDialogOpen(true)} variant="outline" size="sm" className="gap-1.5">
+            <Upload className="h-3.5 w-3.5" />
+            {isTh ? "นำเข้า" : "Import"}
+          </Button>
+          <Button onClick={() => setAddDialogOpen(true)} variant="outline" size="sm" className="gap-1.5">
+            <Plus className="h-3.5 w-3.5" />
+            {isTh ? "เพิ่มระบบใหม่" : "Add New"}
+          </Button>
+        </div>
       </div>
 
       {/* ── Summary Bar ── */}
@@ -696,6 +792,78 @@ export default function ApiIntegrations() {
             <Button onClick={handleAddService} disabled={upsertMutation.isPending}>
               {upsertMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               {isTh ? "เพิ่ม" : "Add"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Import Dialog ── */}
+      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileJson className="h-5 w-5 text-blue-600" />
+              {isTh ? "นำเข้าการตั้งค่า API" : "Import API Configuration"}
+            </DialogTitle>
+            <DialogDescription>
+              {isTh
+                ? "อัปโหลดไฟล์ JSON ที่ส่งออกจากระบบ หรือวางข้อมูล JSON โดยตรง"
+                : "Upload a JSON file exported from the system, or paste JSON data directly"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="mb-1.5 block">{isTh ? "อัปโหลดไฟล์ JSON" : "Upload JSON File"}</Label>
+              <Input type="file" accept=".json" onChange={handleFileImport} />
+            </div>
+            <div>
+              <Label className="mb-1.5 block">{isTh ? "หรือวางข้อมูล JSON" : "Or Paste JSON Data"}</Label>
+              <textarea
+                className="w-full h-40 rounded-md border border-input bg-background px-3 py-2 text-sm font-mono resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+                value={importData}
+                onChange={e => setImportData(e.target.value)}
+                placeholder='{"version": "1.0", "integrations": [...]}'
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="overwrite"
+                checked={importOverwrite}
+                onChange={e => setImportOverwrite(e.target.checked)}
+                className="rounded border-gray-300"
+              />
+              <label htmlFor="overwrite" className="text-sm text-muted-foreground">
+                {isTh
+                  ? "เขียนทับระบบที่มีอยู่แล้ว (ถ้าไม่เลือก จะข้ามระบบที่ซ้ำกัน)"
+                  : "Overwrite existing services (if unchecked, duplicates will be skipped)"}
+              </label>
+            </div>
+            {importData && (() => {
+              try {
+                const parsed = JSON.parse(importData);
+                if (parsed.integrations) {
+                  return (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <p className="text-xs text-blue-700">
+                        {isTh
+                          ? `พบ ${parsed.integrations.length} ระบบในไฟล์ | ส่งออกเมื่อ: ${parsed.exportedAt || "-"} | โดย: ${parsed.exportedBy || "-"}${parsed.includesSecrets ? " | มี Secrets" : ""}`
+                          : `Found ${parsed.integrations.length} services | Exported: ${parsed.exportedAt || "-"} | By: ${parsed.exportedBy || "-"}${parsed.includesSecrets ? " | Includes Secrets" : ""}`}
+                      </p>
+                    </div>
+                  );
+                }
+              } catch { /* ignore parse errors */ }
+              return null;
+            })()}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setImportDialogOpen(false); setImportData(""); setImportOverwrite(false); }}>
+              {isTh ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button onClick={handleImport} disabled={!importData || importMutation.isPending} className="gap-2">
+              {importMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {isTh ? "นำเข้า" : "Import"}
             </Button>
           </DialogFooter>
         </DialogContent>

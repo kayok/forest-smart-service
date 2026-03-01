@@ -15,6 +15,7 @@ import { ForestMapOverlay } from "@/components/ForestMapOverlay";
 import PDPAConsentDialog from "@/components/PDPAConsentDialog";
 import { AddressChainSelect } from "@/components/AddressChainSelect";
 import { FormProgressIndicator } from "@/components/FormProgressIndicator";
+import { DbdAutoFill } from "@/components/DbdAutoFill";
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import type { ServiceType } from "../../../shared/services";
@@ -958,6 +959,32 @@ export default function ApplicationForm() {
                           : "Please fill in juristic person information as per the registration certificate"}
                       </p>
                     </div>
+
+                    {/* ── DBD Auto-fill Lookup ── */}
+                    <DbdAutoFill
+                      companyName={formData.companyName}
+                      taxId={formData.taxId}
+                      onAutoFill={(data) => {
+                        setFormData(prev => ({
+                          ...prev,
+                          companyName: data.companyName || prev.companyName,
+                          juristicType: (data.juristicType || prev.juristicType) as any,
+                          taxId: data.taxId || prev.taxId,
+                          registrationNumber: data.registrationNumber || prev.registrationNumber,
+                          registrationDate: data.registrationDate || prev.registrationDate,
+                          capitalAmount: data.capitalAmount || prev.capitalAmount,
+                          businessType: data.businessType || prev.businessType,
+                          companyAddress: data.companyAddress || prev.companyAddress,
+                          companyProvince: data.companyProvince || prev.companyProvince,
+                          companyDistrict: data.companyDistrict || prev.companyDistrict,
+                          companySubdistrict: data.companySubdistrict || prev.companySubdistrict,
+                          companyPostalCode: data.companyPostalCode || prev.companyPostalCode,
+                          companyPhone: data.companyPhone || prev.companyPhone,
+                          authorizedPerson: data.authorizedPerson || prev.authorizedPerson,
+                          authorizedPosition: data.authorizedPosition || prev.authorizedPosition,
+                        }));
+                      }}
+                    />
 
                     {/* ── Section 1: Company Basic Info ── */}
                     <div>

@@ -2198,3 +2198,34 @@
 - [x] 9. Write vitest tests (30 new + 63 updated, all passing)
 - [x] 10. Additional: Court, LED, Forest GIS, PromptPay service cards
 - [x] 11. Additional: Expandable card UI, summary bar, encryption notice
+
+## Phase 210: DBD Auto-fill + LINE Notify Webhook + Import/Export Config ✅
+
+### Feature 1: DBD Auto-fill in Juristic Person Form
+- [x] 1. Add DBD lookup tRPC endpoints (searchByName, getByJuristicId, mode)
+- [x] 2. Build DbdAutoFill component with auto-complete dropdown for juristic name
+- [x] 3. Build auto-fill on juristic ID input (13-digit)
+- [x] 4. Auto-populate: company name, type, address, authorized person, capital, registration date
+- [x] 5. Show DBD data preview card with confirm button before auto-fill
+- [x] 6. Integrated into ApplicationForm juristic person section
+
+### Feature 2: LINE Notify Webhook on Status Change
+- [x] 7. Enhanced lineNotify.ts with system-level webhook (admin-configured token)
+- [x] 8. Hook into updateStatus mutation (sendSystemLineNotifyWebhook)
+- [x] 9. Hook into payment confirmation (sendSystemLinePaymentNotify)
+- [x] 10. Hook into permit issuance (sendSystemLinePermitNotify)
+- [x] 11. Thai message templates with old/new status, officer name, timestamp
+- [x] 12. Graceful fallback if LINE Notify not configured (returns false)
+- [x] 13. testLineNotifyConnection function for admin testing
+
+### Feature 3: Import/Export API Config
+- [x] 14. Export endpoint (secrets masked) - exportConfig
+- [x] 15. Export with secrets endpoint - exportConfigWithSecrets
+- [x] 16. Import endpoint with overwrite option - importConfig
+- [x] 17. Export/Import/Export+Secrets buttons in ApiIntegrations header
+- [x] 18. Import dialog with file upload, JSON paste, preview, overwrite checkbox
+- [x] 19. Audit log for all import/export actions
+
+### Testing & Delivery
+- [x] 20. Write vitest tests (49 tests in phase210-features.test.ts)
+- [x] 21. Full test suite: 1,573 tests passing across 64 files
