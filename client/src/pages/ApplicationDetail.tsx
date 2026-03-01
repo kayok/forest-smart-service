@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DigitalSignaturePad, SignatureVerificationBadge } from "@/components/DigitalSignaturePad";
+// VerificationGatesPanel is now integrated into WorkflowProgress component
 import VerificationGatesPanel from "@/components/VerificationGatesPanel";
 import FieldInspectionPanel from "@/components/FieldInspectionPanel";
 import { toast } from "sonner";
@@ -397,6 +398,15 @@ export default function ApplicationDetail() {
 
         {/* Sidebar - stacked vertically, no overlap on mobile */}
         <div className="space-y-6 min-w-0">
+          {/* Field Inspection Panel - moved above workflow for quick access */}
+          {isOfficerView && isOfficer && app.status !== "draft" && app.status !== "submitted" && (
+            <FieldInspectionPanel
+              applicationId={app.id}
+              isOfficer={isOfficer}
+              isAdmin={user?.role ? isAdminRole(user.role) : false}
+            />
+          )}
+
           {/* Unified Workflow Progress + Verification Gates */}
           <WorkflowProgress
             applicationId={app.id}
@@ -417,17 +427,6 @@ export default function ApplicationDetail() {
               onClick={() => setLocation(`/payments?app=${app.id}`)}>
               {t("payment.title")}
             </Button>
-          )}
-
-          {/* VerificationGatesPanel is now integrated into WorkflowProgress above */}
-
-          {/* Field Inspection Panel */}
-          {isOfficerView && isOfficer && app.status !== "draft" && app.status !== "submitted" && (
-            <FieldInspectionPanel
-              applicationId={app.id}
-              isOfficer={isOfficer}
-              isAdmin={user?.role ? isAdminRole(user.role) : false}
-            />
           )}
 
           {/* Current Assignment Info */}

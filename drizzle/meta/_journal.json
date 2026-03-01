@@ -267,6 +267,13 @@
       "when": 1772354522842,
       "tag": "0037_red_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1772359331881,
+      "tag": "0038_solid_human_fly",
+      "breakpoints": true
     }
   ]
 }

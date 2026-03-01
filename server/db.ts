@@ -10,7 +10,7 @@ import {
   apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
   recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents, permitConditionTemplates, officerSignatures, emailTemplates,
   caConfigurations, userSigningKeys, signingKeyRequests, documentDigitalSignatures,
-  crlEntries, bulkKeyBatches, bulkKeyItems, caHealthChecks,
+  crlEntries, bulkKeyBatches, bulkKeyItems, caHealthChecks, stepDurationLogs,
   type InsertCaConfiguration, type InsertUserSigningKey, type InsertSigningKeyRequest, type InsertDocumentDigitalSignature,
   type InsertCrlEntry, type InsertBulkKeyBatch, type InsertBulkKeyItem, type InsertCaHealthCheck,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
@@ -19,6 +19,7 @@ import {
   type InsertApiIntegration, type InsertThaIDVerification,
   type InsertExternalVerification, type InsertVerificationGate,
   type InsertOfficerSignature,
+  type InsertStepDurationLog,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import type { ServiceType, ApplicationStatus } from "../shared/services";
@@ -5145,4 +5146,46 @@ export async function getCaHealthSummary() {
     });
   }
   return results;
+}
+
+
+// ─── Step Duration Logs ───
+export async function logStepDuration(data: InsertStepDurationLog) {
+  const db = await getDb();
+  const result = await db!.insert(stepDurationLogs).values(data);
+  return result[0].insertId;
+}
+
+export async function getStepDurationsForApplication(applicationId: number) {
+  const db = await getDb();
+  return db!.select().from(stepDurationLogs).where(eq(stepDurationLogs.applicationId, applicationId)).orderBy(stepDurationLogs.enteredAt);
+}
+
+export async function getAverageStepDurations(serviceType?: string) {
+  const db = await getDb();
+  const rows = serviceType
+    ? await db!.select().from(stepDurationLogs).where(eq(stepDurationLogs.serviceType, serviceType))
+    : await db!.select().from(stepDurationLogs);
+
+  // Group by fromStatus -> toStatus and calculate averages
+  const grouped: Record<string, { totalMs: number; count: number; minMs: number; maxMs: number }> = {};
+  for (const row of rows) {
+    const key = row.fromStatus;
+    if (!grouped[key]) {
+      grouped[key] = { totalMs: 0, count: 0, minMs: Infinity, maxMs: 0 };
+    }
+    grouped[key].totalMs += row.durationMs;
+    grouped[key].count += 1;
+    grouped[key].minMs = Math.min(grouped[key].minMs, row.durationMs);
+    grouped[key].maxMs = Math.max(grouped[key].maxMs, row.durationMs);
+  }
+
+  return Object.entries(grouped).map(([status, stats]) => ({
+    status,
+    avgDurationMs: Math.round(stats.totalMs / stats.count),
+    minDurationMs: stats.minMs === Infinity ? 0 : stats.minMs,
+    maxDurationMs: stats.maxMs,
+    count: stats.count,
+    avgDurationDays: Math.round((stats.totalMs / stats.count) / (1000 * 60 * 60 * 24) * 10) / 10,
+  }));
 }

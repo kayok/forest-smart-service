@@ -2468,3 +2468,35 @@
 ### Testing & Delivery
 - [x] 8. Write vitest tests for redesigned components (42 tests in phase219-features.test.ts)
 - [x] 9. Save checkpoint and sync to GitHub
+
+
+## Phase 220: Step Animations, Analytics, Notifications & Home Redesign
+
+### Feature 1: Animated Step Transitions
+- [ ] 1. Add CSS animations for step status changes (pulse, slide-in, fade)
+- [ ] 2. Animate current step indicator with ring pulse effect
+- [ ] 3. Smooth expand/collapse transitions for collapsible steps
+
+### Feature 2: Step Duration Analytics
+- [ ] 4. Create step_duration_logs table to track time per step
+- [ ] 5. Backend: log step transitions with timestamps
+- [ ] 6. Backend: calculate average duration per step vs SLA
+- [ ] 7. Frontend: display duration analytics in WorkflowProgress
+
+### Feature 3: Push Notification per Step Change
+- [ ] 8. Backend: send push notification when application changes step
+- [ ] 9. Include step name and application reference in notification
+- [ ] 10. Notify applicant and assigned officer on step change
+
+### Feature 4: Redesign Home Page
+- [ ] 11. Research in-app dashboard designs from real government/enterprise systems
+- [ ] 12. Create authenticated dashboard home with quick stats and actions
+- [ ] 13. Show pending tasks, recent applications, and quick links
+- [ ] 14. Keep landing page for non-logged-in users only
+- [ ] 15. Make home feel like part of the system, not external marketing page
+
+### Testing & Delivery
+- [ ] 16. Write vitest tests for all new features
+- [ ] 17. Save checkpoint and sync to GitHub
+
+- [x] 18. Move field inspection panel above workflow progress in ApplicationDetail

@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `step_duration_logs` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`applicationId` int NOT NULL,\n\t`serviceType` varchar(100),\n\t`fromStatus` varchar(100) NOT NULL,\n\t`toStatus` varchar(100) NOT NULL,\n\t`enteredAt` timestamp NOT NULL,\n\t`exitedAt` timestamp NOT NULL,\n\t`durationMs` int NOT NULL,\n\t`officerId` int,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `step_duration_logs_id` PRIMARY KEY(`id`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute CREATE TABLE `step_duration_logs` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`applicationId` int NOT NULL,\n\t`serviceType` varchar(100),\n\t`fromStatus` varchar(100) NOT NULL,\n\t`toStatus` varchar(100) NOT NULL,\n\t`enteredAt` timestamp NOT NULL,\n\t`exitedAt` timestamp NOT NULL,\n\t`durationMs` int NOT NULL,\n\t`officerId` int,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\tCONSTRAINT `step_duration_logs_id` PRIMARY KEY(`id`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1847
+}

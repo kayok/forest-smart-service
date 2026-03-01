@@ -265,7 +265,7 @@ describe("Phase 219: Unified Workflow Progress + Verification Gates Redesign", (
     });
 
     it("animates current step circle", () => {
-      expect(src).toContain("animate-pulse");
+      expect(src).toContain("animate-step-pulse");
     });
   });
 });

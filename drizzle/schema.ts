@@ -1158,3 +1158,19 @@ export const caHealthChecks = mysqlTable("ca_health_checks", {
 });
 export type CaHealthCheck = typeof caHealthChecks.$inferSelect;
 export type InsertCaHealthCheck = typeof caHealthChecks.$inferInsert;
+
+// ─── Step Duration Logs ───
+export const stepDurationLogs = mysqlTable("step_duration_logs", {
+  id: int("id").primaryKey().autoincrement(),
+  applicationId: int("applicationId").notNull(),
+  serviceType: varchar("serviceType", { length: 100 }),
+  fromStatus: varchar("fromStatus", { length: 100 }).notNull(),
+  toStatus: varchar("toStatus", { length: 100 }).notNull(),
+  enteredAt: timestamp("enteredAt").notNull(),
+  exitedAt: timestamp("exitedAt").notNull(),
+  durationMs: int("durationMs").notNull(),
+  officerId: int("officerId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type StepDurationLog = typeof stepDurationLogs.$inferSelect;
+export type InsertStepDurationLog = typeof stepDurationLogs.$inferInsert;

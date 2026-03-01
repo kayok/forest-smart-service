@@ -491,6 +491,16 @@ export function WorkflowProgress({
     { enabled: applicationId > 0 }
   );
 
+  // Step duration analytics
+  const { data: stepDurations } = trpc.stepDuration.getForApplication.useQuery(
+    { applicationId },
+    { enabled: applicationId > 0 }
+  );
+  const { data: avgDurations } = trpc.stepDuration.getAverages.useQuery(
+    { serviceType },
+    { enabled: !!serviceType }
+  );
+
   // Verification gates queries
   const { data: gates, refetch: refetchGates } = trpc.verificationGate.byApplication.useQuery({ applicationId });
   const { data: extVerifications, refetch: refetchExt } = trpc.externalVerification.byApplication.useQuery({ applicationId });
@@ -596,6 +606,28 @@ export function WorkflowProgress({
     }
     return map;
   }, [slaTrackingData]);
+
+  // Build step duration map
+  const durationMap = useMemo(() => {
+    const map = new Map<string, { durationMs: number; enteredAt: Date; exitedAt: Date }>();
+    if (stepDurations) {
+      for (const d of stepDurations as any[]) {
+        map.set(d.fromStatus, { durationMs: d.durationMs, enteredAt: new Date(d.enteredAt), exitedAt: new Date(d.exitedAt) });
+      }
+    }
+    return map;
+  }, [stepDurations]);
+
+  // Build average duration map
+  const avgDurationMap = useMemo(() => {
+    const map = new Map<string, { avgDurationMs: number; avgDurationDays: number; count: number }>();
+    if (avgDurations) {
+      for (const a of avgDurations as any[]) {
+        map.set(a.status, { avgDurationMs: a.avgDurationMs, avgDurationDays: a.avgDurationDays, count: a.count });
+      }
+    }
+    return map;
+  }, [avgDurations]);
 
   // Build gate map by type
   const gateMap = useMemo(() => {
@@ -844,7 +876,7 @@ export function WorkflowProgress({
         <div className="mt-2">
           <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-700 ${isRejected ? "bg-red-500" : isCancelled ? "bg-gray-400" : "bg-gradient-to-r from-green-500 to-emerald-600"}`}
+              className={`h-full rounded-full transition-all duration-1000 ease-out ${isRejected ? "bg-red-500" : isCancelled ? "bg-gray-400" : "bg-gradient-to-r from-green-500 to-emerald-600"} ${!isRejected && !isCancelled && completedMainSteps < totalMainSteps ? "animate-shimmer" : ""}`}
               style={{ width: `${Math.max((completedMainSteps / totalMainSteps) * 100, 3)}%` }}
             />
           </div>
@@ -929,11 +961,11 @@ export function WorkflowProgress({
               textClass = "text-gray-500 font-semibold";
               StepIcon = Ban;
             } else if (node.isCompleted) {
-              dotClass = `${node.stepDef?.color || "bg-green-500"} text-white shadow-sm`;
+              dotClass = `${node.stepDef?.color || "bg-green-500"} text-white shadow-sm animate-step-complete`;
               textClass = "text-foreground";
               StepIcon = CheckCircle2;
             } else if (node.isCurrent) {
-              dotClass = `${node.stepDef?.color || "bg-green-500"} text-white shadow-md ring-2 ring-offset-2 ring-green-400 animate-pulse`;
+              dotClass = `${node.stepDef?.color || "bg-green-500"} text-white shadow-md ring-2 ring-offset-2 ring-green-400 animate-step-pulse animate-step-glow`;
               textClass = "text-foreground font-semibold";
               StepIcon = CircleDot;
             } else {
@@ -955,7 +987,7 @@ export function WorkflowProgress({
               ? ` (${isTh ? `รอบที่ ${node.roundNumber}` : `Round ${node.roundNumber}`})`
               : "";
 
-            const lineColor = node.isCompleted ? "bg-green-300" : isRevision ? "bg-amber-200" : "bg-gray-200";
+            const lineColor = node.isCompleted ? "bg-green-300 animate-connector-grow" : isRevision ? "bg-amber-200" : "bg-gray-200";
 
             // Check if this step has a hop-out (external dependency)
             const gate = isMainStep ? getGateForStep(node.status) : null;
@@ -964,7 +996,7 @@ export function WorkflowProgress({
             const isWaitingExternal = isHopOutStep && (node.isCurrent || (gate && gate.status !== "passed" && gate.status !== "waived" && gate.status !== "not_required"));
 
             return (
-              <div key={nodeKey} className="relative">
+              <div key={nodeKey} className={`relative animate-step-slide-in ${node.isCurrent ? 'animate-step-slide-in' : ''}`} style={{ animationDelay: `${nodeIdx * 60}ms`, animationFillMode: 'both' }}>
                 {/* Connector line */}
                 {!isLastNode && (
                   <div
@@ -1011,7 +1043,7 @@ export function WorkflowProgress({
                               <CheckCircle2 className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
                             )}
                             {node.isCurrent && !isTerminal && (
-                              <Badge className="text-[9px] py-0 px-1.5 bg-green-100 text-green-700 border-green-300 flex-shrink-0">
+                              <Badge className="text-[9px] py-0 px-1.5 bg-green-100 text-green-700 border-green-300 flex-shrink-0 animate-badge-pop">
                                 {isTh ? "ขั้นตอนปัจจุบัน" : "Current"}
                               </Badge>
                             )}
@@ -1041,12 +1073,40 @@ export function WorkflowProgress({
                         {stepSla && isMainStep && (node.isCurrent || node.isCompleted) && (
                           <SlaStepBadge slaItem={stepSla} language={language} />
                         )}
+
+                        {/* Step Duration Analytics */}
+                        {isMainStep && node.isCompleted && (() => {
+                          const dur = durationMap.get(node.status);
+                          const avg = avgDurationMap.get(node.status);
+                          if (!dur && !avg) return null;
+                          const durationDays = dur ? Math.round((dur.durationMs / (1000 * 60 * 60 * 24)) * 10) / 10 : null;
+                          const avgDays = avg ? avg.avgDurationDays : null;
+                          const isFaster = durationDays !== null && avgDays !== null && durationDays <= avgDays;
+                          return (
+                            <div className="mt-0.5 flex items-center gap-2 text-[10px]">
+                              {durationDays !== null && (
+                                <span className="flex items-center gap-0.5 text-muted-foreground">
+                                  <Timer className="h-2.5 w-2.5" />
+                                  {isTh ? `ใช้เวลา ${durationDays} วัน` : `${durationDays}d`}
+                                </span>
+                              )}
+                              {avgDays !== null && (
+                                <span className={`flex items-center gap-0.5 px-1 py-0.5 rounded ${isFaster ? 'text-green-600 bg-green-50' : 'text-amber-600 bg-amber-50'}`}>
+                                  {isFaster ? <CheckCircle2 className="h-2.5 w-2.5" /> : <AlertCircle className="h-2.5 w-2.5" />}
+                                  {isTh
+                                    ? `เฉลี่ย ${avgDays} วัน`
+                                    : `avg ${avgDays}d`}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </CollapsibleTrigger>
 
                   {/* ─── Collapsible content ─── */}
-                  <CollapsibleContent>
+                  <CollapsibleContent className="workflow-collapsible-content data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 duration-200">
                     <div className="ml-[52px] mb-3 space-y-2">
                       {/* Hop-out panel: External Verification agencies */}
                       {isHopOutStep && hopOutDef?.type === "external_verification" && (

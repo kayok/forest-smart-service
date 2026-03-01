@@ -110,6 +110,7 @@ import {
   createBulkKeyBatch, getBulkKeyBatches, getBulkKeyBatchById, updateBulkKeyBatch,
   createBulkKeyItem, getBulkKeyItemsByBatch, updateBulkKeyItem,
   createCaHealthCheck, getCaHealthChecks, getLatestCaHealthCheck, getCaHealthSummary,
+  logStepDuration, getStepDurationsForApplication, getAverageStepDurations,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -6501,6 +6502,108 @@ export const appRouter = router({
         await updateCaTestResult(ca.id, "failed");
         return { caId: ca.id, caName: ca.name, status: "error", latencyMs, message: e.message };
       }
+    }),
+  }),
+
+  // ─── Step Duration Analytics ───
+  stepDuration: router({
+    log: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      serviceType: z.string().optional(),
+      fromStatus: z.string(),
+      toStatus: z.string(),
+      enteredAt: z.number(),
+      exitedAt: z.number(),
+    })).mutation(async ({ input }) => {
+      const durationMs = input.exitedAt - input.enteredAt;
+      const id = await logStepDuration({
+        applicationId: input.applicationId,
+        serviceType: input.serviceType || null,
+        fromStatus: input.fromStatus,
+        toStatus: input.toStatus,
+        enteredAt: new Date(input.enteredAt),
+        exitedAt: new Date(input.exitedAt),
+        durationMs,
+      });
+      return { id, durationMs };
+    }),
+    getForApplication: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+    })).query(async ({ input }) => {
+      return getStepDurationsForApplication(input.applicationId);
+    }),
+    getAverages: protectedProcedure.input(z.object({
+      serviceType: z.string().optional(),
+    })).query(async ({ input }) => {
+      return getAverageStepDurations(input.serviceType);
+    }),
+  }),
+
+  // ─── Step Change Notifications ───
+  stepNotification: router({
+    notifyStepChange: protectedProcedure.input(z.object({
+      applicationId: z.number(),
+      fromStep: z.string(),
+      toStep: z.string(),
+      message: z.string().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      const STEP_LABELS_TH: Record<string, string> = {
+        draft: "ร่างคำขอ", submitted: "ยื่นคำขอ", under_review: "ตรวจสอบเอกสาร",
+        pending_verification: "รอตรวจสอบหน่วยงานภายนอก", pending_inspection: "รอตรวจสอบพื้นที่",
+        officer_approved: "เจ้าหน้าที่อนุมัติ", governor_review: "ส่งผู้ว่าราชการจังหวัด",
+        governor_approved: "ผู้ว่าฯ อนุมัติ", committee_review: "ส่งคณะกรรมการ",
+        committee_approved: "คณะกรรมการอนุมัติ", payment_pending: "รอชำระเงิน",
+        payment_completed: "ชำระเงินแล้ว", permit_issued: "ออกใบอนุญาต",
+        rejected: "ปฏิเสธ", cancelled: "ยกเลิก",
+      };
+      const STEP_LABELS_EN: Record<string, string> = {
+        draft: "Draft", submitted: "Submitted", under_review: "Document Review",
+        pending_verification: "External Verification", pending_inspection: "Field Inspection",
+        officer_approved: "Officer Approved", governor_review: "Governor Review",
+        governor_approved: "Governor Approved", committee_review: "Committee Review",
+        committee_approved: "Committee Approved", payment_pending: "Payment Pending",
+        payment_completed: "Payment Completed", permit_issued: "Permit Issued",
+        rejected: "Rejected", cancelled: "Cancelled",
+      };
+      // Get application to find the applicant
+      const app = await getApplicationById(input.applicationId);
+      if (!app) throw new TRPCError({ code: "NOT_FOUND" });
+      const fromLabelTh = STEP_LABELS_TH[input.fromStep] || input.fromStep;
+      const toLabelTh = STEP_LABELS_TH[input.toStep] || input.toStep;
+      const fromLabelEn = STEP_LABELS_EN[input.fromStep] || input.fromStep;
+      const toLabelEn = STEP_LABELS_EN[input.toStep] || input.toStep;
+      // Create notification for the applicant
+      await createNotification({
+        userId: app.applicantId,
+        type: "status_change",
+        titleTh: `คำขอ ${app.applicationNumber} เปลี่ยนขั้นตอน`,
+        titleEn: `Application ${app.applicationNumber} step changed`,
+        messageTh: input.message || `คำขอของคุณเปลี่ยนจาก "${fromLabelTh}" เป็น "${toLabelTh}"`,
+        messageEn: input.message || `Your application changed from "${fromLabelEn}" to "${toLabelEn}"`,
+        relatedApplicationId: app.id,
+      });
+      // Notify assigned officer if exists
+      if (app.currentOfficerId && app.currentOfficerId !== ctx.user.id) {
+        await createNotification({
+          userId: app.currentOfficerId,
+          type: "status_change",
+          titleTh: `คำขอ ${app.applicationNumber} เปลี่ยนขั้นตอน`,
+          titleEn: `Application ${app.applicationNumber} step changed`,
+          messageTh: `คำขอ ${app.applicationNumber} เปลี่ยนจาก "${fromLabelTh}" เป็น "${toLabelTh}"`,
+          messageEn: `Application ${app.applicationNumber} changed from "${fromLabelEn}" to "${toLabelEn}"`,
+          relatedApplicationId: app.id,
+        });
+      }
+      // Send web push notification to applicant
+      try {
+        await sendPushNotification(app.applicantId, {
+          title: `คำขอ ${app.applicationNumber} อัปเดต`,
+          body: `ขั้นตอนใหม่: ${toLabelTh}`,
+          url: `/applications/${input.applicationId}`,
+          tag: `step-${input.applicationId}`,
+        });
+      } catch (e) { console.warn("[StepNotification Push] Failed:", e); }
+      return { success: true, notifiedApplicant: true, notifiedOfficer: !!app.currentOfficerId };
     }),
   }),
 });

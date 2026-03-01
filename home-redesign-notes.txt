@@ -1,0 +1,32 @@
+Home Page Redesign Notes - Phase 220
+
+Problem: When user clicks "Home" menu, they see a marketing/landing page that feels like
+they've logged out. Need to make it feel like they're still inside the system.
+
+Design Patterns from Research:
+1. Government Dashboard (Image 4,5,6) - Stats cards at top, charts, recent activity
+2. SaaS Admin Panel (Image 1,7,8) - Welcome greeting, KPI cards, task list, recent items
+3. Sub-District Gov Dashboard (Image 6) - Overview stats, population/data charts
+
+Key Design Decisions for Forest Smart Service Home:
+- For LOGGED IN users: Show a personalized dashboard with:
+  * Welcome greeting with user name
+  * Quick action buttons (new application, check status, etc.)
+  * Stats cards (my applications, pending, approved, etc.)
+  * Recent applications list
+  * Notifications summary
+  * Quick links to common tasks
+  
+- For OFFICERS: Show officer-specific dashboard:
+  * Pending reviews count
+  * My assigned applications
+  * SLA warnings
+  * Recent activity
+
+- For NOT LOGGED IN: Show a simplified landing with login CTA
+  (but still feel like part of the system, not a marketing page)
+
+Layout: 
+- Top: Welcome banner with user greeting + quick actions
+- Middle: Stats cards row (4 cards)
+- Bottom: Two columns - Recent applications | Notifications/Activity
