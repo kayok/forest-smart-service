@@ -2315,4 +2315,35 @@
 
 ### Testing & Delivery
 - [x] 19. Written 31 vitest tests in phase214-features.test.ts (all passing)
-- [ ] 20. Save checkpoint and sync to GitHub
+- [x] 20. Save checkpoint and sync to GitHub (version: d587b004)
+
+## Phase 215: Email Template Editor + Signature Verification + CA Integration
+
+### Feature 1: Email Template Editor UI (Admin)
+- [x] 1. Admin page for email template management with list/grid view + category filter
+- [x] 2. WYSIWYG-style template editor with syntax highlighting for {{variables}}
+- [x] 3. Live preview panel showing rendered template with sample data
+- [x] 4. Variable insertion toolbar (click to insert {{variable}})
+- [x] 5. Template preview with variable rendering
+- [x] 6. Create/edit/delete dialogs with bilingual support
+- [x] 7. Route at /admin/email-templates, DashboardLayout nav (Mail icon), breadcrumb
+
+### Feature 2: Digital Signature Verification Page (Public)
+- [x] 8. Enhanced public verification page at /verify with DS-code input
+- [x] 9. QR Code scanning support via camera for mobile users
+- [x] 10. Verification result: signer info, timestamp, compliance level, validity
+- [x] 11. Certificate-style verification display with green/red status
+- [x] 12. Compliance badges (Type 1/2/3 with มาตรา references)
+- [x] 13. Public route (no auth required) with Thai/English support
+
+### Feature 3: CA Provider Integration (Thai Digital ID / NRCA)
+- [x] 14. caProviderIntegration.ts module: Thai Digital ID, NRCA, INET, Custom CA, Self-Signed
+- [x] 15. Provider-specific connectivity testing (testCaConnectivity)
+- [x] 16. Certificate chain validation (validateCertificateChain)
+- [x] 17. Certificate request with CSR generation (requestCertificate)
+- [x] 18. Provider requirements + setup guides in Thai/English (getProviderRequirements)
+- [x] 19. CA Config page enhanced with setup guide, provider-specific placeholders
+
+### Testing & Delivery
+- [x] 20. Written 57 vitest tests in phase215-features.test.ts (all passing)
+- [ ] 21. Save checkpoint and sync to GitHub

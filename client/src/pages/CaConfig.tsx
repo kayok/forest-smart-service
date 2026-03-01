@@ -498,12 +498,34 @@ export default function CaConfig() {
               </div>
             </div>
 
+            {/* Setup Guide */}
+            {form.providerType !== "self_signed" && (
+              <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/50 rounded-lg p-4 space-y-2">
+                <h4 className="font-medium text-sm flex items-center gap-2 text-blue-700 dark:text-blue-300">
+                  <Shield className="h-4 w-4" />
+                  {lang === "th" ? "ขั้นตอนการตั้งค่า" : "Setup Guide"}
+                </h4>
+                <ol className="text-xs text-blue-600 dark:text-blue-400 space-y-1 list-decimal list-inside">
+                  {(lang === "th"
+                    ? (form.providerType === "thai_digital_id" ? ["ลงทะเบียนที่ Thai Digital ID (thaidigitalid.com)", "สมัครบัญชี Organization Certificate Authority", "รับ API Credentials (Client ID + Secret)", "กำหนดค่า Endpoint URL และ API Key ด้านล่าง"]
+                      : form.providerType === "nrca" ? ["ติดต่อ ETDA เพื่อลงทะเบียนเป็น Subordinate CA", "ส่งเอกสารองค์กรและข้อมูลเจ้าหน้าที่", "รับ NRCA Root Certificate และ API Access", "กำหนดค่า API Key และอัปโหลด Certificate Chain"]
+                      : form.providerType === "inet_ca" ? ["ติดต่อ INET เพื่อสมัครบริการ CA", "ดำเนินการ KYC และยืนยันตัวตนองค์กร", "รับ API Credentials และเอกสาร", "กำหนดค่า Endpoint และ API Key"]
+                      : ["รับ API Credentials จาก CA Provider", "กำหนดค่า CA Endpoint URL", "อัปโหลด Root Certificate และ Certificate Chain", "ทดสอบการเชื่อมต่อ"])
+                    : (form.providerType === "thai_digital_id" ? ["Register at Thai Digital ID portal", "Apply for Organization CA account", "Get API credentials (Client ID + Secret)", "Configure endpoint URL and API key below"]
+                      : form.providerType === "nrca" ? ["Contact ETDA to register as Subordinate CA", "Submit organization documents", "Receive NRCA root certificate and API access", "Configure API key and upload certificate chain"]
+                      : form.providerType === "inet_ca" ? ["Contact INET for CA service subscription", "Complete KYC and organization verification", "Receive API credentials", "Configure endpoint and API key"]
+                      : ["Obtain API credentials from CA provider", "Configure CA endpoint URL", "Upload root certificate and chain", "Test connectivity"])
+                  ).map((step, i) => <li key={i}>{step}</li>)}
+                </ol>
+              </div>
+            )}
+
             {form.providerType !== "self_signed" && (
               <div className="space-y-4 border-t pt-4">
                 <h4 className="font-medium text-sm">{lang === "th" ? "การเชื่อมต่อ CA" : "CA Connection"}</h4>
                 <div>
                   <Label>Endpoint URL</Label>
-                  <Input value={form.endpoint} onChange={e => setForm(f => ({ ...f, endpoint: e.target.value }))} placeholder="https://ca.example.com/api" />
+                  <Input value={form.endpoint} onChange={e => setForm(f => ({ ...f, endpoint: e.target.value }))} placeholder={form.providerType === "thai_digital_id" ? "https://api.thaidigitalid.com/v1" : form.providerType === "nrca" ? "https://nrca.go.th/cmp" : form.providerType === "inet_ca" ? "https://ca.inet.co.th/api" : "https://your-ca.example.com/api"} />
                 </div>
                 <div>
                   <Label>API Key</Label>

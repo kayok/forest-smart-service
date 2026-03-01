@@ -57,6 +57,7 @@ import DigitalLicense from "./pages/DigitalLicense";
 import SavedDrafts from "./pages/SavedDrafts";
 import ApiIntegrations from "./pages/ApiIntegrations";
 import CaConfig from "./pages/CaConfig";
+import EmailTemplateEditor from "./pages/EmailTemplateEditor";
 import VerificationDashboard from "./pages/VerificationDashboard";
 import InspectionCalendar from "./pages/InspectionCalendar";
 import RecurringInspections from "./pages/RecurringInspections";
@@ -150,6 +151,7 @@ function Router() {
       <Route path={"/admin/faq"}>{() => <OfficerRoute component={FaqAdmin} />}</Route>
       <Route path={"/admin/api-integrations"}>{() => <OfficerRoute component={ApiIntegrations} />}</Route>
       <Route path={"/admin/ca-config"}>{() => <OfficerRoute component={CaConfig} />}</Route>
+      <Route path={"/admin/email-templates"}>{() => <OfficerRoute component={EmailTemplateEditor} />}</Route>
       <Route path={"/admin/verification-dashboard"}>{() => <OfficerRoute component={VerificationDashboard} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>

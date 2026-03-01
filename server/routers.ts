@@ -5625,27 +5625,46 @@ export const appRouter = router({
       return { success: true };
     }),
     test: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
-      // Simulate CA connectivity test
+      // Provider-specific CA connectivity test
       const ca = await getCaConfigurationById(input.id);
       if (!ca) throw new TRPCError({ code: "NOT_FOUND" });
       try {
-        if (ca.providerType === "self_signed") {
-          await updateCaTestResult(input.id, "success");
-          return { success: true, message: "Self-signed CA is ready" };
-        }
-        // For external CAs, test endpoint connectivity
-        if (ca.endpoint) {
-          const resp = await fetch(ca.endpoint, { method: "HEAD", signal: AbortSignal.timeout(5000) }).catch(() => null);
-          const result = resp?.ok ? "success" : "failed";
-          await updateCaTestResult(input.id, result as any);
-          return { success: result === "success", message: result === "success" ? "CA endpoint reachable" : "CA endpoint unreachable" };
-        }
-        await updateCaTestResult(input.id, "success");
-        return { success: true, message: "Configuration valid" };
-      } catch {
+        const { testCaConnectivity } = await import("./caProviderIntegration");
+        const result = await testCaConnectivity(ca as any);
+        await updateCaTestResult(input.id, result.success ? "success" : "failed");
+        return { success: result.success, message: result.message, latencyMs: result.latencyMs, serverInfo: result.serverInfo };
+      } catch (e: any) {
         await updateCaTestResult(input.id, "failed");
-        return { success: false, message: "Test failed" };
+        return { success: false, message: `Test failed: ${e.message}` };
       }
+    }),
+    providerRequirements: publicProcedure.input(z.object({ providerType: z.string() })).query(async ({ input }) => {
+      const { getProviderRequirements } = await import("./caProviderIntegration");
+      return getProviderRequirements(input.providerType);
+    }),
+    requestCertificate: adminProcedure.input(z.object({
+      caId: z.number(),
+      commonName: z.string(),
+      organization: z.string().optional(),
+      email: z.string().optional(),
+      citizenId: z.string().optional(),
+      publicKey: z.string(),
+    })).mutation(async ({ input, ctx }) => {
+      const ca = await getCaConfigurationById(input.caId);
+      if (!ca) throw new TRPCError({ code: "NOT_FOUND" });
+      const { requestCertificate } = await import("./caProviderIntegration");
+      const result = await requestCertificate(ca as any, {
+        commonName: input.commonName,
+        organization: input.organization || "กรมป่าไม้",
+        country: "TH",
+        email: input.email,
+        citizenId: input.citizenId,
+        publicKey: input.publicKey,
+      });
+      if (result.success) {
+        await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "request_certificate", resource: "ca_configuration", resourceId: String(input.caId), details: { commonName: input.commonName, serial: result.certificateSerial } });
+      }
+      return result;
     }),
   }),
   // ─── Signing Keys (Officer) ───
