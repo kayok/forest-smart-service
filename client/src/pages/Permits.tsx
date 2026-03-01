@@ -522,6 +522,7 @@ ${selected.map((p: any, i: number) => {
             await signMutation.mutateAsync({
               permitId: data.permitId,
               signerName: data.signerName,
+              signatureImageDataUrl: data.signatureImage,
             });
             utils.permit.listFiltered.invalidate();
           }}

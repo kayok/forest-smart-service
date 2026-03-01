@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useLocation } from "wouter";
-import { FileText, Plus, Search, Eye, CreditCard, Clock, Loader2, Upload } from "lucide-react";
+import { FileText, Plus, Search, Eye, CreditCard, Clock, Loader2, Upload, CloudOff } from "lucide-react";
 import { useState } from "react";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 export default function Applications() {
   const { t, language } = useI18n();
@@ -21,6 +22,10 @@ export default function Applications() {
 
   return (
     <div>
+      <SubNavTabs tabs={[
+        { labelKey: "nav.myApplications", path: "/applications", icon: FileText },
+        { labelKey: "nav.savedDrafts", path: "/saved-drafts", icon: CloudOff },
+      ]} />
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t("nav.myApplications")}</h1>

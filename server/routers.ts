@@ -714,6 +714,54 @@ export const appRouter = router({
     myVerifications: protectedProcedure.query(async ({ ctx }) => {
       return getThaIDVerificationsByUser(ctx.user.id);
     }),
+    verifyCallback: protectedProcedure.input(z.object({
+      code: z.string(),
+      state: z.string().optional(),
+      redirectUri: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      // Parse state to get applicationId if present
+      let applicationId: number | undefined;
+      if (input.state) {
+        try {
+          const stateData = JSON.parse(input.state);
+          applicationId = stateData.appId;
+        } catch { /* ignore */ }
+      }
+      // Exchange code for identity via ThaID
+      const result = await verifyIdentity({
+        citizenId: "",
+        fullName: "",
+        code: input.code,
+        redirectUri: input.redirectUri,
+      });
+      // Store verification
+      await createThaIDVerification({
+        applicationId,
+        userId: ctx.user.id,
+        citizenId: result.userInfo?.pid || "",
+        fullName: result.userInfo?.name || ctx.user.name || "",
+        verificationMethod: result.userInfo?.method || (isSimulationMode() ? "thaid_simulation" : "thaid_real"),
+        verified: result.success,
+        rawResponse: result,
+        sessionState: result.sessionState,
+        errorMessage: result.error,
+        verifiedAt: result.success ? new Date() : undefined,
+      });
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "thaid_callback_verify", resource: "user",
+        resourceId: ctx.user.id.toString(),
+        details: { success: result.success, method: result.userInfo?.method, applicationId },
+      });
+      return {
+        success: result.success,
+        name: result.userInfo?.name,
+        citizenId: result.userInfo?.pid,
+        dateOfBirth: result.userInfo?.birthdate,
+        applicationId,
+        applicationNumber: applicationId ? `APP-${applicationId}` : undefined,
+      };
+    }),
   }),
 
   payment: router({
@@ -946,6 +994,7 @@ export const appRouter = router({
     signPermit: protectedProcedure.input(z.object({
       permitId: z.number(),
       signerName: z.string(),
+      signatureImageDataUrl: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
       const db = (await import("./db")).getDb;
       const dbInstance = await db();
@@ -963,12 +1012,25 @@ export const appRouter = router({
         issuedDate: permit.issuedDate,
         applicationNumber: permit.permitNumber,
       });
-
+      // Upload signature image to S3 if provided
+      let signatureImageUrl: string | undefined;
+      if (input.signatureImageDataUrl) {
+        try {
+          const base64Data = input.signatureImageDataUrl.replace(/^data:image\/\w+;base64,/, "");
+          const buffer = Buffer.from(base64Data, "base64");
+          const fileKey = `signatures/permit-${input.permitId}-${Date.now()}.png`;
+          const { url } = await storagePut(fileKey, buffer, "image/png");
+          signatureImageUrl = url;
+        } catch (e) {
+          console.warn("Failed to upload permit signature image:", e);
+        }
+      }
       await dbInstance.update(permits).set({
         digitalSignatureHash: signatureHash,
         verificationCode,
         signedBy: input.signerName,
         signedAt: new Date(),
+        signatureImageUrl: signatureImageUrl || null,
       }).where(eq(permits.id, input.permitId));
 
       await createAuditLog({

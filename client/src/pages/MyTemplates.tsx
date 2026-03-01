@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Bookmark, Plus, Trash2, FileText, Copy, Loader2, Edit2 } from "lucide-react";
+import { Bookmark, Plus, Trash2, FileText, Copy, Loader2, Edit2, HelpCircle, Calendar } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ม.4(1) กรุงเทพฯ", en: "Sec.4(1) Bangkok" },
@@ -66,6 +67,11 @@ export default function MyTemplates() {
 
   return (
     <div className="container max-w-4xl py-8 space-y-6">
+      <SubNavTabs tabs={[
+        { labelKey: "nav.faq", path: "/faq", icon: HelpCircle },
+        { labelKey: "nav.myTemplates", path: "/my-templates", icon: Bookmark },
+        { labelKey: "nav.queueBooking", path: "/queue-booking", icon: Calendar },
+      ]} />
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">

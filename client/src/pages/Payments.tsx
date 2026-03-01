@@ -2,10 +2,11 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, CreditCard, QrCode, Banknote, Receipt, CheckCircle2, Clock, Download, Printer, AlertCircle } from "lucide-react";
+import { Loader2, CreditCard, QrCode, Banknote, Receipt, CheckCircle2, Clock, Download, Printer, AlertCircle, Award } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 export default function Payments() {
   const { t, language } = useI18n();
@@ -143,6 +144,10 @@ export default function Payments() {
 
   return (
     <div>
+      <SubNavTabs tabs={[
+        { labelKey: "nav.payments", path: "/payments", icon: CreditCard },
+        { labelKey: "nav.digitalLicense", path: "/digital-license", icon: Award },
+      ]} />
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">{t("payment.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">

@@ -204,6 +204,7 @@ export const permits = mysqlTable("permits", {
   verificationCode: varchar("verificationCode", { length: 32 }),
   signedBy: varchar("signedBy", { length: 255 }),
   signedAt: timestamp("signedAt"),
+  signatureImageUrl: text("signatureImageUrl"),
   issuedBy: int("issuedBy").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

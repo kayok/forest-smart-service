@@ -6,10 +6,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useLocation } from "wouter";
 import {
   Award, QrCode, Download, Shield, Calendar, MapPin, User, FileText,
-  CheckCircle2, Clock, ArrowLeft, Smartphone, Share2, Printer, ExternalLink,
+  CheckCircle2, Clock, ArrowLeft, Smartphone, Share2, Printer, ExternalLink, CreditCard,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 const GARUDA_URL = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/nbXxyHsbmkvthfTR.png";
 
@@ -194,6 +195,11 @@ export default function DigitalLicense() {
                   <Shield className="h-3.5 w-3.5 text-green-700" />
                   <span className="text-xs font-semibold text-green-800">{isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
                 </div>
+                {selectedPermit.signatureImageUrl && (
+                  <div className="bg-white rounded-md p-2 mb-2 border border-green-100">
+                    <img src={selectedPermit.signatureImageUrl} alt="Signature" className="max-h-16 mx-auto" />
+                  </div>
+                )}
                 <div className="text-[10px] text-green-700 space-y-0.5">
                   <p>{isTh ? "ผู้ลงนาม:" : "By:"} {selectedPermit.signedBy || "-"}</p>
                   <p>{isTh ? "รหัสยืนยัน:" : "Code:"} <span className="font-mono font-semibold">{selectedPermit.verificationCode || "-"}</span></p>
@@ -273,6 +279,10 @@ export default function DigitalLicense() {
 
   return (
     <div className="max-w-lg mx-auto space-y-6">
+      <SubNavTabs tabs={[
+        { labelKey: "nav.payments", path: "/payments", icon: CreditCard },
+        { labelKey: "nav.digitalLicense", path: "/digital-license", icon: Award },
+      ]} />
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center">
           <Smartphone className="h-5 w-5 text-white" />

@@ -66,6 +66,7 @@ import PermitRenewal from "./pages/PermitRenewal";
 import PermitConditionTemplates from "./pages/PermitConditionTemplates";
 import ESignatureManagement from "./pages/ESignatureManagement";
 import AnalyticsDashboard from "./pages/AnalyticsDashboard";
+import ThaIDCallback from "./pages/ThaIDCallback";
 import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -102,6 +103,7 @@ function Router() {
       <Route path={"verify"} component={VerifyPermit} />
       <Route path="/document-guide/:serviceType" component={DocumentGuide} />
       <Route path="/document-guide" component={DocumentGuide} />
+      <Route path="/thaid/callback" component={ThaIDCallback} />
       <Route path="/pdpa" component={PDPADashboard} />
       <Route path="/privacy-policy" component={PrivacyPolicy} />
       <Route path="/terms-of-service" component={TermsOfService} />

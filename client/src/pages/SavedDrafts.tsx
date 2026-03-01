@@ -11,6 +11,7 @@ import { getStorageStats } from "@/lib/offlineStorage";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
+import { SubNavTabs } from "@/components/SubNavTabs";
 import {
   FileText,
   Trash2,
@@ -86,6 +87,10 @@ export default function SavedDrafts() {
 
   return (
     <div className="container max-w-4xl py-8">
+      <SubNavTabs tabs={[
+        { labelKey: "nav.myApplications", path: "/applications", icon: FileText },
+        { labelKey: "nav.savedDrafts", path: "/saved-drafts", icon: CloudOff },
+      ]} />
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>

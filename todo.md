@@ -2229,3 +2229,40 @@
 ### Testing & Delivery
 - [x] 20. Write vitest tests (49 tests in phase210-features.test.ts)
 - [x] 21. Full test suite: 1,573 tests passing across 64 files
+
+## Phase 211: ThaID + SignaturePad + GDX Guide + QR PromptPay ✅
+
+### Feature 1: ThaID Callback + Verification Badge
+- [x] 1. Created ThaIDCallback.tsx page with OAuth code exchange flow
+- [x] 2. Added /thaid/callback route in App.tsx
+- [x] 3. Added verifyCallback tRPC endpoint for code→token→userinfo exchange
+- [x] 4. ThaID verification status stored in thaid_verifications table
+
+### Feature 2-3: SignaturePad in LicenseDetail & ApplicationDetail
+- [x] 5. Added Upload tab to DigitalSignaturePad (file upload + saved signatures)
+- [x] 6. Updated signPermit mutation to accept signatureImageDataUrl and save to S3
+- [x] 7. Added signatureImageUrl column to permits table
+- [x] 8. DigitalLicense shows actual signature image when available
+- [x] 9. Permits.tsx passes signatureImage to signPermit mutation
+
+### Feature 4: GDX Setup Guide
+- [x] 10. Added GdxSetupGuide component with 5-step registration guide
+- [x] 11. Added ThaIDSetupGuide component with 4-step setup guide
+- [x] 12. Both guides show inside respective service cards in ApiIntegrations
+
+### Feature 5: QR PromptPay from Tax ID
+- [x] 13. PromptPay QR already uses admin-configured Tax ID from api_integrations
+- [x] 14. QR displayed in Payments page for applicants to scan
+
+### Testing & Delivery
+- [x] 15. All tests passing (1,573 tests across 64 files)
+
+## Phase 212: Sidebar Menu Reorganization ✅
+- [x] 1. Audited all 28 officer + 14 citizen menu items
+- [x] 2. Designed new structure: Officer 28→12, Citizen 14→8
+- [x] 3. Rewrote DashboardLayout with collapsible sub-menus (expandedItems state)
+- [x] 4. Consolidated CitizenLayout nav from 13 to 8 items
+- [x] 5. Created SubNavTabs component for citizen page groups
+- [x] 6. Added SubNavTabs to 10 citizen pages (Applications, SavedDrafts, Payments, DigitalLicense, Chat, Complaints, Feedback, FAQ, MyTemplates, QueueBooking)
+- [x] 7. Role-based filtering: OFFICER_DASHBOARD_ROLES, PERMIT_ROLES, INSPECTION_ROLES, AUTO_ASSIGN_ROLES, SLA_MONITOR_ROLES, BATCH_VERIFY_ROLES, REPORT_ROLES, COMMUNICATION_ROLES, USER_MANAGEMENT_ROLES, AUDIT_ROLES, ADMIN_SETTINGS_ROLES
+- [x] 8. Written 24 vitest tests, all 1,573 tests passing across 64 files

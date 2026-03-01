@@ -7,9 +7,10 @@ import { useLocation } from "wouter";
 import { toast } from "sonner";
 import {
   MessageSquareWarning, Send, ArrowLeft, CheckCircle2, Clock, AlertTriangle,
-  FileText, ChevronRight,
+  FileText, ChevronRight, MessageCircle, Star,
 } from "lucide-react";
 import { useState } from "react";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 type ComplaintType = "delay" | "document_issue" | "officer_conduct" | "appeal" | "other";
 
@@ -93,6 +94,11 @@ export default function Complaints() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      <SubNavTabs tabs={[
+        { labelKey: "nav.messages", path: "/chat", icon: MessageCircle },
+        { labelKey: "nav.complaints", path: "/complaints", icon: MessageSquareWarning },
+        { labelKey: "nav.feedback", path: "/feedback", icon: Star },
+      ]} />
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={() => setLocation("/applications")}>
           <ArrowLeft className="h-5 w-5" />

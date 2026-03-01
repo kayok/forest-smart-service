@@ -6,9 +6,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Search, HelpCircle, FileText, CreditCard, Shield, Users,
   ChevronDown, ChevronUp, BookOpen, TreePine, Phone, Mail,
-  Clock, MapPin, ExternalLink, CheckCircle2, AlertCircle,
+  Clock, MapPin, ExternalLink, CheckCircle2, AlertCircle, Bookmark, Calendar,
 } from "lucide-react";
 import { useState, useMemo } from "react";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 interface FAQItem {
   id: string;
@@ -188,6 +189,11 @@ export default function FAQ() {
 
   return (
     <div>
+      <SubNavTabs tabs={[
+        { labelKey: "nav.faq", path: "/faq", icon: HelpCircle },
+        { labelKey: "nav.myTemplates", path: "/my-templates", icon: Bookmark },
+        { labelKey: "nav.queueBooking", path: "/queue-booking", icon: Calendar },
+      ]} />
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm">

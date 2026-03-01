@@ -344,6 +344,132 @@ function FieldRow({
   );
 }
 
+// ─── GDX Setup Guide ───
+
+function GdxSetupGuide({ isTh }: { isTh: boolean }) {
+  const [showGuide, setShowGuide] = useState(false);
+  const steps = isTh ? [
+    { step: 1, title: "ลงทะเบียนหน่วยงานที่ DGA", desc: "เข้าเว็บ api.egov.go.th → สมัครสมาชิกในนามหน่วยงานราชการ → รอการอนุมัติจาก DGA (1-3 วันทำการ)" },
+    { step: 2, title: "ยื่นคำขอใช้ API ของ DBD", desc: "เข้าเมนู 'API Catalog' → ค้นหา 'DBD-001-04' (ค้นด้วยเลขนิติบุคคล) และ 'DBD-021-04' (ค้นด้วยชื่อ) → กดขอใช้งาน" },
+    { step: 3, title: "รอ DBD อนุมัติ", desc: "DBD จะพิจารณาคำขอ (3-7 วันทำการ) → เมื่ออนุมัติจะได้รับ API Key ผ่านอีเมล" },
+    { step: 4, title: "ตั้งค่า API Key ในระบบ", desc: "นำ API Key ที่ได้มากรอกในช่องด้านล่าง → กรอก Base URL (ปกติคือ https://api.egov.go.th) → กดทดสอบการเชื่อมต่อ" },
+    { step: 5, title: "ทดสอบและเปิดใช้งาน", desc: "กดปุ่ม 'ทดสอบการเชื่อมต่อ' → ถ้าสำเร็จ ระบบจะเปลี่ยนเป็นโหมด Real API → ข้อมูลนิติบุคคลจะดึงจาก DBD จริง" },
+  ] : [
+    { step: 1, title: "Register agency at DGA", desc: "Go to api.egov.go.th → Register as a government agency → Wait for DGA approval (1-3 business days)" },
+    { step: 2, title: "Request DBD API access", desc: "Go to 'API Catalog' → Search 'DBD-001-04' (by ID) and 'DBD-021-04' (by name) → Request access" },
+    { step: 3, title: "Wait for DBD approval", desc: "DBD reviews request (3-7 business days) → API Key sent via email upon approval" },
+    { step: 4, title: "Configure API Key here", desc: "Enter the API Key below → Set Base URL (default: https://api.egov.go.th) → Test connection" },
+    { step: 5, title: "Test and activate", desc: "Click 'Test Connection' → If successful, system switches to Real API mode → Juristic data from DBD" },
+  ];
+
+  return (
+    <div className="bg-purple-50 border border-purple-200 rounded-xl p-4">
+      <button
+        className="flex items-center justify-between w-full text-left"
+        onClick={() => setShowGuide(!showGuide)}
+      >
+        <div className="flex items-center gap-2">
+          <Globe className="h-4 w-4 text-purple-700" />
+          <span className="font-semibold text-sm text-purple-900">
+            {isTh ? "📋 คู่มือขั้นตอนการลงทะเบียน GDX" : "📋 GDX Registration Guide"}
+          </span>
+        </div>
+        {showGuide ? <ChevronUp className="h-4 w-4 text-purple-600" /> : <ChevronDown className="h-4 w-4 text-purple-600" />}
+      </button>
+      {showGuide && (
+        <div className="mt-4 space-y-3">
+          {steps.map(s => (
+            <div key={s.step} className="flex gap-3">
+              <div className="flex-shrink-0 w-7 h-7 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">
+                {s.step}
+              </div>
+              <div>
+                <p className="font-semibold text-sm text-purple-900">{s.title}</p>
+                <p className="text-xs text-purple-700 mt-0.5">{s.desc}</p>
+              </div>
+            </div>
+          ))}
+          <div className="mt-3 p-3 bg-white rounded-lg border border-purple-100">
+            <p className="text-xs text-purple-800 font-medium">
+              {isTh ? "💡 หมายเหตุ: ขณะที่ยังไม่ได้ตั้งค่า API Key ระบบจะใช้ข้อมูลจำลอง (Simulation Mode) เพื่อให้ทดสอบฟอร์มได้" : "💡 Note: Without API Key, the system uses simulated data (Simulation Mode) for form testing"}
+            </p>
+          </div>
+          <a
+            href="https://api.egov.go.th"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-purple-700 hover:text-purple-900 underline"
+          >
+            <Globe className="h-3 w-3" /> api.egov.go.th - {isTh ? "เว็บไซต์ GDX" : "GDX Portal"}
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── ThaID Setup Guide ───
+
+function ThaIDSetupGuide({ isTh }: { isTh: boolean }) {
+  const [showGuide, setShowGuide] = useState(false);
+  const steps = isTh ? [
+    { step: 1, title: "ลงทะเบียนที่ DOPA", desc: "เข้าเว็บ thaid.bora.dopa.go.th → สมัครเป็น Relying Party (RP) → กรอกข้อมูลหน่วยงานและวัตถุประสงค์" },
+    { step: 2, title: "รับ Client ID & Secret", desc: "เมื่อ DOPA อนุมัติ จะได้รับ Client ID และ Client Secret ทางอีเมล" },
+    { step: 3, title: "ตั้งค่า Redirect URI", desc: "กำหนด Redirect URI เป็น https://your-domain.com/thaid/callback → ต้องตรงกับที่ลงทะเบียนไว้" },
+    { step: 4, title: "กรอกข้อมูลในระบบ", desc: "นำ Client ID, Client Secret, API URL มากรอกด้านล่าง → กดทดสอบการเชื่อมต่อ" },
+  ] : [
+    { step: 1, title: "Register at DOPA", desc: "Go to thaid.bora.dopa.go.th → Register as Relying Party (RP) → Fill agency info and purpose" },
+    { step: 2, title: "Receive Client ID & Secret", desc: "Upon DOPA approval, Client ID and Client Secret will be sent via email" },
+    { step: 3, title: "Configure Redirect URI", desc: "Set Redirect URI to https://your-domain.com/thaid/callback → Must match registration" },
+    { step: 4, title: "Enter credentials here", desc: "Enter Client ID, Client Secret, API URL below → Test connection" },
+  ];
+
+  return (
+    <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+      <button
+        className="flex items-center justify-between w-full text-left"
+        onClick={() => setShowGuide(!showGuide)}
+      >
+        <div className="flex items-center gap-2">
+          <Fingerprint className="h-4 w-4 text-blue-700" />
+          <span className="font-semibold text-sm text-blue-900">
+            {isTh ? "📋 คู่มือขั้นตอนการลงทะเบียน ThaID" : "📋 ThaID Registration Guide"}
+          </span>
+        </div>
+        {showGuide ? <ChevronUp className="h-4 w-4 text-blue-600" /> : <ChevronDown className="h-4 w-4 text-blue-600" />}
+      </button>
+      {showGuide && (
+        <div className="mt-4 space-y-3">
+          {steps.map(s => (
+            <div key={s.step} className="flex gap-3">
+              <div className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">
+                {s.step}
+              </div>
+              <div>
+                <p className="font-semibold text-sm text-blue-900">{s.title}</p>
+                <p className="text-xs text-blue-700 mt-0.5">{s.desc}</p>
+              </div>
+            </div>
+          ))}
+          <div className="mt-3 p-3 bg-white rounded-lg border border-blue-100">
+            <p className="text-xs text-blue-800 font-medium">
+              {isTh ? "💡 หมายเหตุ: ขณะที่ยังไม่ได้ตั้งค่า ระบบจะใช้ Simulation Mode สำหรับทดสอบ" : "💡 Note: Without configuration, the system uses Simulation Mode for testing"}
+            </p>
+          </div>
+          <a
+            href="https://thaid.bora.dopa.go.th"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-blue-700 hover:text-blue-900 underline"
+          >
+            <Globe className="h-3 w-3" /> thaid.bora.dopa.go.th - {isTh ? "เว็บไซต์ ThaID" : "ThaID Portal"}
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Service Card Component ───
 
 function ServiceCard({
@@ -458,6 +584,16 @@ function ServiceCard({
 
       {expanded && (
         <div className="border-t px-5 pb-5 pt-4 space-y-5 bg-gray-50/30">
+          {/* GDX Setup Guide for DBD/GDX card */}
+          {service.code === "dbd" && (
+            <GdxSetupGuide isTh={isTh} />
+          )}
+
+          {/* ThaID Setup Guide */}
+          {service.code === "thaid" && (
+            <ThaIDSetupGuide isTh={isTh} />
+          )}
+
           {service.fields.map(field => (
             <FieldRow
               key={field.key}

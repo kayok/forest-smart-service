@@ -36,6 +36,8 @@ export function DigitalSignaturePad({
   const [signMethod, setSignMethod] = useState<"draw" | "type" | "upload">("draw");
   const [typedSignature, setTypedSignature] = useState("");
   const [confirmChecked, setConfirmChecked] = useState(false);
+  const [uploadedSignature, setUploadedSignature] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const lastPoint = useRef<{ x: number; y: number } | null>(null);
 
   // Initialize canvas
@@ -177,8 +179,11 @@ export function DigitalSignaturePad({
       }
       return canvas.toDataURL("image/png");
     }
+    if (signMethod === "upload" && uploadedSignature) {
+      return uploadedSignature;
+    }
     return undefined;
-  }, [signMethod, typedSignature]);
+  }, [signMethod, typedSignature, uploadedSignature]);
 
   const handleSign = async () => {
     if (!signerName.trim()) {
@@ -195,6 +200,10 @@ export function DigitalSignaturePad({
     }
     if (signMethod === "type" && !typedSignature.trim()) {
       toast.error(isTh ? "กรุณาพิมพ์ลายเซ็น" : "Please type your signature");
+      return;
+    }
+    if (signMethod === "upload" && !uploadedSignature) {
+      toast.error(isTh ? "กรุณาอัปโหลดลายเซ็น" : "Please upload a signature image");
       return;
     }
 
@@ -275,14 +284,18 @@ export function DigitalSignaturePad({
 
         {/* Signature Method Tabs */}
         <Tabs value={signMethod} onValueChange={(v) => setSignMethod(v as any)}>
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="draw" className="flex items-center gap-2">
               <PenLine className="h-4 w-4" />
               {isTh ? "วาดลายเซ็น" : "Draw Signature"}
             </TabsTrigger>
             <TabsTrigger value="type" className="flex items-center gap-2">
               <Type className="h-4 w-4" />
-              {isTh ? "พิมพ์ลายเซ็น" : "Type Signature"}
+              {isTh ? "พิมพ์" : "Type"}
+            </TabsTrigger>
+            <TabsTrigger value="upload" className="flex items-center gap-2">
+              <Upload className="h-4 w-4" />
+              {isTh ? "อัปโหลด" : "Upload"}
             </TabsTrigger>
           </TabsList>
 
@@ -335,6 +348,52 @@ export function DigitalSignaturePad({
                   </p>
                   <div className="mt-4 border-t border-gray-300 pt-2">
                     <p className="text-xs text-gray-400">{isTh ? "ลายเซ็นอิเล็กทรอนิกส์" : "Electronic Signature"}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="upload" className="mt-4">
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {isTh ? "อัปโหลดไฟล์ลายเซ็น (PNG, JPG) หรือเลือกจากลายเซ็นที่บันทึกไว้" : "Upload signature file (PNG, JPG) or select from saved signatures"}
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/jpg"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 2 * 1024 * 1024) {
+                    toast.error(isTh ? "ไฟล์ต้องไม่เกิน 2MB" : "File must be under 2MB");
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    setUploadedSignature(reader.result as string);
+                  };
+                  reader.readAsDataURL(file);
+                }}
+              />
+              <Button
+                variant="outline"
+                className="w-full h-12 border-dashed border-2"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                {isTh ? "เลือกไฟล์ลายเซ็น" : "Choose Signature File"}
+              </Button>
+              {uploadedSignature && (
+                <div className="border-2 border-dashed border-green-300 rounded-xl p-4 bg-white text-center">
+                  <img src={uploadedSignature} alt="Uploaded signature" className="max-h-32 mx-auto" />
+                  <div className="mt-2 flex justify-center gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => { setUploadedSignature(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>
+                      <RotateCcw className="h-3 w-3 mr-1" />
+                      {isTh ? "เปลี่ยน" : "Change"}
+                    </Button>
                   </div>
                 </div>
               )}

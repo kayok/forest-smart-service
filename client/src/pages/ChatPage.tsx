@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { compressImage, isCompressibleImage, formatFileSize } from "@/lib/imageCompression";
 import ChatRatingDialog from "@/components/ChatRatingDialog";
 import PushNotificationToggle from "@/components/PushNotificationToggle";
+import { SubNavTabs } from "@/components/SubNavTabs";
+import { MessageSquareWarning, Star as StarIcon } from "lucide-react";
 
 export default function ChatPage() {
   const { language } = useI18n();
@@ -131,6 +133,11 @@ function ConversationList({ userId, isTh, setLocation }: { userId: number; isTh:
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
+      <SubNavTabs tabs={[
+        { labelKey: "nav.messages", path: "/chat", icon: MessageCircle },
+        { labelKey: "nav.complaints", path: "/complaints", icon: MessageSquareWarning },
+        { labelKey: "nav.feedback", path: "/feedback", icon: StarIcon },
+      ]} />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

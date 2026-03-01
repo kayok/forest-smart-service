@@ -9,10 +9,11 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Star, MessageSquare, Send, Loader2, CheckCircle2, ThumbsUp,
-  BarChart3, TrendingUp, Users, Award, Clock,
+  BarChart3, TrendingUp, Users, Award, Clock, MessageCircle, MessageSquareWarning,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 const RATING_LABELS = {
   1: { th: "ไม่พอใจมาก", en: "Very Dissatisfied", emoji: "😞" },
@@ -117,6 +118,11 @@ export default function Feedback() {
 
   return (
     <div>
+      <SubNavTabs tabs={[
+        { labelKey: "nav.messages", path: "/chat", icon: MessageCircle },
+        { labelKey: "nav.complaints", path: "/complaints", icon: MessageSquareWarning },
+        { labelKey: "nav.feedback", path: "/feedback", icon: Star },
+      ]} />
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-sm">

@@ -4,9 +4,10 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, ArrowLeft } from "lucide-react";
+import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, ArrowLeft, HelpCircle, Bookmark } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
+import { SubNavTabs } from "@/components/SubNavTabs";
 
 const timeSlots = [
   { value: "09:00", label: "09:00 - 10:00" },
@@ -118,6 +119,11 @@ export default function QueueBooking() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      <SubNavTabs tabs={[
+        { labelKey: "nav.faq", path: "/faq", icon: HelpCircle },
+        { labelKey: "nav.myTemplates", path: "/my-templates", icon: Bookmark },
+        { labelKey: "nav.queueBooking", path: "/queue-booking", icon: Calendar },
+      ]} />
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={() => setLocation("/applications")}>
           <ArrowLeft className="h-5 w-5" />

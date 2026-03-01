@@ -20,8 +20,7 @@ import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import {
   TreePine, FilePlus, FileText, CreditCard, Bell, Bot,
-  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, HelpCircle, Star, MessageCircle, Bookmark,
-  Award, Calendar, MessageSquareWarning, CloudOff,
+  Sun, Moon, LogOut, ChevronDown, Menu, X, Home, User, HelpCircle, MessageCircle,
 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { NotificationBell } from "./NotificationBell";
@@ -39,21 +38,20 @@ type NavItem = {
 const citizenNavItems: NavItem[] = [
   { icon: Home, labelKey: "nav.home", path: "/" },
   { icon: FilePlus, labelKey: "nav.newApplication", path: "/apply" },
-  { icon: FileText, labelKey: "nav.myApplications", path: "/applications" },
-  { icon: CreditCard, labelKey: "nav.payments", path: "/payments" },
+  { icon: FileText, labelKey: "nav.myDocuments", path: "/applications" },
+  { icon: CreditCard, labelKey: "nav.paymentsAndLicense", path: "/payments" },
   { icon: Bell, labelKey: "nav.notifications", path: "/notifications" },
   { icon: Bot, labelKey: "nav.forestAI", path: "/forest-ai" },
-  { icon: Star, labelKey: "nav.feedback", path: "/feedback" },
-  { icon: MessageCircle, labelKey: "nav.messages", path: "/chat" },
-  { icon: Bookmark, labelKey: "nav.templates", path: "/templates" },
-  { icon: Award, labelKey: "nav.digitalLicense", path: "/digital-license" },
-  { icon: Calendar, labelKey: "nav.queueBooking", path: "/queue-booking" },
-  { icon: MessageSquareWarning, labelKey: "nav.complaints", path: "/complaints" },
-  { icon: CloudOff, labelKey: "nav.savedDrafts", path: "/saved-drafts" },
+  { icon: MessageCircle, labelKey: "nav.contactAndReport", path: "/chat" },
+  { icon: HelpCircle, labelKey: "nav.helpCenter", path: "/faq" },
 ];
 
-// FAQ is shown as icon-only in desktop nav, full label in mobile nav
-const faqNavItem: NavItem = { icon: HelpCircle, labelKey: "nav.faq", path: "/faq" };
+// Secondary nav items accessible from main pages via tabs/links
+// Applications page: includes saved drafts tab
+// Payments page: includes digital license tab
+// Chat page: includes complaints & feedback tabs
+// FAQ page: includes templates & queue booking tabs
+const faqNavItem: NavItem = { icon: HelpCircle, labelKey: "nav.helpCenter", path: "/faq" };
 
 export default function CitizenLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -136,7 +134,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
     );
   }
 
-  const allNavItems = [...citizenNavItems, faqNavItem];
+  const allNavItems = citizenNavItems;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
