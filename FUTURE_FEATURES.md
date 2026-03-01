@@ -1,8 +1,8 @@
 # ข้อเสนอแนะสำหรับพัฒนาเพิ่มเติม — ระบบบริการอัจฉริยะ กรมป่าไม้
 
-**วันที่รวบรวม:** 1 มีนาคม 2569  
+**วันที่รวบรวม:** 1 มีนาคม 2569 (อัปเดต: Phase 225 เสร็จ)  
 **สถานะ:** รอตรวจสอบ Flow ก่อนดำเนินการ  
-**จำนวนรายการทั้งหมด:** 36 รายการ (จาก todo.md + ข้อเสนอแนะจากแต่ละ Phase)
+**จำนวนรายการทั้งหมด:** 35 รายการ (จาก todo.md + ข้อเสนอแนะจากแต่ละ Phase, A9 ทำเสร็จแล้ว)
 
 ---
 
@@ -93,13 +93,9 @@
 
 ---
 
-### A9. Redesign Home Page — Authenticated Dashboard (จาก Phase 220)
+### ~~A9. Redesign Home Page — Authenticated Dashboard~~ ✅ ทำเสร็จแล้ว (Phase 225)
 
-- Research in-app dashboard designs จากระบบราชการ/enterprise จริง
-- สร้าง authenticated dashboard home พร้อม quick stats และ actions
-- แสดง pending tasks, recent applications, quick links
-- คงหน้า landing page สำหรับผู้ที่ยังไม่ login เท่านั้น
-- ทำให้หน้า home รู้สึกเป็นส่วนหนึ่งของระบบ ไม่ใช่หน้า marketing
+> **สถานะ: เสร็จสมบูรณ์** — CitizenDashboard + OfficerDashboard + auth-based routing ใน Home.tsx
 
 ---
 
@@ -230,9 +226,9 @@
 
 ## C. การปรับปรุง UX/UI
 
-### C1. Authenticated Dashboard Home
+### ~~C1. Authenticated Dashboard Home~~ ✅ ทำเสร็จแล้ว (Phase 225)
 
-เมื่อผู้ใช้ login แล้ว หน้า Home ควรแสดง dashboard ส่วนตัว (pending tasks, recent apps, quick links) แทนหน้า landing page ปัจจุบัน
+> **สถานะ: เสร็จสมบูรณ์** — หน้า Home แสดง dashboard ส่วนตัวสำหรับผู้ที่ login แล้ว
 
 ---
 
@@ -315,7 +311,7 @@
 
 | ลำดับ | รายการ | ความสำคัญ | ความยาก |
 |-------|--------|-----------|---------|
-| 1 | A9. Authenticated Dashboard Home | สูง | ปานกลาง |
+| 1 | ~~A9. Authenticated Dashboard Home~~ | ✅ เสร็จแล้ว | Phase 225 |
 | 2 | A1. ThaID Integration จริง | สูง | สูง (ต้องมี API) |
 | 3 | A2. DBD/GDX Integration จริง | สูง | สูง (ต้องมี API) |
 | 4 | A7. Step Duration Analytics | สูง | ปานกลาง |
