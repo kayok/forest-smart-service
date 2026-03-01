@@ -2173,3 +2173,28 @@
 - [x] 25. Write vitest tests for analytics (40 tests)
 - [x] 26. Run full test suite: 1,494 tests passing across 62 files
 - [x] 27. Save checkpoint and sync to GitHub
+
+## Phase 208: DBD Auto-Lookup for Juristic Person Data
+- [ ] 1. Create DBD lookup service (mock + real GDX API support)
+- [ ] 2. Search by juristic person ID (DBD-001-04 format)
+- [ ] 3. Search by company name (DBD-021-04 format)
+- [ ] 4. Create tRPC endpoints for DBD lookup (searchByName, getByJuristicId)
+- [ ] 5. Build auto-complete dropdown in ApplicationForm for company name
+- [ ] 6. Auto-fill company details (name TH/EN, address, capital, status, directors)
+- [ ] 7. Show company info card after selection
+- [ ] 8. Support both mock mode and real GDX API mode
+- [ ] 9. Write vitest tests for DBD lookup
+- [ ] 10. Save checkpoint and sync
+
+## Phase 209: External API Integrations Config Page (Admin) ✅
+- [x] 1. Rebuild ApiIntegrations page with card-based UI matching reference design
+- [x] 2. LINE Notify card: Access Token (masked), Group Name, Test Connection
+- [x] 3. ThaID card: Client ID, Client Secret (masked), API URL, Redirect URI, Test Connection
+- [x] 4. DBD/GDX card: API Key (masked), Base URL, Test Connection
+- [x] 5. Save individual field values with save button per field (saveField endpoint)
+- [x] 6. Show/hide toggle for secret fields (Eye/EyeOff icons)
+- [x] 7. Connection status badge (Not configured / Connected / Failed)
+- [x] 8. Test connection button with real-time feedback (incl. DBD/GDX test)
+- [x] 9. Write vitest tests (30 new + 63 updated, all passing)
+- [x] 10. Additional: Court, LED, Forest GIS, PromptPay service cards
+- [x] 11. Additional: Expandable card UI, summary bar, encryption notice

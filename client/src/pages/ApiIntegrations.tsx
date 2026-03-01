@@ -1,531 +1,687 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import {
-  Settings, Key, Globe, Shield, Wifi, WifiOff, RefreshCw, Eye, EyeOff,
-  CheckCircle2, XCircle, AlertTriangle, Clock, ChevronRight, Plus, Trash2,
+  Settings, Eye, EyeOff, Save, RefreshCw, Plus, Trash2,
   Building2, Fingerprint, Scale, MapPin, TreePine, MessageSquare, CreditCard, Bell,
-  ArrowLeft,
+  CheckCircle2, XCircle, AlertTriangle, Loader2, Globe, ChevronDown, ChevronUp,
 } from "lucide-react";
-import { Link } from "wouter";
 
-// Service icon map
-const SERVICE_ICONS: Record<string, React.ReactNode> = {
-  thaid: <Fingerprint className="h-5 w-5" />,
-  dbd: <Building2 className="h-5 w-5" />,
-  court: <Scale className="h-5 w-5" />,
-  led: <MapPin className="h-5 w-5" />,
-  forest_gis: <TreePine className="h-5 w-5" />,
-  egov_msg: <MessageSquare className="h-5 w-5" />,
-  promptpay: <CreditCard className="h-5 w-5" />,
-  line_notify: <Bell className="h-5 w-5" />,
-};
+// ─── Service Definitions ───
 
-// Service-specific field configs
-const SERVICE_FIELDS: Record<string, { key: string; label: string; labelTh: string; type: "text" | "password" | "url"; required?: boolean }[]> = {
-  thaid: [
-    { key: "clientId", label: "Client ID", labelTh: "Client ID", type: "text", required: true },
-    { key: "clientSecret", label: "Client Secret", labelTh: "Client Secret", type: "password", required: true },
-    { key: "baseUrl", label: "Well-Known URL", labelTh: "Well-Known URL", type: "url" },
-  ],
-  dbd: [
-    { key: "apiKey", label: "API Key", labelTh: "API Key", type: "password", required: true },
-    { key: "baseUrl", label: "API Base URL", labelTh: "API Base URL", type: "url" },
-  ],
-  court: [
-    { key: "apiKey", label: "API Key", labelTh: "API Key", type: "password", required: true },
-    { key: "apiSecret", label: "API Secret", labelTh: "API Secret", type: "password" },
-    { key: "baseUrl", label: "API Base URL", labelTh: "API Base URL", type: "url" },
-  ],
-  led: [
-    { key: "apiKey", label: "API Key", labelTh: "API Key", type: "password", required: true },
-    { key: "baseUrl", label: "API Base URL", labelTh: "API Base URL", type: "url" },
-  ],
-  forest_gis: [
-    { key: "apiKey", label: "API Key", labelTh: "API Key", type: "password", required: true },
-    { key: "baseUrl", label: "GIS Server URL", labelTh: "GIS Server URL", type: "url" },
-  ],
-  egov_msg: [
-    { key: "apiKey", label: "API Key", labelTh: "API Key", type: "password", required: true },
-    { key: "apiSecret", label: "API Secret", labelTh: "API Secret", type: "password" },
-    { key: "baseUrl", label: "Gateway URL", labelTh: "Gateway URL", type: "url" },
-  ],
-  promptpay: [
-    { key: "apiKey", label: "Merchant ID / API Key", labelTh: "Merchant ID / API Key", type: "password", required: true },
-    { key: "apiSecret", label: "API Secret", labelTh: "API Secret", type: "password" },
-    { key: "baseUrl", label: "Payment Gateway URL", labelTh: "Payment Gateway URL", type: "url" },
-  ],
-  line_notify: [
-    { key: "accessToken", label: "Access Token", labelTh: "Access Token", type: "password", required: true },
-  ],
-};
+interface ServiceFieldDef {
+  key: string;
+  label: string;
+  labelTh: string;
+  description?: string;
+  descriptionTh?: string;
+  type: "text" | "password" | "url";
+  placeholder?: string;
+  required?: boolean;
+}
 
-function TestResultBadge({ result, message }: { result?: string | null; message?: string | null }) {
-  if (!result || result === "untested") {
-    return <Badge variant="outline" className="gap-1"><Clock className="h-3 w-3" /> ยังไม่ได้ทดสอบ</Badge>;
-  }
-  if (result === "success") {
-    return <Badge className="gap-1 bg-emerald-600"><CheckCircle2 className="h-3 w-3" /> สำเร็จ</Badge>;
-  }
+interface ServiceDef {
+  code: string;
+  name: string;
+  nameTh: string;
+  description: string;
+  descriptionTh: string;
+  icon: React.ReactNode;
+  iconBg: string;
+  iconColor: string;
+  fields: ServiceFieldDef[];
+}
+
+const SERVICES: ServiceDef[] = [
+  {
+    code: "line_notify",
+    name: "LINE Notify",
+    nameTh: "LINE Notify",
+    description: "Connect LINE Notify to send status notifications for applications, permits, and important information to users' LINE groups",
+    descriptionTh: "เชื่อมต่อ LINE Notify เพื่อส่งข้อความแจ้งเตือนสถานะคำขอ ใบอนุญาต และข้อมูลสำคัญในช่อง LINE ของผู้ใช้",
+    icon: <MessageSquare className="h-5 w-5" />,
+    iconBg: "bg-green-100",
+    iconColor: "text-green-700",
+    fields: [
+      {
+        key: "accessToken", label: "LINE Notify Access Token", labelTh: "LINE Notify Access Token",
+        description: "Create a Token at notify-bot.line.me/my/", descriptionTh: "สร้าง Token ได้ที่ notify-bot.line.me/my/",
+        type: "password", placeholder: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", required: true,
+      },
+      {
+        key: "additionalConfig_groupName", label: "Target Group", labelTh: "กลุ่มเป้าหมาย",
+        description: "LINE group name for receiving notifications (optional)", descriptionTh: "ชื่อกลุ่ม LINE ที่ต้องการรับข้อความแจ้งเตือน (ไม่บังคับ)",
+        type: "text", placeholder: "DEDE Notifications",
+      },
+    ],
+  },
+  {
+    code: "thaid",
+    name: "ThaID (Digital ID)",
+    nameTh: "ThaID (Digital ID)",
+    description: "Connect ThaID for identity verification of applicants using Digital ID from DOPA",
+    descriptionTh: "เชื่อมต่อ ThaID สำหรับยืนยันตัวตนผู้ยื่นคำขอด้วย Digital ID จาก DOPA",
+    icon: <Fingerprint className="h-5 w-5" />,
+    iconBg: "bg-blue-100",
+    iconColor: "text-blue-700",
+    fields: [
+      {
+        key: "clientId", label: "Client ID", labelTh: "Client ID",
+        description: "Client ID from DOPA registration (thaid.dopa.go.th)", descriptionTh: "Client ID จากการลงทะเบียนกับ DOPA (thaid.dopa.go.th)",
+        type: "text", placeholder: "your-client-id", required: true,
+      },
+      {
+        key: "clientSecret", label: "Client Secret", labelTh: "Client Secret",
+        description: "Client Secret from DOPA registration", descriptionTh: "Client Secret จากการลงทะเบียนกับ DOPA",
+        type: "password", placeholder: "your-client-secret", required: true,
+      },
+      {
+        key: "baseUrl", label: "API URL", labelTh: "API URL",
+        description: "ThaID API URL (default: https://imauth.bora.dopa.go.th)", descriptionTh: "URL ของ ThaID API (สำหรับเริ่มต้น: https://imauth.bora.dopa.go.th)",
+        type: "url", placeholder: "https://imauth.bora.dopa.go.th",
+      },
+      {
+        key: "additionalConfig_redirectUri", label: "Redirect URI", labelTh: "Redirect URI",
+        description: "URL for callback after identity verification", descriptionTh: "URL สำหรับ callback หลังยืนยันตัวตน",
+        type: "url", placeholder: "https://your-domain.com/api/thaid/callback",
+      },
+    ],
+  },
+  {
+    code: "dbd",
+    name: "DBD / GDX (Juristic Person Lookup)",
+    nameTh: "DBD / GDX (ค้นหานิติบุคคล)",
+    description: "Connect to Government Data Exchange (GDX) for automatic juristic person data lookup from DBD",
+    descriptionTh: "เชื่อมต่อ Government Data Exchange (GDX) เพื่อดึงข้อมูลนิติบุคคลจากกรมพัฒนาธุรกิจการค้าอัตโนมัติ",
+    icon: <Building2 className="h-5 w-5" />,
+    iconBg: "bg-purple-100",
+    iconColor: "text-purple-700",
+    fields: [
+      {
+        key: "apiKey", label: "GDX API Key", labelTh: "GDX API Key",
+        description: "API Key from GDX registration (api.egov.go.th)", descriptionTh: "API Key จากการลงทะเบียน GDX (api.egov.go.th)",
+        type: "password", placeholder: "your-gdx-api-key", required: true,
+      },
+      {
+        key: "baseUrl", label: "GDX API Base URL", labelTh: "GDX API Base URL",
+        description: "GDX API endpoint (default: https://api.egov.go.th)", descriptionTh: "URL ของ GDX API (สำหรับเริ่มต้น: https://api.egov.go.th)",
+        type: "url", placeholder: "https://api.egov.go.th",
+      },
+    ],
+  },
+  {
+    code: "court",
+    name: "Court of Justice API",
+    nameTh: "ศาลยุติธรรม API",
+    description: "Connect to the Court of Justice system for checking bankruptcy and litigation records",
+    descriptionTh: "เชื่อมต่อระบบศาลยุติธรรมเพื่อตรวจสอบประวัติการล้มละลายและคดีความ",
+    icon: <Scale className="h-5 w-5" />,
+    iconBg: "bg-amber-100",
+    iconColor: "text-amber-700",
+    fields: [
+      {
+        key: "apiKey", label: "API Key", labelTh: "API Key",
+        description: "API Key for Court of Justice system", descriptionTh: "API Key สำหรับระบบศาลยุติธรรม",
+        type: "password", placeholder: "your-api-key", required: true,
+      },
+      {
+        key: "apiSecret", label: "API Secret", labelTh: "API Secret",
+        description: "API Secret for authentication", descriptionTh: "API Secret สำหรับยืนยันตัวตน",
+        type: "password", placeholder: "your-api-secret",
+      },
+      {
+        key: "baseUrl", label: "API Base URL", labelTh: "API Base URL",
+        description: "Court API endpoint URL", descriptionTh: "URL ของ Court API",
+        type: "url", placeholder: "https://api.coj.go.th",
+      },
+    ],
+  },
+  {
+    code: "led",
+    name: "Legal Execution Department",
+    nameTh: "กรมบังคับคดี",
+    description: "Connect to Legal Execution Department for checking enforcement records",
+    descriptionTh: "เชื่อมต่อกรมบังคับคดีเพื่อตรวจสอบประวัติการบังคับคดี",
+    icon: <MapPin className="h-5 w-5" />,
+    iconBg: "bg-red-100",
+    iconColor: "text-red-700",
+    fields: [
+      {
+        key: "apiKey", label: "API Key", labelTh: "API Key",
+        description: "API Key for Legal Execution Department", descriptionTh: "API Key สำหรับกรมบังคับคดี",
+        type: "password", placeholder: "your-api-key", required: true,
+      },
+      {
+        key: "baseUrl", label: "API Base URL", labelTh: "API Base URL",
+        description: "LED API endpoint URL", descriptionTh: "URL ของ LED API",
+        type: "url", placeholder: "https://api.led.go.th",
+      },
+    ],
+  },
+  {
+    code: "forest_gis",
+    name: "Forest GIS Service",
+    nameTh: "ระบบ GIS ป่าไม้",
+    description: "Connect to Forest GIS for geographic data and forest boundary verification",
+    descriptionTh: "เชื่อมต่อระบบ GIS ป่าไม้เพื่อตรวจสอบข้อมูลภูมิศาสตร์และแนวเขตป่า",
+    icon: <TreePine className="h-5 w-5" />,
+    iconBg: "bg-emerald-100",
+    iconColor: "text-emerald-700",
+    fields: [
+      {
+        key: "apiKey", label: "GIS API Key", labelTh: "GIS API Key",
+        description: "API Key for Forest GIS service", descriptionTh: "API Key สำหรับระบบ GIS ป่าไม้",
+        type: "password", placeholder: "your-gis-api-key", required: true,
+      },
+      {
+        key: "baseUrl", label: "GIS Server URL", labelTh: "GIS Server URL",
+        description: "GIS server endpoint URL", descriptionTh: "URL ของ GIS Server",
+        type: "url", placeholder: "https://gis.forest.go.th",
+      },
+    ],
+  },
+  {
+    code: "promptpay",
+    name: "PromptPay / Payment Gateway",
+    nameTh: "PromptPay / ช่องทางชำระเงิน",
+    description: "Connect payment gateway for online fee collection via PromptPay QR",
+    descriptionTh: "เชื่อมต่อช่องทางชำระเงินสำหรับเก็บค่าธรรมเนียมออนไลน์ผ่าน PromptPay QR",
+    icon: <CreditCard className="h-5 w-5" />,
+    iconBg: "bg-indigo-100",
+    iconColor: "text-indigo-700",
+    fields: [
+      {
+        key: "apiKey", label: "Merchant ID / API Key", labelTh: "Merchant ID / API Key",
+        description: "Merchant ID or API Key from payment provider", descriptionTh: "Merchant ID หรือ API Key จากผู้ให้บริการชำระเงิน",
+        type: "password", placeholder: "your-merchant-id", required: true,
+      },
+      {
+        key: "apiSecret", label: "API Secret", labelTh: "API Secret",
+        description: "API Secret for payment authentication", descriptionTh: "API Secret สำหรับยืนยันตัวตนการชำระเงิน",
+        type: "password", placeholder: "your-api-secret",
+      },
+      {
+        key: "baseUrl", label: "Payment Gateway URL", labelTh: "Payment Gateway URL",
+        description: "Payment gateway endpoint URL", descriptionTh: "URL ของ Payment Gateway",
+        type: "url", placeholder: "https://api.payment.example.com",
+      },
+    ],
+  },
+];
+
+// ─── Field Row Component ───
+
+function FieldRow({
+  field,
+  serviceCode,
+  serviceName,
+  currentValue,
+  isTh,
+}: {
+  field: ServiceFieldDef;
+  serviceCode: string;
+  serviceName: string;
+  currentValue: string;
+  isTh: boolean;
+}) {
+  const [value, setValue] = useState(currentValue);
+  const [showSecret, setShowSecret] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const utils = trpc.useUtils();
+
+  // Check if the value is a masked secret
+  const isMasked = value.includes("•");
+  const isSecret = field.type === "password";
+
+  const saveFieldMutation = trpc.apiIntegrations.saveField.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "บันทึกสำเร็จ" : "Saved successfully");
+      setIsDirty(false);
+      utils.apiIntegrations.list.invalidate();
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  // For additionalConfig sub-fields, we need special handling
+  const isAdditionalConfigField = field.key.startsWith("additionalConfig_");
+  const actualFieldKey = isAdditionalConfigField ? field.key : field.key;
+
+  const handleSave = () => {
+    if (isMasked) return;
+    // For additionalConfig sub-fields, save as additionalConfig JSON
+    if (isAdditionalConfigField) {
+      const subKey = field.key.replace("additionalConfig_", "");
+      // We'll save via the upsert endpoint with additionalConfig
+      saveFieldMutation.mutate({
+        serviceCode,
+        fieldKey: actualFieldKey,
+        fieldValue: value,
+      });
+    } else {
+      saveFieldMutation.mutate({
+        serviceCode,
+        fieldKey: field.key,
+        fieldValue: value,
+      });
+    }
+  };
+
+  const handleChange = (newVal: string) => {
+    setValue(newVal);
+    setIsDirty(newVal !== currentValue);
+  };
+
+  const handleClear = () => {
+    setValue("");
+    setIsDirty(true);
+  };
+
   return (
-    <Badge variant="destructive" className="gap-1">
-      <XCircle className="h-3 w-3" /> ล้มเหลว
-      {message && <span className="ml-1 text-xs font-normal">({message})</span>}
-    </Badge>
+    <div className="space-y-1.5">
+      <Label className="text-sm font-semibold text-gray-800">
+        {isTh ? field.labelTh : field.label}
+        {field.required && <span className="text-red-500 ml-1">*</span>}
+      </Label>
+      {(isTh ? field.descriptionTh : field.description) && (
+        <p className="text-xs text-muted-foreground">
+          {isTh ? field.descriptionTh : field.description}
+        </p>
+      )}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Input
+            type={isSecret && !showSecret ? "password" : "text"}
+            value={value}
+            onChange={e => handleChange(e.target.value)}
+            placeholder={field.placeholder || ""}
+            className={`pr-10 font-mono text-sm h-10 ${isMasked ? "text-muted-foreground" : ""}`}
+          />
+          {isMasked && (
+            <button
+              type="button"
+              className="absolute right-2 top-1/2 -translate-y-1/2"
+              onClick={handleClear}
+              title={isTh ? "ล้างค่าเพื่อกรอกใหม่" : "Clear to enter new value"}
+            >
+              <Badge variant="secondary" className="text-[10px] px-1.5 py-0 cursor-pointer hover:bg-gray-200">
+                🔒 masked
+              </Badge>
+            </button>
+          )}
+        </div>
+        {isSecret && (
+          <Button
+            variant="outline" size="icon" className="h-10 w-10 shrink-0"
+            onClick={() => setShowSecret(!showSecret)}
+            title={showSecret ? (isTh ? "ซ่อน" : "Hide") : (isTh ? "แสดง" : "Show")}
+          >
+            {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </Button>
+        )}
+        <Button
+          variant="outline" size="icon"
+          className={`h-10 w-10 shrink-0 ${isDirty ? "border-emerald-500 text-emerald-600 hover:bg-emerald-50" : ""}`}
+          onClick={handleSave}
+          disabled={saveFieldMutation.isPending || !isDirty || isMasked}
+          title={isTh ? "บันทึก" : "Save"}
+        >
+          {saveFieldMutation.isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Save className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+    </div>
   );
 }
 
-export default function ApiIntegrations() {
-  const { t, language } = useI18n();
-  const isTh = language === "th";
-  const [selectedService, setSelectedService] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState<Record<string, any>>({});
-  const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
-  const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [newService, setNewService] = useState({ serviceCode: "", serviceName: "", serviceNameTh: "", provider: "", baseUrl: "" });
+// ─── Service Card Component ───
 
-  const { data: integrations, isLoading, refetch } = trpc.apiIntegrations.list.useQuery();
-  const upsertMutation = trpc.apiIntegrations.upsert.useMutation({
-    onSuccess: () => { toast.success("บันทึกสำเร็จ"); refetch(); setSelectedService(null); },
-    onError: (e: any) => toast.error(e.message),
-  });
-  const toggleMutation = trpc.apiIntegrations.toggle.useMutation({
-    onSuccess: () => { refetch(); },
-    onError: (e: any) => toast.error(e.message),
-  });
+function ServiceCard({
+  service,
+  integration,
+  isTh,
+  onRefetch,
+}: {
+  service: ServiceDef;
+  integration: any;
+  isTh: boolean;
+  onRefetch: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  const isConfigured = integration && (
+    integration.hasApiKey || integration.hasClientId || integration.hasAccessToken
+  );
+
   const testMutation = trpc.apiIntegrations.testConnection.useMutation({
     onSuccess: (data) => {
       if (data.result === "success") toast.success(data.message);
       else toast.error(data.message);
-      refetch();
+      onRefetch();
     },
     onError: (e: any) => toast.error(e.message),
   });
-  const deleteMutation = trpc.apiIntegrations.delete.useMutation({
-    onSuccess: () => { toast.success("ลบสำเร็จ"); refetch(); },
-    onError: (e: any) => toast.error(e.message),
-  });
 
-  const handleEdit = (integration: any) => {
-    setSelectedService(integration.serviceCode);
-    setEditForm({
-      serviceCode: integration.serviceCode,
-      serviceName: integration.serviceName,
-      serviceNameTh: integration.serviceNameTh || "",
-      description: integration.description || "",
-      descriptionTh: integration.descriptionTh || "",
-      provider: integration.provider || "",
-      baseUrl: integration.baseUrl || "",
-      // Use masked values from backend (actual secrets are never sent to frontend)
+  const getFieldValue = (fieldKey: string): string => {
+    if (!integration) return "";
+    // Map field keys to the masked values from backend
+    const keyMap: Record<string, string> = {
       apiKey: integration.apiKeyMasked || "",
       apiSecret: integration.apiSecretMasked || "",
       clientId: integration.clientIdMasked || "",
       clientSecret: integration.clientSecretMasked || "",
       accessToken: integration.accessTokenMasked || "",
       refreshToken: "",
-      additionalConfig: integration.additionalConfig ? JSON.stringify(integration.additionalConfig, null, 2) : "",
-      isActive: integration.isActive,
-      // Track which fields have existing encrypted values
-      _hasApiKey: integration.hasApiKey,
-      _hasApiSecret: integration.hasApiSecret,
-      _hasClientId: integration.hasClientId,
-      _hasClientSecret: integration.hasClientSecret,
-      _hasAccessToken: integration.hasAccessToken,
-    });
-    setShowSecrets({});
+      baseUrl: integration.baseUrl || "",
+    };
+    if (fieldKey.startsWith("additionalConfig_")) {
+      const subKey = fieldKey.replace("additionalConfig_", "");
+      const config = integration.additionalConfig;
+      if (config && typeof config === "object") return (config as any)[subKey] || "";
+      return "";
+    }
+    return keyMap[fieldKey] ?? "";
   };
 
-  const handleSave = () => {
-    const payload = { ...editForm };
-    // Parse additionalConfig if provided
-    if (payload.additionalConfig) {
-      try { payload.additionalConfig = JSON.parse(payload.additionalConfig); }
-      catch { delete payload.additionalConfig; }
-    } else {
-      delete payload.additionalConfig;
+  const statusBadge = () => {
+    if (!integration || !isConfigured) {
+      return (
+        <Badge variant="outline" className="text-xs text-gray-500 border-gray-300 gap-1">
+          <AlertTriangle className="h-3 w-3" />
+          {isTh ? "ยังไม่ได้ตั้งค่า" : "Not configured"}
+        </Badge>
+      );
     }
-    // Remove empty strings
-    Object.keys(payload).forEach(k => { if (payload[k] === "") delete payload[k]; });
-    upsertMutation.mutate(payload as any);
+    if (integration.lastTestResult === "success") {
+      return (
+        <Badge className="text-xs bg-emerald-600 gap-1">
+          <CheckCircle2 className="h-3 w-3" />
+          {isTh ? "เชื่อมต่อสำเร็จ" : "Connected"}
+        </Badge>
+      );
+    }
+    if (integration.lastTestResult === "failed") {
+      return (
+        <Badge variant="destructive" className="text-xs gap-1">
+          <XCircle className="h-3 w-3" />
+          {isTh ? "เชื่อมต่อล้มเหลว" : "Connection failed"}
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 gap-1">
+        {isTh ? "ตั้งค่าแล้ว ยังไม่ได้ทดสอบ" : "Configured, not tested"}
+      </Badge>
+    );
   };
+
+  return (
+    <Card className="overflow-hidden">
+      <div
+        className="p-5 cursor-pointer hover:bg-gray-50/50 transition-colors"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <div className="flex items-start justify-between">
+          <div className="flex items-start gap-3">
+            <div className={`p-2.5 rounded-xl ${service.iconBg} ${service.iconColor}`}>
+              {service.icon}
+            </div>
+            <div>
+              <h3 className="font-bold text-base text-gray-900">
+                {isTh ? service.nameTh : service.name}
+              </h3>
+              <p className="text-sm text-muted-foreground mt-0.5 max-w-xl">
+                {isTh ? service.descriptionTh : service.description}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            {statusBadge()}
+            {expanded ? (
+              <ChevronUp className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="border-t px-5 pb-5 pt-4 space-y-5 bg-gray-50/30">
+          {service.fields.map(field => (
+            <FieldRow
+              key={field.key}
+              field={field}
+              serviceCode={service.code}
+              serviceName={service.name}
+              currentValue={getFieldValue(field.key)}
+              isTh={isTh}
+            />
+          ))}
+
+          <div className="flex items-center justify-end pt-3 border-t border-gray-200">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 text-sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                testMutation.mutate({ serviceCode: service.code });
+              }}
+              disabled={testMutation.isPending || !isConfigured}
+            >
+              {testMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              {isTh ? "ทดสอบการเชื่อมต่อ" : "Test Connection"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ─── Main Page ───
+
+export default function ApiIntegrations() {
+  const { t, language } = useI18n();
+  const isTh = language === "th";
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [newService, setNewService] = useState({
+    serviceCode: "", serviceName: "", serviceNameTh: "",
+    description: "", descriptionTh: "", provider: "", baseUrl: "",
+  });
+
+  const { data: integrations, isLoading, refetch } = trpc.apiIntegrations.list.useQuery();
+  const upsertMutation = trpc.apiIntegrations.upsert.useMutation({
+    onSuccess: () => {
+      toast.success(isTh ? "เพิ่มระบบสำเร็จ" : "Service added");
+      refetch();
+      setAddDialogOpen(false);
+      setNewService({ serviceCode: "", serviceName: "", serviceNameTh: "", description: "", descriptionTh: "", provider: "", baseUrl: "" });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  // Build a map of integrations by serviceCode for quick lookup
+  const integrationMap = new Map<string, any>();
+  integrations?.forEach(i => integrationMap.set(i.serviceCode, i));
+
+  // Collect any custom integrations not in SERVICES
+  const knownCodes = new Set(SERVICES.map(s => s.code));
+  const customIntegrations = integrations?.filter(i => !knownCodes.has(i.serviceCode)) || [];
 
   const handleAddService = () => {
     if (!newService.serviceCode || !newService.serviceName) {
-      toast.error("กรุณากรอกข้อมูลให้ครบ");
+      toast.error(isTh ? "กรุณากรอกข้อมูลให้ครบ" : "Please fill in required fields");
       return;
     }
-    upsertMutation.mutate({
-      ...newService,
-      isActive: false,
-    });
-    setAddDialogOpen(false);
-    setNewService({ serviceCode: "", serviceName: "", serviceNameTh: "", provider: "", baseUrl: "" });
+    upsertMutation.mutate({ ...newService, isActive: false });
   };
 
-  const selectedIntegration = integrations?.find(i => i.serviceCode === selectedService);
-  const fields = selectedService ? SERVICE_FIELDS[selectedService] || [
-    { key: "apiKey", label: "API Key", labelTh: "API Key", type: "password" as const, required: true },
-    { key: "apiSecret", label: "API Secret", labelTh: "API Secret", type: "password" as const },
-    { key: "baseUrl", label: "Base URL", labelTh: "Base URL", type: "url" as const },
-  ] : [];
+  // Summary stats
+  const totalConfigured = integrations?.filter(i =>
+    (i as any).hasApiKey || (i as any).hasClientId || (i as any).hasAccessToken
+  ).length || 0;
+  const totalConnected = integrations?.filter(i => i.lastTestResult === "success").length || 0;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      {/* ── Header ── */}
+      <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/admin">
-            <Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
-          </Link>
+          <div className="p-2.5 rounded-xl bg-gray-100">
+            <Settings className="h-6 w-6 text-gray-700" />
+          </div>
           <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <Settings className="h-6 w-6 text-emerald-600" />
-              ตั้งค่าเชื่อมต่อระบบภายนอก
+            <h1 className="text-2xl font-bold text-gray-900">
+              {isTh ? "การเชื่อมต่อภายนอก" : "External Integrations"}
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              จัดการ API Keys และ Credentials สำหรับเชื่อมต่อระบบภายนอก
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {isTh
+                ? "จัดการ API Keys และ Credentials สำหรับเชื่อมต่อกับระบบภายนอก"
+                : "Manage API Keys and Credentials for connecting to external systems"}
             </p>
           </div>
         </div>
-        <Button onClick={() => setAddDialogOpen(true)} className="gap-2">
-          <Plus className="h-4 w-4" /> เพิ่มระบบใหม่
+        <Button onClick={() => setAddDialogOpen(true)} variant="outline" className="gap-2">
+          <Plus className="h-4 w-4" />
+          {isTh ? "เพิ่มระบบใหม่" : "Add New Service"}
         </Button>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-100 text-blue-700"><Globe className="h-5 w-5" /></div>
-              <div>
-                <p className="text-2xl font-bold">{integrations?.length || 0}</p>
-                <p className="text-xs text-muted-foreground">ระบบทั้งหมด</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-emerald-100 text-emerald-700"><Wifi className="h-5 w-5" /></div>
-              <div>
-                <p className="text-2xl font-bold">{integrations?.filter(i => i.isActive).length || 0}</p>
-                <p className="text-xs text-muted-foreground">เปิดใช้งาน</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-100 text-amber-700"><WifiOff className="h-5 w-5" /></div>
-              <div>
-                <p className="text-2xl font-bold">{integrations?.filter(i => !i.isActive).length || 0}</p>
-                <p className="text-xs text-muted-foreground">ปิดใช้งาน</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-100 text-green-700"><CheckCircle2 className="h-5 w-5" /></div>
-              <div>
-                <p className="text-2xl font-bold">{integrations?.filter(i => i.lastTestResult === "success").length || 0}</p>
-                <p className="text-xs text-muted-foreground">ทดสอบผ่าน</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      {/* ── Summary Bar ── */}
+      <div className="flex items-center gap-6 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <Globe className="h-4 w-4" />
+          <span>{isTh ? "ระบบทั้งหมด" : "Total Services"}: <strong className="text-gray-900">{SERVICES.length + customIntegrations.length}</strong></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Settings className="h-4 w-4 text-amber-500" />
+          <span>{isTh ? "ตั้งค่าแล้ว" : "Configured"}: <strong className="text-gray-900">{totalConfigured}</strong></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          <span>{isTh ? "เชื่อมต่อสำเร็จ" : "Connected"}: <strong className="text-gray-900">{totalConnected}</strong></span>
+        </div>
       </div>
 
-      {/* Main Content */}
-      {selectedService && selectedIntegration ? (
-        /* Edit Form */
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-emerald-100 text-emerald-700">
-                  {SERVICE_ICONS[selectedService] || <Key className="h-5 w-5" />}
-                </div>
-                <div>
-                  <CardTitle className="text-lg">{editForm.serviceNameTh || editForm.serviceName}</CardTitle>
-                  <CardDescription>{editForm.provider}</CardDescription>
-                </div>
-              </div>
-              <Button variant="outline" onClick={() => setSelectedService(null)}>กลับ</Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="credentials">
-              <TabsList className="mb-4">
-                <TabsTrigger value="credentials" className="gap-1"><Key className="h-3.5 w-3.5" /> Credentials</TabsTrigger>
-                <TabsTrigger value="general" className="gap-1"><Settings className="h-3.5 w-3.5" /> ข้อมูลทั่วไป</TabsTrigger>
-                <TabsTrigger value="advanced" className="gap-1"><Shield className="h-3.5 w-3.5" /> ขั้นสูง</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="credentials" className="space-y-4">
-                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm text-emerald-800 flex items-start gap-2">
-                  <Shield className="h-4 w-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium flex items-center gap-1.5">
-                      <span>🔐</span> ข้อมูลลับถูกเข้ารหัส (AES-256-GCM Encrypted)
-                    </p>
-                    <p className="mt-1">ค่าที่แสดงเป็น ••••••xxxx คือค่าที่ถูกเข้ารหัสและซ่อนไว้ในฐานข้อมูล ข้อมูลจริงจะไม่ถูกส่งมาที่หน้าเว็บ หากต้องการเปลี่ยนให้ลบค่าเดิมแล้วกรอกค่าใหม่</p>
-                  </div>
-                </div>
-
-                {fields.map(field => {
-                  const hasExistingKey = `_has${field.key.charAt(0).toUpperCase() + field.key.slice(1)}`;
-                  const hasExisting = editForm[hasExistingKey];
-                  const currentValue = editForm[field.key] || "";
-                  const isMasked = currentValue.includes("\u2022");
-
-                  return (
-                    <div key={field.key} className="space-y-1.5">
-                      <Label className="flex items-center gap-2">
-                        {isTh ? field.labelTh : field.label}
-                        {field.required && <span className="text-red-500">*</span>}
-                        {hasExisting && isMasked && (
-                          <Badge variant="outline" className="text-xs gap-1 text-emerald-600 border-emerald-300">
-                            <Shield className="h-3 w-3" /> เข้ารหัสแล้ว
-                          </Badge>
-                        )}
-                      </Label>
-                      <div className="flex gap-2">
-                        <div className="relative flex-1">
-                          <Input
-                            type={field.type === "password" && !showSecrets[field.key] ? "password" : "text"}
-                            value={currentValue}
-                            onChange={e => setEditForm(prev => ({ ...prev, [field.key]: e.target.value }))}
-                            placeholder={hasExisting ? "ลบค่าเดิมแล้วกรอกค่าใหม่เพื่อเปลี่ยน..." : `กรอก ${field.label}`}
-                            className={`font-mono text-sm ${isMasked ? "text-muted-foreground" : ""}`}
-                          />
-                          {isMasked && (
-                            <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                                🔒 masked
-                              </Badge>
-                            </div>
-                          )}
-                        </div>
-                        {field.type === "password" && (
-                          <Button
-                            variant="outline" size="icon"
-                            onClick={() => setShowSecrets(prev => ({ ...prev, [field.key]: !prev[field.key] }))}
-                            title={showSecrets[field.key] ? "ซ่อน" : "แสดง"}
-                          >
-                            {showSecrets[field.key] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </Button>
-                        )}
-                        {hasExisting && isMasked && (
-                          <Button
-                            variant="outline" size="icon"
-                            onClick={() => setEditForm(prev => ({ ...prev, [field.key]: "" }))}
-                            title="ล้างค่าเพื่อกรอกใหม่"
-                          >
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
-                        )}
-                      </div>
-                      {hasExisting && !isMasked && currentValue && (
-                        <p className="text-xs text-amber-600 flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3" />
-                          ค่าใหม่จะถูกเข้ารหัส AES-256-GCM ก่อนบันทึกลงฐานข้อมูล
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-
-                <div className="flex items-center justify-between pt-4 border-t">
-                  <div className="flex items-center gap-3">
-                    <Switch
-                      checked={editForm.isActive || false}
-                      onCheckedChange={v => setEditForm(prev => ({ ...prev, isActive: v }))}
-                    />
-                    <Label>เปิดใช้งาน</Label>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => testMutation.mutate({ serviceCode: selectedService })}
-                      disabled={testMutation.isPending}
-                      className="gap-1"
-                    >
-                      <RefreshCw className={`h-4 w-4 ${testMutation.isPending ? "animate-spin" : ""}`} />
-                      ทดสอบการเชื่อมต่อ
-                    </Button>
-                    <Button onClick={handleSave} disabled={upsertMutation.isPending}>
-                      {upsertMutation.isPending ? "กำลังบันทึก..." : "บันทึก"}
-                    </Button>
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="general" className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label>ชื่อบริการ (EN)</Label>
-                    <Input value={editForm.serviceName || ""} onChange={e => setEditForm(prev => ({ ...prev, serviceName: e.target.value }))} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>ชื่อบริการ (TH)</Label>
-                    <Input value={editForm.serviceNameTh || ""} onChange={e => setEditForm(prev => ({ ...prev, serviceNameTh: e.target.value }))} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>ผู้ให้บริการ</Label>
-                    <Input value={editForm.provider || ""} onChange={e => setEditForm(prev => ({ ...prev, provider: e.target.value }))} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Base URL</Label>
-                    <Input value={editForm.baseUrl || ""} onChange={e => setEditForm(prev => ({ ...prev, baseUrl: e.target.value }))} />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>คำอธิบาย (EN)</Label>
-                  <Textarea value={editForm.description || ""} onChange={e => setEditForm(prev => ({ ...prev, description: e.target.value }))} rows={2} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>คำอธิบาย (TH)</Label>
-                  <Textarea value={editForm.descriptionTh || ""} onChange={e => setEditForm(prev => ({ ...prev, descriptionTh: e.target.value }))} rows={2} />
-                </div>
-                <div className="flex justify-end">
-                  <Button onClick={handleSave} disabled={upsertMutation.isPending}>
-                    {upsertMutation.isPending ? "กำลังบันทึก..." : "บันทึก"}
-                  </Button>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="advanced" className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label>Additional Config (JSON)</Label>
-                  <Textarea
-                    value={editForm.additionalConfig || ""}
-                    onChange={e => setEditForm(prev => ({ ...prev, additionalConfig: e.target.value }))}
-                    rows={6}
-                    className="font-mono text-sm"
-                    placeholder='{ "scope": "openid pid name", "wellKnownUrl": "..." }'
-                  />
-                </div>
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4 space-y-3">
-                  <p className="text-sm font-medium text-red-800">Danger Zone</p>
-                  <Button
-                    variant="destructive" size="sm"
-                    onClick={() => {
-                      if (confirm(`ยืนยันลบการเชื่อมต่อ ${editForm.serviceName}?`)) {
-                        deleteMutation.mutate({ serviceCode: selectedService });
-                        setSelectedService(null);
-                      }
-                    }}
-                    className="gap-1"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> ลบการเชื่อมต่อนี้
-                  </Button>
-                </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      ) : (
-        /* Integration List */
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {isLoading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="animate-pulse">
-                <CardContent className="pt-6 h-32" />
-              </Card>
-            ))
-          ) : integrations?.map(integration => (
-            <Card
-              key={integration.serviceCode}
-              className="cursor-pointer hover:shadow-md transition-shadow border-l-4"
-              style={{ borderLeftColor: integration.isActive ? "#059669" : "#d1d5db" }}
-              onClick={() => handleEdit(integration)}
-            >
-              <CardContent className="pt-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className={`p-2 rounded-lg ${integration.isActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                      {SERVICE_ICONS[integration.serviceCode] || <Key className="h-5 w-5" />}
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">{integration.serviceNameTh || integration.serviceName}</h3>
-                      <p className="text-xs text-muted-foreground">{integration.provider}</p>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
-                        {isTh ? integration.descriptionTh : integration.description}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <Switch
-                      checked={integration.isActive}
-                      onCheckedChange={v => {
-                        toggleMutation.mutate({ serviceCode: integration.serviceCode, isActive: v });
-                      }}
-                      onClick={e => e.stopPropagation()}
-                    />
-                    <TestResultBadge result={integration.lastTestResult} message={integration.lastTestMessage} />
-                  </div>
-                </div>
-                <div className="flex items-center justify-between mt-3 pt-3 border-t">
-                  <div className="flex gap-2 flex-wrap">
-                    {(integration as any).hasClientId && <Badge variant="outline" className="text-xs gap-1"><Shield className="h-3 w-3 text-emerald-500" /> Client ID 🔐</Badge>}
-                    {(integration as any).hasApiKey && <Badge variant="outline" className="text-xs gap-1"><Shield className="h-3 w-3 text-emerald-500" /> API Key 🔐</Badge>}
-                    {(integration as any).hasAccessToken && <Badge variant="outline" className="text-xs gap-1"><Shield className="h-3 w-3 text-emerald-500" /> Token 🔐</Badge>}
-                    {!(integration as any).hasClientId && !(integration as any).hasApiKey && !(integration as any).hasAccessToken && (
-                      <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">ยังไม่ได้ตั้งค่า</Badge>
-                    )}
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </CardContent>
+      {/* ── Service Cards ── */}
+      {isLoading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Card key={i} className="animate-pulse">
+              <div className="p-5 h-20" />
             </Card>
           ))}
         </div>
+      ) : (
+        <div className="space-y-4">
+          {SERVICES.map(service => (
+            <ServiceCard
+              key={service.code}
+              service={service}
+              integration={integrationMap.get(service.code)}
+              isTh={isTh}
+              onRefetch={refetch}
+            />
+          ))}
+
+          {/* Custom integrations */}
+          {customIntegrations.map(ci => {
+            const customService: ServiceDef = {
+              code: ci.serviceCode,
+              name: ci.serviceName,
+              nameTh: ci.serviceNameTh || ci.serviceName,
+              description: ci.description || "",
+              descriptionTh: ci.descriptionTh || "",
+              icon: <Globe className="h-5 w-5" />,
+              iconBg: "bg-gray-100",
+              iconColor: "text-gray-700",
+              fields: [
+                { key: "apiKey", label: "API Key", labelTh: "API Key", type: "password", required: true },
+                { key: "apiSecret", label: "API Secret", labelTh: "API Secret", type: "password" },
+                { key: "baseUrl", label: "Base URL", labelTh: "Base URL", type: "url" },
+              ],
+            };
+            return (
+              <ServiceCard
+                key={ci.serviceCode}
+                service={customService}
+                integration={ci}
+                isTh={isTh}
+                onRefetch={refetch}
+              />
+            );
+          })}
+        </div>
       )}
 
-      {/* Add New Service Dialog */}
+      {/* ── Encryption Notice ── */}
+      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 flex items-start gap-3">
+        <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 shrink-0 mt-0.5">
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </div>
+        <div>
+          <p className="text-sm font-medium text-emerald-800">
+            {isTh ? "ข้อมูลลับถูกเข้ารหัส AES-256-GCM" : "Secrets encrypted with AES-256-GCM"}
+          </p>
+          <p className="text-xs text-emerald-700 mt-1">
+            {isTh
+              ? "API Keys, Secrets และ Tokens ทั้งหมดจะถูกเข้ารหัสก่อนบันทึกลงฐานข้อมูล ข้อมูลจริงจะไม่ถูกส่งกลับมาที่หน้าเว็บ แสดงเป็น masked เท่านั้น"
+              : "All API Keys, Secrets, and Tokens are encrypted before storing in the database. Actual values are never sent to the frontend — only masked values are displayed."}
+          </p>
+        </div>
+      </div>
+
+      {/* ── Add New Service Dialog ── */}
       <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>เพิ่มระบบภายนอกใหม่</DialogTitle>
-            <DialogDescription>กรอกข้อมูลเบื้องต้นของระบบที่ต้องการเชื่อมต่อ</DialogDescription>
+            <DialogTitle>{isTh ? "เพิ่มระบบภายนอกใหม่" : "Add New External Service"}</DialogTitle>
+            <DialogDescription>
+              {isTh
+                ? "กรอกข้อมูลเบื้องต้นของระบบที่ต้องการเชื่อมต่อ"
+                : "Enter basic information for the service you want to connect"}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>รหัสบริการ (Service Code) <span className="text-red-500">*</span></Label>
+              <Label>{isTh ? "รหัสบริการ (Service Code)" : "Service Code"} <span className="text-red-500">*</span></Label>
               <Input
                 value={newService.serviceCode}
                 onChange={e => setNewService(prev => ({ ...prev, serviceCode: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") }))}
-                placeholder="เช่น my_api"
+                placeholder="e.g. my_api"
                 className="font-mono"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>ชื่อบริการ (EN) <span className="text-red-500">*</span></Label>
+                <Label>{isTh ? "ชื่อบริการ (EN)" : "Service Name (EN)"} <span className="text-red-500">*</span></Label>
                 <Input value={newService.serviceName} onChange={e => setNewService(prev => ({ ...prev, serviceName: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>ชื่อบริการ (TH)</Label>
+                <Label>{isTh ? "ชื่อบริการ (TH)" : "Service Name (TH)"}</Label>
                 <Input value={newService.serviceNameTh} onChange={e => setNewService(prev => ({ ...prev, serviceNameTh: e.target.value }))} />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>ผู้ให้บริการ</Label>
+              <Label>{isTh ? "ผู้ให้บริการ" : "Provider"}</Label>
               <Input value={newService.provider} onChange={e => setNewService(prev => ({ ...prev, provider: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
@@ -534,8 +690,13 @@ export default function ApiIntegrations() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAddDialogOpen(false)}>ยกเลิก</Button>
-            <Button onClick={handleAddService} disabled={upsertMutation.isPending}>เพิ่ม</Button>
+            <Button variant="outline" onClick={() => setAddDialogOpen(false)}>
+              {isTh ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button onClick={handleAddService} disabled={upsertMutation.isPending}>
+              {upsertMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              {isTh ? "เพิ่ม" : "Add"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

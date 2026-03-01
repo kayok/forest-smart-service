@@ -117,15 +117,15 @@ describe("API Integrations Page", () => {
     expect(pageContent).toContain("trpc.apiIntegrations");
   });
 
-  it("should have service icon mapping", () => {
-    expect(pageContent).toContain("SERVICE_ICONS");
+  it("should have service definitions with icons", () => {
+    expect(pageContent).toContain("SERVICES");
     expect(pageContent).toContain("thaid");
     expect(pageContent).toContain("dbd");
     expect(pageContent).toContain("court");
   });
 
   it("should have service config fields", () => {
-    expect(pageContent).toContain("SERVICE_FIELDS");
+    expect(pageContent).toContain("ServiceFieldDef");
     expect(pageContent).toContain("clientId");
     expect(pageContent).toContain("clientSecret");
     expect(pageContent).toContain("apiKey");
@@ -136,12 +136,13 @@ describe("API Integrations Page", () => {
     expect(pageContent).toContain("testMutation");
   });
 
-  it("should have toggle active/inactive", () => {
-    expect(pageContent).toContain("toggleMutation");
+  it("should have per-field save functionality", () => {
+    expect(pageContent).toContain("saveField");
+    expect(pageContent).toContain("FieldRow");
   });
 
   it("should mask secret fields with eye toggle", () => {
-    expect(pageContent).toContain("showSecrets");
+    expect(pageContent).toContain("showSecret");
     expect(pageContent).toContain("Eye");
     expect(pageContent).toContain("EyeOff");
   });

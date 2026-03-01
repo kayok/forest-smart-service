@@ -100,6 +100,7 @@ import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
 import { sendLineStatusChangeNotify } from "./lineNotify";
 import { generateVerificationCode, generateSignatureHash, getVerificationUrl, verifySignature } from "./digitalSignature";
+import { searchDbdByName, getDbdByJuristicId, getDbdMode } from "./dbdLookup";
 import QRCode from "qrcode";
 import { SERVICE_TYPES, FEE_RATES } from "../shared/services";
 import type { ServiceType } from "../shared/services";
@@ -4554,11 +4555,33 @@ export const appRouter = router({
           }
           case "line_notify": {
             if (!integration.accessToken) { message = "Access Token ยังไม่ได้กำหนด"; break; }
+            const lineToken = isEncrypted(integration.accessToken) ? decrypt(integration.accessToken) : integration.accessToken;
             const res = await fetch("https://notify-api.line.me/api/status", {
-              headers: { Authorization: `Bearer ${integration.accessToken}` },
+              headers: { Authorization: `Bearer ${lineToken}` },
             });
             if (res.ok) { result = "success"; message = "เชื่อมต่อ LINE Notify สำเร็จ"; }
             else { message = `LINE Notify ตอบกลับ HTTP ${res.status}`; }
+            break;
+          }
+          case "dbd": {
+            if (!integration.apiKey) { message = "GDX API Key ยังไม่ได้กำหนด"; break; }
+            const gdxKey = isEncrypted(integration.apiKey) ? decrypt(integration.apiKey) : integration.apiKey;
+            const gdxUrl = integration.baseUrl || "https://api.egov.go.th";
+            try {
+              const gdxRes = await fetch(`${gdxUrl}/ws/dbd/juristic/v4/profile/information?JuristicID=0105562012345`, {
+                headers: { "Authorization": `Bearer ${gdxKey}`, "Content-Type": "application/json" },
+                signal: AbortSignal.timeout(15000),
+              });
+              if (gdxRes.ok || gdxRes.status === 401) {
+                // 401 means API is reachable but key may be wrong
+                if (gdxRes.ok) { result = "success"; message = "เชื่อมต่อ GDX/DBD API สำเร็จ"; }
+                else { message = "GDX API ตอบกลับ HTTP 401 - ตรวจสอบ API Key"; }
+              } else {
+                message = `GDX API ตอบกลับ HTTP ${gdxRes.status}`;
+              }
+            } catch (e: any) {
+              message = `ไม่สามารถเชื่อมต่อ GDX: ${e.message}`;
+            }
             break;
           }
           default: {
@@ -4578,6 +4601,32 @@ export const appRouter = router({
       
       await updateApiIntegrationTestResult(input.serviceCode, result, message);
       return { result, message };
+    }),
+    saveField: adminProcedure.input(z.object({
+      serviceCode: z.string(),
+      fieldKey: z.string(),
+      fieldValue: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+      const existing = await getApiIntegrationByCode(input.serviceCode);
+      if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Integration not found" });
+      const secretFields = ["apiKey", "apiSecret", "clientSecret", "accessToken", "refreshToken"];
+      let value = input.fieldValue;
+      // Don't overwrite with masked value
+      if (value.includes("\u2022")) return { success: true };
+      // Encrypt secret fields
+      if (secretFields.includes(input.fieldKey) && value && !isEncrypted(value)) {
+        value = encrypt(value);
+      }
+      const updateData: any = { serviceCode: input.serviceCode, serviceName: existing.serviceName, updatedBy: ctx.user.id };
+      updateData[input.fieldKey] = value;
+      await upsertApiIntegration(updateData);
+      await createAuditLog({
+        userId: ctx.user.id, action: "api_integration_field_update",
+        resource: "api_integration", resourceId: input.serviceCode,
+        details: `Updated field ${input.fieldKey} for ${input.serviceCode}`,
+        ipAddress: ctx.req.ip || "unknown",
+      });
+      return { success: true };
     }),
     delete: adminProcedure.input(z.object({ serviceCode: z.string() })).mutation(async ({ ctx, input }) => {
       await deleteApiIntegration(input.serviceCode);
@@ -5206,6 +5255,24 @@ export const appRouter = router({
     }),
     topProvinces: protectedProcedure.query(async () => {
       return getTopProvincesDetailed();
+    }),
+  }),
+  // ─── DBD Juristic Person Lookup ───
+  dbd: router({
+    searchByName: publicProcedure.input(z.object({
+      name: z.string().min(2).max(200),
+    })).query(async ({ input }) => {
+      const results = await searchDbdByName(input.name);
+      return { results, mode: getDbdMode() };
+    }),
+    getByJuristicId: publicProcedure.input(z.object({
+      juristicId: z.string().min(10).max(13),
+    })).query(async ({ input }) => {
+      const result = await getDbdByJuristicId(input.juristicId);
+      return { result, mode: getDbdMode() };
+    }),
+    mode: publicProcedure.query(() => {
+      return { mode: getDbdMode() };
     }),
   }),
 });
