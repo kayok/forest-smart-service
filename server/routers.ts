@@ -106,6 +106,10 @@ import {
   getDigitalSignaturesByApplication, revokeDigitalSignature,
   getExpiringCertificates, getExpiredCertificates, markCertificateExpired,
   getAuditTrail, getAuditTrailStats, exportAuditTrailCsv,
+  getCrlEntries, getCrlEntryById, createCrlEntry, updateCrlEntryStatus, getCrlStats, getCrlEntriesBySigningKey,
+  createBulkKeyBatch, getBulkKeyBatches, getBulkKeyBatchById, updateBulkKeyBatch,
+  createBulkKeyItem, getBulkKeyItemsByBatch, updateBulkKeyItem,
+  createCaHealthCheck, getCaHealthChecks, getLatestCaHealthCheck, getCaHealthSummary,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -6247,6 +6251,256 @@ export const appRouter = router({
         endDate: input.endDate ? new Date(input.endDate) : undefined,
       });
       return { csv };
+    }),
+  }),
+  // ─── CRL Management ───
+  crl: router({
+    list: adminProcedure.input(z.object({ limit: z.number().default(100), offset: z.number().default(0) })).query(async ({ input }) => {
+      return getCrlEntries(input.limit, input.offset);
+    }),
+    getById: adminProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      const entry = await getCrlEntryById(input.id);
+      if (!entry) throw new TRPCError({ code: "NOT_FOUND" });
+      return entry;
+    }),
+    stats: adminProcedure.query(async () => {
+      return getCrlStats();
+    }),
+    revokeCertificate: adminProcedure.input(z.object({
+      signingKeyId: z.number(),
+      revocationReason: z.enum(["key_compromise", "ca_compromise", "affiliation_changed", "superseded", "cessation_of_operation", "certificate_hold", "privilege_withdrawn", "unspecified"]),
+      notes: z.string().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      const key = await getSigningKeyById(input.signingKeyId);
+      if (!key) throw new TRPCError({ code: "NOT_FOUND", message: "Signing key not found" });
+      const crlId = await createCrlEntry({
+        signingKeyId: input.signingKeyId,
+        userId: (key as any).userId,
+        userName: (key as any).userName || "",
+        certificateSerial: (key as any).certificateSerial || "",
+        fingerprint: (key as any).fingerprint || "",
+        caConfigId: (key as any).caConfigId,
+        caName: (key as any).caName || "",
+        revocationReason: input.revocationReason as any,
+        status: input.revocationReason === "certificate_hold" ? "hold" as any : "revoked" as any,
+        revokedBy: ctx.user.id,
+        revokedByName: ctx.user.name || "",
+        notes: input.notes,
+      } as any);
+      await revokeUserSigningKey(input.signingKeyId, ctx.user.id, input.revocationReason);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "crl_revoke_certificate", resource: "crl_entry", resourceId: String(crlId), details: { signingKeyId: input.signingKeyId, reason: input.revocationReason } });
+      return { success: true, crlId };
+    }),
+    reinstate: adminProcedure.input(z.object({ id: z.number(), notes: z.string().optional() })).mutation(async ({ input, ctx }) => {
+      const entry = await getCrlEntryById(input.id);
+      if (!entry) throw new TRPCError({ code: "NOT_FOUND" });
+      if (entry.status !== "hold") throw new TRPCError({ code: "BAD_REQUEST", message: "Only certificates on hold can be reinstated" });
+      await updateCrlEntryStatus(input.id, { status: "reinstated" as any, reinstatedAt: new Date(), reinstatedBy: ctx.user.id, reinstatedByName: ctx.user.name || "", notes: input.notes || entry.notes } as any);
+      if (entry.signingKeyId) {
+        await updateUserSigningKey(entry.signingKeyId, { status: "active" } as any);
+      }
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "crl_reinstate_certificate", resource: "crl_entry", resourceId: String(input.id), details: { signingKeyId: entry.signingKeyId } });
+      return { success: true };
+    }),
+  }),
+  // ─── Bulk Key Provisioning ───
+  bulkKeys: router({
+    listBatches: adminProcedure.query(async () => {
+      return getBulkKeyBatches();
+    }),
+    getBatch: adminProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      const batch = await getBulkKeyBatchById(input.id);
+      if (!batch) throw new TRPCError({ code: "NOT_FOUND" });
+      const items = await getBulkKeyItemsByBatch(input.id);
+      return { ...batch, items };
+    }),
+    createBatch: adminProcedure.input(z.object({
+      batchName: z.string().min(1),
+      keyAlgorithm: z.enum(["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).default("RSA-2048"),
+      caConfigId: z.number().optional(),
+      userIds: z.array(z.number()).min(1),
+      passphrase: z.string().min(8),
+    })).mutation(async ({ input, ctx }) => {
+      let caName: string | undefined;
+      if (input.caConfigId) {
+        const ca = await getCaConfigurationById(input.caConfigId);
+        if (ca) caName = ca.name;
+      }
+      const batchIdRaw = await createBulkKeyBatch({
+        batchName: input.batchName,
+        keyAlgorithm: input.keyAlgorithm as any,
+        caConfigId: input.caConfigId,
+        caName,
+        totalKeys: input.userIds.length,
+        createdBy: ctx.user.id,
+        createdByName: ctx.user.name || "",
+      } as any);
+      if (!batchIdRaw) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to create batch" });
+      const batchId: number = batchIdRaw;
+      const allUsers = await getAllUsers();
+      for (const userId of input.userIds) {
+        const user = allUsers.find((u: any) => u.id === userId);
+        await createBulkKeyItem({
+          batchId,
+          userId,
+          userName: user?.name || "",
+          userRole: user?.role || "",
+          userDepartment: (user as any)?.department || "",
+        } as any);
+      }
+      (async () => {
+        try {
+          await updateBulkKeyBatch(batchId, { status: "processing" } as any);
+          const crypto = await import("crypto");
+          let successCount = 0;
+          let failedCount = 0;
+          const items = await getBulkKeyItemsByBatch(batchId);
+          for (const item of items) {
+            try {
+              const existingKeys = await getUserSigningKeys(item.userId);
+              const hasActive = existingKeys.some((k: any) => k.status === "active");
+              if (hasActive) {
+                await updateBulkKeyItem(item.id, { status: "skipped", errorMessage: "มี Signing Key ที่ใช้งานอยู่แล้ว" } as any);
+                successCount++;
+                continue;
+              }
+              const algorithm = input.keyAlgorithm;
+              let keyPair: { publicKey: string; privateKey: string };
+              if (algorithm.startsWith("RSA")) {
+                const bits = parseInt(algorithm.split("-")[1]);
+                const pair = crypto.generateKeyPairSync("rsa", {
+                  modulusLength: bits,
+                  publicKeyEncoding: { type: "spki", format: "pem" },
+                  privateKeyEncoding: { type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: input.passphrase },
+                });
+                keyPair = { publicKey: pair.publicKey, privateKey: pair.privateKey };
+              } else {
+                const curve = algorithm === "ECDSA-P256" ? "prime256v1" : "secp384r1";
+                const pair = crypto.generateKeyPairSync("ec", {
+                  namedCurve: curve,
+                  publicKeyEncoding: { type: "spki", format: "pem" },
+                  privateKeyEncoding: { type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: input.passphrase },
+                });
+                keyPair = { publicKey: pair.publicKey, privateKey: pair.privateKey };
+              }
+              const fingerprint = crypto.createHash("sha256").update(keyPair.publicKey).digest("hex");
+              const keyId = await createUserSigningKey({
+                userId: item.userId,
+                caConfigId: input.caConfigId,
+                keyAlias: `${item.userName || "Officer"}-bulk-${Date.now()}`,
+                keyAlgorithm: algorithm as any,
+                publicKey: keyPair.publicKey,
+                encryptedPrivateKey: keyPair.privateKey,
+                fingerprint,
+                source: "generated",
+                isDefault: true,
+              } as any);
+              if (keyId) {
+                await setDefaultSigningKey(keyId, item.userId);
+                await updateBulkKeyItem(item.id, { status: "success", signingKeyId: keyId, fingerprint } as any);
+                successCount++;
+              }
+            } catch (e: any) {
+              await updateBulkKeyItem(item.id, { status: "failed", errorMessage: e.message } as any);
+              failedCount++;
+            }
+          }
+          const finalStatus = failedCount === 0 ? "completed" : successCount === 0 ? "failed" : "partial";
+          await updateBulkKeyBatch(batchId, { status: finalStatus, successCount, failedCount, completedAt: new Date() } as any);
+        } catch (e: any) {
+          await updateBulkKeyBatch(batchId, { status: "failed" } as any);
+        }
+      })();
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "create_bulk_key_batch", resource: "bulk_key_batch", resourceId: String(batchId), details: { batchName: input.batchName, userCount: input.userIds.length, algorithm: input.keyAlgorithm } });
+      return { success: true, batchId };
+    }),
+  }),
+  // ─── CA Health Monitoring ───
+  caHealth: router({
+    summary: adminProcedure.query(async () => {
+      return getCaHealthSummary();
+    }),
+    history: adminProcedure.input(z.object({ caConfigId: z.number().optional(), limit: z.number().default(50) })).query(async ({ input }) => {
+      return getCaHealthChecks(input.caConfigId, input.limit);
+    }),
+    checkAll: adminProcedure.mutation(async ({ ctx }) => {
+      const configs = await getAllCaConfigurations();
+      const results = [];
+      for (const ca of configs) {
+        if (!ca.isActive) continue;
+        const startTime = Date.now();
+        try {
+          const { testCaConnectivity } = await import("./caProviderIntegration");
+          const result = await testCaConnectivity(ca as any);
+          const latencyMs = Date.now() - startTime;
+          const status = result.success ? (latencyMs > 5000 ? "degraded" : "healthy") : "down";
+          const keys = await getAllSigningKeys();
+          const caKeys = keys.filter((k: any) => k.caConfigId === ca.id);
+          await createCaHealthCheck({
+            caConfigId: ca.id,
+            caName: ca.name,
+            status: status as any,
+            latencyMs,
+            responseCode: result.success ? 200 : 0,
+            errorMessage: result.success ? undefined : result.message,
+            activeCertCount: caKeys.filter((k: any) => k.status === "active").length,
+            expiringCertCount: caKeys.filter((k: any) => k.certificateExpiry && k.certificateExpiry.getTime() < Date.now() + 30 * 24 * 60 * 60 * 1000 && k.status === "active").length,
+            revokedCertCount: caKeys.filter((k: any) => k.status === "revoked").length,
+          } as any);
+          await updateCaTestResult(ca.id, result.success ? "success" : "failed");
+          results.push({ caId: ca.id, caName: ca.name, status, latencyMs, message: result.message });
+        } catch (e: any) {
+          const latencyMs = Date.now() - startTime;
+          await createCaHealthCheck({
+            caConfigId: ca.id,
+            caName: ca.name,
+            status: "error" as any,
+            latencyMs,
+            errorMessage: e.message,
+          } as any);
+          await updateCaTestResult(ca.id, "failed");
+          results.push({ caId: ca.id, caName: ca.name, status: "error", latencyMs, message: e.message });
+        }
+      }
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "ca_health_check_all", resource: "ca_health", details: { checked: results.length } });
+      return { results, checkedAt: new Date().toISOString() };
+    }),
+    checkOne: adminProcedure.input(z.object({ caConfigId: z.number() })).mutation(async ({ input, ctx }) => {
+      const ca = await getCaConfigurationById(input.caConfigId);
+      if (!ca) throw new TRPCError({ code: "NOT_FOUND" });
+      const startTime = Date.now();
+      try {
+        const { testCaConnectivity } = await import("./caProviderIntegration");
+        const result = await testCaConnectivity(ca as any);
+        const latencyMs = Date.now() - startTime;
+        const status = result.success ? (latencyMs > 5000 ? "degraded" : "healthy") : "down";
+        const keys = await getAllSigningKeys();
+        const caKeys = keys.filter((k: any) => k.caConfigId === ca.id);
+        await createCaHealthCheck({
+          caConfigId: ca.id,
+          caName: ca.name,
+          status: status as any,
+          latencyMs,
+          responseCode: result.success ? 200 : 0,
+          errorMessage: result.success ? undefined : result.message,
+          activeCertCount: caKeys.filter((k: any) => k.status === "active").length,
+          expiringCertCount: caKeys.filter((k: any) => k.certificateExpiry && k.certificateExpiry.getTime() < Date.now() + 30 * 24 * 60 * 60 * 1000 && k.status === "active").length,
+          revokedCertCount: caKeys.filter((k: any) => k.status === "revoked").length,
+        } as any);
+        await updateCaTestResult(ca.id, result.success ? "success" : "failed");
+        return { caId: ca.id, caName: ca.name, status, latencyMs, message: result.message };
+      } catch (e: any) {
+        const latencyMs = Date.now() - startTime;
+        await createCaHealthCheck({
+          caConfigId: ca.id,
+          caName: ca.name,
+          status: "error" as any,
+          latencyMs,
+          errorMessage: e.message,
+        } as any);
+        await updateCaTestResult(ca.id, "failed");
+        return { caId: ca.id, caName: ca.name, status: "error", latencyMs, message: e.message };
+      }
     }),
   }),
 });

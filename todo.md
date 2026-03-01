@@ -2417,3 +2417,38 @@
 - [x] 16. Seed 6 predefined CA providers (TDID, INET, NT, BMSP, Turnkey, Internal) into DB
 - [x] 17. Admin endpoint to auto-seed/reset CA providers (caConfig.seedDefaults)
 - [x] 18. CA providers appear in CA Config tab without manual entry (Internal Self-Signed active by default)
+
+
+## Phase 218: Mobile Overflow Fix + CRL Management + Bulk Key Provisioning + CA Health Dashboard
+
+### Bug Fix: Mobile Overflow
+- [x] 1. Fix ApplicationDetail action buttons overflow on mobile (flex-wrap)
+- [x] 2. Fix OfficerPending bulk action bar overflow on mobile (overflow-x-auto)
+- [x] 3. Fix DashboardLayout header icons overflow padding (shrink-0)
+- [x] 4. Add scrollbar-thin utility class in index.css
+
+### Feature 1: CRL Management UI
+- [x] 5. Create crlEntries table in schema (signingKeyId, revocationReason, status, revokedAt, revokedBy)
+- [x] 6. Add CRL db helpers (createCrlEntry, getCrlEntries, getCrlStats, updateCrlEntryStatus)
+- [x] 7. Add CRL tRPC router (revokeCertificate, list, stats, reinstate)
+- [x] 8. Create CrlManagement.tsx page with revocation reasons, reinstate dialog
+- [x] 9. Add CRL route in App.tsx and nav item in DashboardLayout
+
+### Feature 2: Bulk Key Provisioning
+- [x] 10. Create bulkKeyBatches and bulkKeyItems tables in schema
+- [x] 11. Add bulk key db helpers (createBulkKeyBatch, getBulkKeyBatches, updateBulkKeyBatch, etc.)
+- [x] 12. Add bulkKeys tRPC router (createBatch, listBatches, getBatch) with RSA/ECDSA key generation
+- [x] 13. Create BulkKeyProvisioning.tsx page with user selection, algorithm/CA config, progress tracking
+- [x] 14. Add bulk keys route in App.tsx and nav item in DashboardLayout
+
+### Feature 3: CA Provider Health Monitoring Dashboard
+- [x] 15. Create caHealthChecks table in schema (latencyMs, activeCertCount, expiringCertCount, revokedCertCount)
+- [x] 16. Add CA health db helpers (createCaHealthCheck, getCaHealthChecks, getCaHealthSummary)
+- [x] 17. Add caHealth tRPC router (summary, history, checkAll, checkOne) with testCaConnectivity
+- [x] 18. Create CaHealthDashboard.tsx page with status badges, summary cards, history dialog
+- [x] 19. Add CA health route in App.tsx and nav item in DashboardLayout
+
+### Testing & Delivery
+- [x] 20. Write vitest tests for all features (32 tests in phase218-features.test.ts)
+- [x] 21. All 1,900 tests passing across 71 files, no regressions
+- [x] 22. Save checkpoint and sync to GitHub

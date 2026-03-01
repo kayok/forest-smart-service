@@ -10,7 +10,9 @@ import {
   apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
   recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents, permitConditionTemplates, officerSignatures, emailTemplates,
   caConfigurations, userSigningKeys, signingKeyRequests, documentDigitalSignatures,
+  crlEntries, bulkKeyBatches, bulkKeyItems, caHealthChecks,
   type InsertCaConfiguration, type InsertUserSigningKey, type InsertSigningKeyRequest, type InsertDocumentDigitalSignature,
+  type InsertCrlEntry, type InsertBulkKeyBatch, type InsertBulkKeyItem, type InsertCaHealthCheck,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
@@ -4999,4 +5001,148 @@ export async function exportAuditTrailCsv(options: {
   ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
 
   return [headers.join(","), ...rows].join("\n");
+}
+
+// ─── CRL Management ───
+export async function getCrlEntries(limit = 100, offset = 0) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(crlEntries).orderBy(desc(crlEntries.createdAt)).limit(limit).offset(offset);
+}
+
+export async function getCrlEntryById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(crlEntries).where(eq(crlEntries.id, id)).limit(1);
+  return rows[0] || null;
+}
+
+export async function createCrlEntry(data: InsertCrlEntry) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.insert(crlEntries).values(data);
+  return result[0].insertId;
+}
+
+export async function updateCrlEntryStatus(id: number, updates: Partial<InsertCrlEntry>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(crlEntries).set(updates).where(eq(crlEntries.id, id));
+}
+
+export async function getCrlStats() {
+  const db = await getDb();
+  if (!db) return { total: 0, revoked: 0, hold: 0, reinstated: 0 };
+  const all = await db.select().from(crlEntries);
+  return {
+    total: all.length,
+    revoked: all.filter((e: any) => e.status === "revoked").length,
+    hold: all.filter((e: any) => e.status === "hold").length,
+    reinstated: all.filter((e: any) => e.status === "reinstated").length,
+  };
+}
+
+export async function getCrlEntriesBySigningKey(signingKeyId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(crlEntries).where(eq(crlEntries.signingKeyId, signingKeyId));
+}
+
+// ─── Bulk Key Provisioning ───
+export async function createBulkKeyBatch(data: InsertBulkKeyBatch) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.insert(bulkKeyBatches).values(data);
+  return result[0].insertId;
+}
+
+export async function getBulkKeyBatches(limit = 50) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(bulkKeyBatches).orderBy(desc(bulkKeyBatches.createdAt)).limit(limit);
+}
+
+export async function getBulkKeyBatchById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(bulkKeyBatches).where(eq(bulkKeyBatches.id, id)).limit(1);
+  return rows[0] || null;
+}
+
+export async function updateBulkKeyBatch(id: number, updates: Partial<InsertBulkKeyBatch>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(bulkKeyBatches).set(updates).where(eq(bulkKeyBatches.id, id));
+}
+
+export async function createBulkKeyItem(data: InsertBulkKeyItem) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.insert(bulkKeyItems).values(data);
+  return result[0].insertId;
+}
+
+export async function getBulkKeyItemsByBatch(batchId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(bulkKeyItems).where(eq(bulkKeyItems.batchId, batchId));
+}
+
+export async function updateBulkKeyItem(id: number, updates: Partial<InsertBulkKeyItem>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(bulkKeyItems).set(updates).where(eq(bulkKeyItems.id, id));
+}
+
+// ─── CA Health Monitoring ───
+export async function createCaHealthCheck(data: InsertCaHealthCheck) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.insert(caHealthChecks).values(data);
+  return result[0].insertId;
+}
+
+export async function getCaHealthChecks(caConfigId?: number, limit = 50) {
+  const db = await getDb();
+  if (!db) return [];
+  if (caConfigId) {
+    return db.select().from(caHealthChecks).where(eq(caHealthChecks.caConfigId, caConfigId)).orderBy(desc(caHealthChecks.checkedAt)).limit(limit);
+  }
+  return db.select().from(caHealthChecks).orderBy(desc(caHealthChecks.checkedAt)).limit(limit);
+}
+
+export async function getLatestCaHealthCheck(caConfigId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(caHealthChecks).where(eq(caHealthChecks.caConfigId, caConfigId)).orderBy(desc(caHealthChecks.checkedAt)).limit(1);
+  return rows[0] || null;
+}
+
+export async function getCaHealthSummary() {
+  const db = await getDb();
+  if (!db) return [];
+  const configs = await db.select().from(caConfigurations);
+  const results: Array<{
+    caConfigId: number;
+    caName: string;
+    isActive: boolean;
+    lastCheck: any;
+    activeCertCount: number;
+    expiringCertCount: number;
+    revokedCertCount: number;
+  }> = [];
+  for (const ca of configs) {
+    const latestChecks = await db.select().from(caHealthChecks).where(eq(caHealthChecks.caConfigId, ca.id)).orderBy(desc(caHealthChecks.checkedAt)).limit(1);
+    const latest = latestChecks[0] || null;
+    results.push({
+      caConfigId: ca.id,
+      caName: ca.name,
+      isActive: ca.isActive ?? false,
+      lastCheck: latest,
+      activeCertCount: latest?.activeCertCount || 0,
+      expiringCertCount: latest?.expiringCertCount || 0,
+      revokedCertCount: latest?.revokedCertCount || 0,
+    });
+  }
+  return results;
 }

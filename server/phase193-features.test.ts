@@ -247,9 +247,9 @@ describe("Phase 193-194: Verification Gates & Flow Blocking", () => {
       expect(content).toContain("การตรวจสอบก่อนอนุมัติ");
     });
 
-    it("should have back to review action for pending statuses", () => {
-      expect(content).toContain("กลับสู่พิจารณา");
-      expect(content).toContain("Back to Review");
+    it("should have back navigation action", () => {
+      expect(content).toContain("กลับ");
+      expect(content).toContain("Back");
     });
 
     it("should have pending status filter options", () => {

@@ -39,6 +39,7 @@ import {
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
   TrendingUp, CalendarClock, ShieldAlert, FileCheck, MessageSquareWarning, Plug, ShieldCheck,
   Calendar as CalendarIcon, RefreshCw, PenTool, Activity, KeyRound, Mail, History, FileSignature,
+  ShieldX, Wifi,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -157,6 +158,9 @@ const menuGroups: MenuGroup[] = [
           { icon: FileText, labelKey: "nav.permitTemplates", path: "/officer/permit-templates", roles: USER_MANAGEMENT_ROLES },
           { icon: PenTool, labelKey: "nav.eSignature", path: "/officer/e-signature", roles: [...USER_MANAGEMENT_ROLES, ...OFFICER_DASHBOARD_ROLES] },
           { icon: FileSignature, labelKey: "nav.bulkSigning", path: "/officer/bulk-signing", roles: [...USER_MANAGEMENT_ROLES, ...OFFICER_DASHBOARD_ROLES] },
+          { icon: ShieldX, labelKey: "nav.crlManagement", path: "/officer/crl-management", roles: USER_MANAGEMENT_ROLES },
+          { icon: KeyRound, labelKey: "nav.bulkKeys", path: "/officer/bulk-keys", roles: USER_MANAGEMENT_ROLES },
+          { icon: Wifi, labelKey: "nav.caHealth", path: "/officer/ca-health", roles: USER_MANAGEMENT_ROLES },
         ],
       },
     ],
@@ -651,12 +655,12 @@ function DashboardLayoutContent({
 
       <SidebarInset>
         {isMobile && (
-          <div className="flex border-b h-14 items-center justify-between bg-background/95 px-3 backdrop-blur sticky top-0 z-40">
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="h-9 w-9 rounded-lg" />
-              <span className="font-medium text-sm">{activeLabel}</span>
+          <div className="flex border-b h-14 items-center justify-between bg-background/95 px-3 backdrop-blur sticky top-0 z-40 overflow-hidden">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <SidebarTrigger className="h-9 w-9 rounded-lg shrink-0" />
+              <span className="font-medium text-sm truncate">{activeLabel}</span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 shrink-0">
               <HelpGuide />
               <NotificationBell />
               <ThemeSwitcher compact />

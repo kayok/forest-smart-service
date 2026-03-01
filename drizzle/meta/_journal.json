@@ -260,6 +260,13 @@
       "when": 1772343626987,
       "tag": "0036_soft_spacker_dave",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "5",
+      "when": 1772354522842,
+      "tag": "0037_red_tarantula",
+      "breakpoints": true
     }
   ]
 }

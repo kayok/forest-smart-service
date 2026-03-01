@@ -71,6 +71,9 @@ import AnalyticsDashboard from "./pages/AnalyticsDashboard";
 import ThaIDCallback from "./pages/ThaIDCallback";
 import AuditTrailDashboard from "./pages/AuditTrailDashboard";
 import BulkDocumentSigning from "./pages/BulkDocumentSigning";
+import CrlManagement from "./pages/CrlManagement";
+import BulkKeyProvisioning from "./pages/BulkKeyProvisioning";
+import CaHealthDashboard from "./pages/CaHealthDashboard";
 import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -156,6 +159,9 @@ function Router() {
       <Route path={"/admin/email-templates"}>{() => <OfficerRoute component={EmailTemplateEditor} />}</Route>
       <Route path="/admin/audit-trail">{() => <OfficerRoute component={AuditTrailDashboard} />}</Route>
       <Route path="/officer/bulk-signing">{() => <OfficerRoute component={BulkDocumentSigning} />}</Route>
+      <Route path="/officer/crl-management">{() => <OfficerRoute component={CrlManagement} />}</Route>
+      <Route path="/officer/bulk-keys">{() => <OfficerRoute component={BulkKeyProvisioning} />}</Route>
+      <Route path="/officer/ca-health">{() => <OfficerRoute component={CaHealthDashboard} />}</Route>
       <Route path={"/admin/verification-dashboard"}>{() => <OfficerRoute component={VerificationDashboard} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>

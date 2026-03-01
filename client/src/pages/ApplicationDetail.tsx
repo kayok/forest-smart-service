@@ -154,12 +154,12 @@ export default function ApplicationDetail() {
         <ArrowLeft className="h-4 w-4 mr-2" /> {t("common.back")}
       </Button>
 
-      <div className="flex items-center justify-between mb-6">
-        <div>
+      <div className="flex items-start justify-between mb-6 gap-3">
+        <div className="shrink-0">
           <h1 className="text-2xl font-bold text-gray-900">{app.applicationNumber}</h1>
           <p className="text-sm text-gray-500 mt-1">{t(`service.${app.serviceType}`)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {isOfficerView && isOfficer && (
             <>
               {!docSignature && canSign && (

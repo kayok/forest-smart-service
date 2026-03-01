@@ -1068,3 +1068,93 @@ export const documentDigitalSignatures = mysqlTable("document_digital_signatures
 });
 export type DocumentDigitalSignature = typeof documentDigitalSignatures.$inferSelect;
 export type InsertDocumentDigitalSignature = typeof documentDigitalSignatures.$inferInsert;
+
+// ─── CRL (Certificate Revocation List) Entries ───
+export const crlEntries = mysqlTable("crl_entries", {
+  id: int("id").primaryKey().autoincrement(),
+  signingKeyId: int("signingKeyId"),
+  userId: int("userId"),
+  userName: varchar("userName", { length: 255 }),
+  certificateSerial: varchar("certificateSerial", { length: 255 }),
+  fingerprint: varchar("fingerprint", { length: 512 }),
+  caConfigId: int("caConfigId"),
+  caName: varchar("caName", { length: 255 }),
+  revocationReason: mysqlEnum("revocationReason", [
+    "key_compromise",
+    "ca_compromise",
+    "affiliation_changed",
+    "superseded",
+    "cessation_of_operation",
+    "certificate_hold",
+    "privilege_withdrawn",
+    "unspecified",
+  ]).default("unspecified").notNull(),
+  status: mysqlEnum("status", ["revoked", "hold", "reinstated"]).default("revoked").notNull(),
+  revokedAt: timestamp("revokedAt").defaultNow().notNull(),
+  revokedBy: int("revokedBy"),
+  revokedByName: varchar("revokedByName", { length: 255 }),
+  reinstatedAt: timestamp("reinstatedAt"),
+  reinstatedBy: int("reinstatedBy"),
+  reinstatedByName: varchar("reinstatedByName", { length: 255 }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type CrlEntry = typeof crlEntries.$inferSelect;
+export type InsertCrlEntry = typeof crlEntries.$inferInsert;
+
+// ─── Bulk Key Provisioning Batches ───
+export const bulkKeyBatches = mysqlTable("bulk_key_batches", {
+  id: int("id").primaryKey().autoincrement(),
+  batchName: varchar("batchName", { length: 255 }).notNull(),
+  status: mysqlEnum("status", ["pending", "processing", "completed", "partial", "failed"]).default("pending").notNull(),
+  keyAlgorithm: mysqlEnum("keyAlgorithm", ["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).default("RSA-2048").notNull(),
+  caConfigId: int("caConfigId"),
+  caName: varchar("caName", { length: 255 }),
+  totalKeys: int("totalKeys").default(0).notNull(),
+  successCount: int("successCount").default(0).notNull(),
+  failedCount: int("failedCount").default(0).notNull(),
+  createdBy: int("createdBy").notNull(),
+  createdByName: varchar("createdByName", { length: 255 }),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type BulkKeyBatch = typeof bulkKeyBatches.$inferSelect;
+export type InsertBulkKeyBatch = typeof bulkKeyBatches.$inferInsert;
+
+// ─── Bulk Key Provisioning Items ───
+export const bulkKeyItems = mysqlTable("bulk_key_items", {
+  id: int("id").primaryKey().autoincrement(),
+  batchId: int("batchId").notNull(),
+  userId: int("userId").notNull(),
+  userName: varchar("userName", { length: 255 }),
+  userRole: varchar("userRole", { length: 100 }),
+  userDepartment: varchar("userDepartment", { length: 255 }),
+  status: mysqlEnum("status", ["pending", "processing", "success", "failed", "skipped"]).default("pending").notNull(),
+  signingKeyId: int("signingKeyId"),
+  fingerprint: varchar("fingerprint", { length: 512 }),
+  errorMessage: text("errorMessage"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type BulkKeyItem = typeof bulkKeyItems.$inferSelect;
+export type InsertBulkKeyItem = typeof bulkKeyItems.$inferInsert;
+
+// ─── CA Health Checks ───
+export const caHealthChecks = mysqlTable("ca_health_checks", {
+  id: int("id").primaryKey().autoincrement(),
+  caConfigId: int("caConfigId").notNull(),
+  caName: varchar("caName", { length: 255 }),
+  status: mysqlEnum("status", ["healthy", "degraded", "down", "error"]).default("healthy").notNull(),
+  latencyMs: int("latencyMs"),
+  responseCode: int("responseCode"),
+  errorMessage: text("errorMessage"),
+  activeCertCount: int("activeCertCount").default(0),
+  expiringCertCount: int("expiringCertCount").default(0),
+  revokedCertCount: int("revokedCertCount").default(0),
+  checkedAt: timestamp("checkedAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type CaHealthCheck = typeof caHealthChecks.$inferSelect;
+export type InsertCaHealthCheck = typeof caHealthChecks.$inferInsert;

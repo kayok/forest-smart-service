@@ -404,13 +404,13 @@ export default function OfficerPending() {
               <X className="h-3 w-3 mr-1" /> {isTh ? "ยกเลิก" : "Clear"}
             </Button>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap overflow-x-auto">
             {availableBulkActions.length > 0 ? (
               availableBulkActions.map((action) => (
                 <Button
                   key={action.key}
                   size="sm"
-                  className={`h-8 text-xs text-white ${action.color}`}
+                  className={`h-8 text-xs text-white shrink-0 ${action.color}`}
                   onClick={() => setBulkActionDialog(action.key)}
                 >
                   {action.label[language]}
