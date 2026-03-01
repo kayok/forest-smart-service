@@ -8,7 +8,9 @@ import {
   faqCategories, faqEntries,  chatRatings, archivedConversations, autoAssignRules, verificationChecklistItems,
   documentComments, documentSignatures, slaConfigs, slaTracking, applicationAssignments, permissionTemplates,
   apiIntegrations, thaidVerifications, externalVerifications, verificationGates,
-  recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents, permitConditionTemplates, officerSignatures,
+  recurringInspections, inspectorAvailability, permitRenewals, pdpaConsents, permitConditionTemplates, officerSignatures, emailTemplates,
+  caConfigurations, userSigningKeys, signingKeyRequests, documentDigitalSignatures,
+  type InsertCaConfiguration, type InsertUserSigningKey, type InsertSigningKeyRequest, type InsertDocumentDigitalSignature,
   type InsertFaqCategory, type InsertFaqEntry, type InsertChatRating,
   type InsertVerificationChecklistItem, type InsertDocumentComment,
   type InsertDocumentSignature, type InsertSlaConfig, type InsertSlaTracking,
@@ -4545,4 +4547,321 @@ export async function getTopProvincesDetailed() {
      LIMIT 15`
   ));
   return (Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : []) as { province: string; total: number; approved: number; rejected: number; pending: number }[];
+}
+
+
+// ─── Email Templates ───
+
+export async function getAllEmailTemplates(category?: string) {
+  const db = await getDb();
+  if (!db) return [];
+  if (category) {
+    return db.select().from(emailTemplates).where(eq(emailTemplates.category, category as any)).orderBy(emailTemplates.category, emailTemplates.templateCode);
+  }
+  return db.select().from(emailTemplates).orderBy(emailTemplates.category, emailTemplates.templateCode);
+}
+
+export async function getEmailTemplateByCode(templateCode: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(emailTemplates).where(eq(emailTemplates.templateCode, templateCode)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getActiveEmailTemplateByCode(templateCode: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(emailTemplates)
+    .where(and(eq(emailTemplates.templateCode, templateCode), eq(emailTemplates.isActive, true)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function updateEmailTemplate(id: number, data: {
+  subjectTh?: string; subjectEn?: string;
+  bodyTh?: string; bodyEn?: string;
+  isActive?: boolean; updatedBy?: number;
+}) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(emailTemplates).set(data).where(eq(emailTemplates.id, id));
+}
+
+export async function createEmailTemplate(data: {
+  templateCode: string; category: string;
+  subjectTh: string; subjectEn: string;
+  bodyTh: string; bodyEn: string;
+  variables: string[]; description?: string; descriptionTh?: string;
+  isActive?: boolean; isDefault?: boolean; createdBy?: number;
+}) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(emailTemplates).values(data as any);
+}
+
+export async function deleteEmailTemplate(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(emailTemplates).where(eq(emailTemplates.id, id));
+}
+
+/**
+ * Render an email template by replacing {{variable}} placeholders with actual values
+ */
+export function renderEmailTemplate(template: string, variables: Record<string, string>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (match, key) => {
+    return variables[key] ?? match;
+  });
+}
+
+
+// ─── CA Configurations ───
+
+export async function getAllCaConfigurations() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(caConfigurations).orderBy(caConfigurations.createdAt);
+}
+
+export async function getActiveCaConfigurations() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(caConfigurations).where(eq(caConfigurations.isActive, true)).orderBy(caConfigurations.name);
+}
+
+export async function getPrimaryCaConfiguration() {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(caConfigurations)
+    .where(and(eq(caConfigurations.isActive, true), eq(caConfigurations.isPrimary, true)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getCaConfigurationById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(caConfigurations).where(eq(caConfigurations.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function createCaConfiguration(data: InsertCaConfiguration) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(caConfigurations).values(data);
+}
+
+export async function updateCaConfiguration(id: number, data: Partial<InsertCaConfiguration>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(caConfigurations).set(data).where(eq(caConfigurations.id, id));
+}
+
+export async function deleteCaConfiguration(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(caConfigurations).where(eq(caConfigurations.id, id));
+}
+
+export async function setPrimaryCaConfiguration(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  // Reset all to non-primary
+  await db.update(caConfigurations).set({ isPrimary: false });
+  // Set the selected one as primary
+  await db.update(caConfigurations).set({ isPrimary: true }).where(eq(caConfigurations.id, id));
+}
+
+export async function updateCaTestResult(id: number, result: "success" | "failed", message?: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(caConfigurations).set({
+    testResult: result,
+    lastTestedAt: new Date(),
+  }).where(eq(caConfigurations.id, id));
+}
+
+// ─── User Signing Keys ───
+
+export async function getUserSigningKeys(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(userSigningKeys).where(eq(userSigningKeys.userId, userId)).orderBy(userSigningKeys.createdAt);
+}
+
+export async function getUserDefaultSigningKey(userId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(userSigningKeys)
+    .where(and(eq(userSigningKeys.userId, userId), eq(userSigningKeys.isDefault, true), eq(userSigningKeys.status, "active")))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getSigningKeyById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(userSigningKeys).where(eq(userSigningKeys.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function createUserSigningKey(data: InsertUserSigningKey) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.insert(userSigningKeys).values(data);
+  return result[0]?.insertId;
+}
+
+export async function updateUserSigningKey(id: number, data: Partial<InsertUserSigningKey>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(userSigningKeys).set(data).where(eq(userSigningKeys.id, id));
+}
+
+export async function setDefaultSigningKey(id: number, userId: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(userSigningKeys).set({ isDefault: false }).where(eq(userSigningKeys.userId, userId));
+  await db.update(userSigningKeys).set({ isDefault: true }).where(eq(userSigningKeys.id, id));
+}
+
+export async function revokeUserSigningKey(id: number, revokedBy: number, reason: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(userSigningKeys).set({
+    status: "revoked",
+    revokedAt: new Date(),
+    revokedBy,
+    revocationReason: reason,
+    isDefault: false,
+  }).where(eq(userSigningKeys.id, id));
+}
+
+export async function getAllSigningKeys() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    key: userSigningKeys,
+    userName: users.name,
+    userRole: users.role,
+  }).from(userSigningKeys)
+    .leftJoin(users, eq(userSigningKeys.userId, users.id))
+    .orderBy(userSigningKeys.createdAt);
+}
+
+// ─── Signing Key Requests ───
+
+export async function createSigningKeyRequest(data: InsertSigningKeyRequest) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(signingKeyRequests).values(data);
+}
+
+export async function getSigningKeyRequests(statusFilter?: string) {
+  const db = await getDb();
+  if (!db) return [];
+  if (statusFilter) {
+    return db.select().from(signingKeyRequests)
+      .where(eq(signingKeyRequests.status, statusFilter as any))
+      .orderBy(signingKeyRequests.createdAt);
+  }
+  return db.select().from(signingKeyRequests).orderBy(signingKeyRequests.createdAt);
+}
+
+export async function getSigningKeyRequestsByUser(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(signingKeyRequests)
+    .where(eq(signingKeyRequests.requesterId, userId))
+    .orderBy(signingKeyRequests.createdAt);
+}
+
+export async function getSigningKeyRequestById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(signingKeyRequests).where(eq(signingKeyRequests.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function reviewSigningKeyRequest(id: number, data: {
+  status: "approved" | "rejected";
+  reviewedBy: number;
+  reviewerName: string;
+  reviewNotes?: string;
+  resultKeyId?: number;
+}) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(signingKeyRequests).set({
+    ...data,
+    reviewedAt: new Date(),
+  }).where(eq(signingKeyRequests.id, id));
+}
+
+export async function completeSigningKeyRequest(id: number, resultKeyId: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(signingKeyRequests).set({
+    status: "completed",
+    resultKeyId,
+  }).where(eq(signingKeyRequests.id, id));
+}
+
+// ─── Document Digital Signatures ───
+
+export async function createDocumentDigitalSignature(data: InsertDocumentDigitalSignature) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(documentDigitalSignatures).values(data);
+}
+
+export async function getDocumentDigitalSignatures(documentType: string, documentId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(documentDigitalSignatures)
+    .where(and(
+      eq(documentDigitalSignatures.documentType, documentType as any),
+      eq(documentDigitalSignatures.documentId, documentId),
+    ))
+    .orderBy(documentDigitalSignatures.signedAt);
+}
+
+export async function getDigitalSignatureByVerificationCode(code: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(documentDigitalSignatures)
+    .where(eq(documentDigitalSignatures.verificationCode, code))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getDigitalSignaturesByApplication(applicationId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(documentDigitalSignatures)
+    .where(eq(documentDigitalSignatures.applicationId, applicationId))
+    .orderBy(documentDigitalSignatures.signedAt);
+}
+
+export async function revokeDigitalSignature(id: number, revokedBy: number, reason: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(documentDigitalSignatures).set({
+    isValid: false,
+    revokedAt: new Date(),
+    revokedBy,
+    revocationReason: reason,
+  }).where(eq(documentDigitalSignatures.id, id));
+}
+
+export async function getSigningKeyRequestStats() {
+  const db = await getDb();
+  if (!db) return { pending: 0, approved: 0, rejected: 0, completed: 0 };
+  const all = await db.select().from(signingKeyRequests);
+  return {
+    pending: all.filter(r => r.status === "pending").length,
+    approved: all.filter(r => r.status === "approved").length,
+    rejected: all.filter(r => r.status === "rejected").length,
+    completed: all.filter(r => r.status === "completed").length,
+  };
 }

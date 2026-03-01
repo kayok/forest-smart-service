@@ -56,6 +56,7 @@ import QueueBooking from "./pages/QueueBooking";
 import DigitalLicense from "./pages/DigitalLicense";
 import SavedDrafts from "./pages/SavedDrafts";
 import ApiIntegrations from "./pages/ApiIntegrations";
+import CaConfig from "./pages/CaConfig";
 import VerificationDashboard from "./pages/VerificationDashboard";
 import InspectionCalendar from "./pages/InspectionCalendar";
 import RecurringInspections from "./pages/RecurringInspections";
@@ -148,6 +149,7 @@ function Router() {
       <Route path={"/admin/security-audit"}>{() => <OfficerRoute component={SecurityAuditDashboard} />}</Route>
       <Route path={"/admin/faq"}>{() => <OfficerRoute component={FaqAdmin} />}</Route>
       <Route path={"/admin/api-integrations"}>{() => <OfficerRoute component={ApiIntegrations} />}</Route>
+      <Route path={"/admin/ca-config"}>{() => <OfficerRoute component={CaConfig} />}</Route>
       <Route path={"/admin/verification-dashboard"}>{() => <OfficerRoute component={VerificationDashboard} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>

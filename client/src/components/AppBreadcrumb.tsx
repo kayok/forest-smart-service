@@ -53,8 +53,9 @@ const routeLabels: Record<string, { th: string; en: string }> = {
   "/admin/security-audit": { th: "Security Audit", en: "Security Audit" },
   "/admin/faq": { th: "จัดการ FAQ", en: "FAQ Management" },
   "/admin/api-integrations": { th: "การเชื่อมต่อภายนอก", en: "API Integrations" },
+  "/admin/ca-config": { th: "จัดการ CA / คีย์ลายเซ็น", en: "CA & Key Management" },
   "/admin/verification-dashboard": { th: "ตรวจสอบเอกสาร", en: "Verification" },
-  "/admin/permit-templates": { th: "แม่แบบใบอนุญาต", en: "Permit Templates" },
+
   "/officer/auto-assign": { th: "Auto Assign", en: "Auto Assign" },
   "/officer/sla-monitor": { th: "SLA Monitor", en: "SLA Monitor" },
   "/officer/batch-verify": { th: "ตรวจสอบกลุ่ม", en: "Batch Verify" },

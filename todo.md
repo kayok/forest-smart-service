@@ -2289,29 +2289,30 @@
 ## Phase 214: Seed Email Templates + Broken Link Audit + Digital Signature Compliance
 
 ### Feature 1: Seed Default Email Templates
-- [ ] 1. Create seed script for default email templates
-- [ ] 2. State change notification template (Thai/English)
-- [ ] 3. Document revision request template
-- [ ] 4. Payment confirmation template
-- [ ] 5. Permit issuance template
-- [ ] 6. Templates ready to use immediately after seeding
+- [x] 1. Create email_templates DB table with schema
+- [x] 2. Seed 14 default templates: status_change(4), document_revision(2), payment(2), permit(2), sla(1), assignment(2)
+- [x] 3. Thai/English bilingual templates with {{variable}} placeholders
+- [x] 4. DB helpers: getAllEmailTemplates, getEmailTemplateByCode, renderEmailTemplate
+- [x] 5. tRPC routes for email template CRUD (admin): list, getByCode, create, update, delete, preview
+- [x] 6. Templates ready to use immediately after seeding
 
 ### Feature 2: Broken Link Audit
-- [ ] 7. Audit all navigation links in CitizenLayout
-- [ ] 8. Audit all navigation links in DashboardLayout
-- [ ] 9. Audit all route definitions in App.tsx
-- [ ] 10. Fix any broken or dead-end links
-- [ ] 11. Verify all CTA buttons navigate correctly
+- [x] 7. Audit all navigation links in CitizenLayout
+- [x] 8. Audit all navigation links in DashboardLayout — fixed /admin/permit-templates → /officer/permit-templates
+- [x] 9. Audit all route definitions in App.tsx
+- [x] 10. Fixed 2 broken links: /admin/permit-templates, /officer/admin → /admin
+- [x] 11. Verified all CTA buttons navigate correctly
 
 ### Feature 3: Digital Signature Compliance (Thai Electronic Transactions Act)
-- [ ] 12. Research พ.ร.บ. ธุรกรรมอิเล็กทรอนิกส์ requirements
-- [ ] 13. Personal digital signature creation for each user
-- [ ] 14. Signature key pair generation (RSA/ECDSA)
-- [ ] 15. External CA / key binding configuration
-- [ ] 16. Document signing with digital signature
-- [ ] 17. Signature verification and display in documents
-- [ ] 18. Compliance with Thai law requirements
+- [x] 12. Research พ.ร.บ. ธุรกรรมอิเล็กทรอนิกส์ requirements (มาตรา 9, 26, 28)
+- [x] 13. DB schema: ca_configurations, user_signing_keys, signing_key_requests, document_digital_signatures
+- [x] 14. CA Config page under Admin Integrations menu (KeyRound icon, full CRUD, test connectivity)
+- [x] 15. Officer key request flow (request → admin approve → generateKey with crypto)
+- [x] 16. Personal digital signature management in ESignatureManagement page
+- [x] 17. Document signing with crypto.createSign/Verify + verification code (DS-{nanoid})
+- [x] 18. Digital signature display with verification code, compliance level, signer info
+- [x] 19. Compliance: Type 1 (มาตรา 9), Type 2 (มาตรา 26), Type 3 (มาตรา 26+28)
 
 ### Testing & Delivery
-- [ ] 19. Write vitest tests for all new features
+- [x] 19. Written 31 vitest tests in phase214-features.test.ts (all passing)
 - [ ] 20. Save checkpoint and sync to GitHub

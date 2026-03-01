@@ -1,0 +1,13 @@
+{
+  "query": "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'permits' AND COLUMN_NAME = 'signatureImageUrl';",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'permits' AND COLUMN_NAME = 'signatureImageUrl';",
+  "rows": [
+    {
+      "COLUMN_NAME": "signatureImageUrl"
+    }
+  ],
+  "messages": [],
+  "stdout": "COLUMN_NAME\nsignatureImageUrl\n",
+  "stderr": "",
+  "execution_time_ms": 1623
+}

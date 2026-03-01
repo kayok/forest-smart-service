@@ -865,3 +865,206 @@ export const officerSignatures = mysqlTable("officer_signatures", {
 });
 export type OfficerSignatureType = typeof officerSignatures.$inferSelect;
 export type InsertOfficerSignature = typeof officerSignatures.$inferInsert;
+
+// ─── Email Templates ───
+export const emailTemplates = mysqlTable("email_templates", {
+  id: int("id").autoincrement().primaryKey(),
+  templateCode: varchar("templateCode", { length: 100 }).notNull().unique(),
+  category: mysqlEnum("category", [
+    "status_change", "document_revision", "payment", "permit", "sla", "assignment", "system"
+  ]).notNull(),
+  subjectTh: varchar("subjectTh", { length: 500 }).notNull(),
+  subjectEn: varchar("subjectEn", { length: 500 }).notNull(),
+  bodyTh: text("bodyTh").notNull(),
+  bodyEn: text("bodyEn").notNull(),
+  variables: json("variables").notNull(), // string[] of available template variables e.g. ["applicationNumber", "applicantName"]
+  description: text("description"),
+  descriptionTh: text("descriptionTh"),
+  isActive: boolean("isActive").default(true).notNull(),
+  isDefault: boolean("isDefault").default(false).notNull(),
+  createdBy: int("createdBy"),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type EmailTemplate = typeof emailTemplates.$inferSelect;
+export type InsertEmailTemplate = typeof emailTemplates.$inferInsert;
+
+
+// ─── CA Configurations (Admin-managed) ───
+export const caConfigurations = mysqlTable("ca_configurations", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  providerType: mysqlEnum("providerType", [
+    "self_signed",      // Internal PKI (Type 2 มาตรา 26)
+    "thai_digital_id",  // Thai Digital ID CA (Type 3 มาตรา 26+28)
+    "inet_ca",          // Internet Thailand CA (Type 3)
+    "nrca",             // National Root CA of Thailand
+    "custom_ca",        // Custom external CA
+  ]).notNull(),
+  description: text("description"),
+  descriptionTh: text("descriptionTh"),
+  // CA connection settings (encrypted JSON)
+  endpoint: varchar("endpoint", { length: 500 }),
+  apiKey: text("apiKey"),           // encrypted
+  certChain: text("certChain"),     // PEM-encoded CA certificate chain
+  rootCert: text("rootCert"),       // PEM-encoded root certificate
+  // Signing algorithm preferences
+  keyAlgorithm: mysqlEnum("keyAlgorithm", ["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).default("RSA-2048").notNull(),
+  hashAlgorithm: mysqlEnum("hashAlgorithm", ["SHA-256", "SHA-384", "SHA-512"]).default("SHA-256").notNull(),
+  // Status
+  isActive: boolean("isActive").default(false).notNull(),
+  isPrimary: boolean("isPrimary").default(false).notNull(),
+  // Compliance level
+  complianceLevel: mysqlEnum("complianceLevel", [
+    "type2_section26",    // มาตรา 26
+    "type3_section26_28", // มาตรา 26 + 28
+  ]).default("type2_section26").notNull(),
+  // Timestamps
+  lastTestedAt: timestamp("lastTestedAt"),
+  testResult: mysqlEnum("testResult", ["success", "failed", "untested"]).default("untested"),
+  createdBy: int("createdBy"),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type CaConfiguration = typeof caConfigurations.$inferSelect;
+export type InsertCaConfiguration = typeof caConfigurations.$inferInsert;
+
+// ─── User Signing Keys (personal keys per officer) ───
+export const userSigningKeys = mysqlTable("user_signing_keys", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  caConfigId: int("caConfigId"), // null = self-signed
+  // Key metadata
+  keyAlias: varchar("keyAlias", { length: 255 }).notNull(),
+  keyAlgorithm: mysqlEnum("keyAlgorithm", ["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).default("RSA-2048").notNull(),
+  // Public key (PEM)
+  publicKey: text("publicKey").notNull(),
+  // Private key (encrypted PEM — encrypted with user's passphrase)
+  encryptedPrivateKey: text("encryptedPrivateKey").notNull(),
+  // Certificate (if issued by CA)
+  certificate: text("certificate"),          // X.509 PEM
+  certificateSerial: varchar("certificateSerial", { length: 100 }),
+  certificateIssuer: varchar("certificateIssuer", { length: 500 }),
+  certificateExpiry: timestamp("certificateExpiry"),
+  // Key fingerprint for quick lookup
+  fingerprint: varchar("fingerprint", { length: 128 }).notNull(),
+  // Status
+  status: mysqlEnum("status", [
+    "active",     // Ready to sign
+    "pending_ca", // Waiting for CA to issue certificate
+    "suspended",  // Temporarily disabled
+    "revoked",    // Permanently revoked
+    "expired",    // Certificate expired
+  ]).default("active").notNull(),
+  isDefault: boolean("isDefault").default(false).notNull(),
+  // Source tracking
+  source: mysqlEnum("source", [
+    "generated",   // System-generated key pair
+    "imported",    // User imported external key
+    "ca_issued",   // CA issued after key request
+  ]).default("generated").notNull(),
+  // Revocation info
+  revokedAt: timestamp("revokedAt"),
+  revokedBy: int("revokedBy"),
+  revocationReason: text("revocationReason"),
+  // Timestamps
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type UserSigningKey = typeof userSigningKeys.$inferSelect;
+export type InsertUserSigningKey = typeof userSigningKeys.$inferInsert;
+
+// ─── Signing Key Requests (officer requests keys from admin) ───
+export const signingKeyRequests = mysqlTable("signing_key_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  requesterId: int("requesterId").notNull(),
+  requesterName: varchar("requesterName", { length: 255 }),
+  requesterRole: varchar("requesterRole", { length: 100 }),
+  requesterDepartment: varchar("requesterDepartment", { length: 255 }),
+  // Request details
+  requestType: mysqlEnum("requestType", [
+    "new_key",        // Request new key pair
+    "ca_certificate", // Request CA-signed certificate for existing key
+    "key_renewal",    // Renew expiring key/certificate
+    "key_revocation", // Request key revocation
+  ]).notNull(),
+  purpose: text("purpose"),           // Why they need the key
+  preferredAlgorithm: mysqlEnum("preferredAlgorithm", ["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).default("RSA-2048"),
+  preferredCaId: int("preferredCaId"), // Which CA they prefer
+  // For renewal: reference to existing key
+  existingKeyId: int("existingKeyId"),
+  // Status
+  status: mysqlEnum("status", [
+    "pending",     // Waiting for admin review
+    "approved",    // Admin approved, key generation in progress
+    "rejected",    // Admin rejected
+    "completed",   // Key/certificate issued
+    "cancelled",   // Requester cancelled
+  ]).default("pending").notNull(),
+  // Admin review
+  reviewedBy: int("reviewedBy"),
+  reviewerName: varchar("reviewerName", { length: 255 }),
+  reviewedAt: timestamp("reviewedAt"),
+  reviewNotes: text("reviewNotes"),
+  // Result: link to created key
+  resultKeyId: int("resultKeyId"),
+  // Timestamps
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type SigningKeyRequest = typeof signingKeyRequests.$inferSelect;
+export type InsertSigningKeyRequest = typeof signingKeyRequests.$inferInsert;
+
+// ─── Document Digital Signatures (actual signatures on documents) ───
+export const documentDigitalSignatures = mysqlTable("document_digital_signatures", {
+  id: int("id").autoincrement().primaryKey(),
+  // What was signed
+  documentType: mysqlEnum("documentType", [
+    "permit",             // ใบอนุญาต
+    "certificate",        // หนังสือรับรอง
+    "approval_order",     // คำสั่งอนุมัติ
+    "rejection_order",    // คำสั่งปฏิเสธ
+    "inspection_report",  // รายงานการตรวจสอบ
+    "payment_receipt",    // ใบเสร็จรับเงิน
+    "official_document",  // เอกสารราชการทั่วไป
+  ]).notNull(),
+  documentId: int("documentId").notNull(),
+  applicationId: int("applicationId"),
+  // Who signed
+  signerId: int("signerId").notNull(),
+  signerName: varchar("signerName", { length: 255 }).notNull(),
+  signerRole: varchar("signerRole", { length: 100 }),
+  signerPosition: varchar("signerPosition", { length: 255 }),
+  signingKeyId: int("signingKeyId").notNull(),
+  // Signature data
+  signatureValue: text("signatureValue").notNull(),  // Base64-encoded signature
+  signatureAlgorithm: varchar("signatureAlgorithm", { length: 50 }).notNull(),
+  documentHash: varchar("documentHash", { length: 128 }).notNull(), // SHA-256 hash of document
+  hashAlgorithm: varchar("hashAlgorithm", { length: 20 }).default("SHA-256").notNull(),
+  // Certificate info at time of signing
+  certificateSerial: varchar("certificateSerial", { length: 100 }),
+  certificateIssuer: varchar("certificateIssuer", { length: 500 }),
+  // Verification
+  verificationCode: varchar("verificationCode", { length: 50 }).notNull().unique(),
+  verificationUrl: varchar("verificationUrl", { length: 500 }),
+  isValid: boolean("isValid").default(true).notNull(),
+  // Timestamp (RFC 3161)
+  signedAt: timestamp("signedAt").defaultNow().notNull(),
+  timestampToken: text("timestampToken"), // RFC 3161 timestamp token
+  // Compliance
+  complianceLevel: mysqlEnum("complianceLevel", [
+    "type1_section9",     // มาตรา 9
+    "type2_section26",    // มาตรา 26
+    "type3_section26_28", // มาตรา 26 + 28
+  ]).default("type2_section26").notNull(),
+  // Revocation
+  revokedAt: timestamp("revokedAt"),
+  revokedBy: int("revokedBy"),
+  revocationReason: text("revocationReason"),
+  // Timestamps
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type DocumentDigitalSignature = typeof documentDigitalSignatures.$inferSelect;
+export type InsertDocumentDigitalSignature = typeof documentDigitalSignatures.$inferInsert;

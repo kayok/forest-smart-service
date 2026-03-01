@@ -95,6 +95,15 @@ import {
   createPermitConditionTemplate, updatePermitConditionTemplate, deletePermitConditionTemplate,
   getOfficerSignatures, getDefaultOfficerSignature, createOfficerSignature, deleteOfficerSignature, setDefaultOfficerSignature,
   getAvgProcessingTimeByService, getWeeklyApplicationTrend, getHourlyDistribution, getApprovalRateByMonth, getStatusTransitionTime, getTopProvincesDetailed,
+  getAllEmailTemplates, getEmailTemplateByCode, updateEmailTemplate, createEmailTemplate, deleteEmailTemplate, renderEmailTemplate,
+  getAllCaConfigurations, getActiveCaConfigurations, getPrimaryCaConfiguration, getCaConfigurationById,
+  createCaConfiguration, updateCaConfiguration, deleteCaConfiguration, setPrimaryCaConfiguration, updateCaTestResult,
+  getUserSigningKeys, getUserDefaultSigningKey, getSigningKeyById, createUserSigningKey, updateUserSigningKey,
+  setDefaultSigningKey, revokeUserSigningKey, getAllSigningKeys,
+  createSigningKeyRequest, getSigningKeyRequests, getSigningKeyRequestsByUser, getSigningKeyRequestById,
+  reviewSigningKeyRequest, completeSigningKeyRequest, getSigningKeyRequestStats,
+  createDocumentDigitalSignature, getDocumentDigitalSignatures, getDigitalSignatureByVerificationCode,
+  getDigitalSignaturesByApplication, revokeDigitalSignature,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -5505,6 +5514,367 @@ export const appRouter = router({
     }),
     mode: publicProcedure.query(() => {
       return { mode: getDbdMode() };
+    }),
+  }),
+  // ─── Email Templates (Admin) ───
+  emailTemplates: router({
+    list: adminProcedure.input(z.object({ category: z.string().optional() }).optional()).query(async ({ input }) => {
+      return getAllEmailTemplates(input?.category);
+    }),
+    getByCode: adminProcedure.input(z.object({ templateCode: z.string() })).query(async ({ input }) => {
+      return getEmailTemplateByCode(input.templateCode);
+    }),
+    update: adminProcedure.input(z.object({
+      id: z.number(),
+      subjectTh: z.string().optional(),
+      subjectEn: z.string().optional(),
+      bodyTh: z.string().optional(),
+      bodyEn: z.string().optional(),
+      isActive: z.boolean().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      const { id, ...data } = input;
+      await updateEmailTemplate(id, { ...data, updatedBy: ctx.user.id });
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "update_email_template", resource: "email_template", resourceId: String(id), details: data });
+      return { success: true };
+    }),
+    create: adminProcedure.input(z.object({
+      templateCode: z.string().min(1),
+      category: z.enum(["status_change", "document_revision", "payment", "permit", "sla", "assignment", "system"]),
+      subjectTh: z.string().min(1),
+      subjectEn: z.string().min(1),
+      bodyTh: z.string().min(1),
+      bodyEn: z.string().min(1),
+      variables: z.array(z.string()),
+      description: z.string().optional(),
+      descriptionTh: z.string().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      await createEmailTemplate({ ...input, createdBy: ctx.user.id });
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "create_email_template", resource: "email_template", details: { templateCode: input.templateCode } });
+      return { success: true };
+    }),
+    delete: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input, ctx }) => {
+      await deleteEmailTemplate(input.id);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "delete_email_template", resource: "email_template", resourceId: String(input.id) });
+      return { success: true };
+    }),
+    preview: adminProcedure.input(z.object({
+      template: z.string(),
+      variables: z.record(z.string(), z.string()),
+    })).query(({ input }) => {
+      return { rendered: renderEmailTemplate(input.template, input.variables as Record<string, string>) };
+    }),
+  }),
+  // ─── CA Configurations (Admin) ───
+  caConfig: router({
+    list: adminProcedure.query(async () => {
+      return getAllCaConfigurations();
+    }),
+    listActive: protectedProcedure.query(async () => {
+      return getActiveCaConfigurations();
+    }),
+    getPrimary: protectedProcedure.query(async () => {
+      return getPrimaryCaConfiguration();
+    }),
+    getById: adminProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      return getCaConfigurationById(input.id);
+    }),
+    create: adminProcedure.input(z.object({
+      name: z.string().min(1),
+      providerType: z.enum(["self_signed", "thai_digital_id", "inet_ca", "nrca", "custom_ca"]),
+      description: z.string().optional(),
+      descriptionTh: z.string().optional(),
+      endpoint: z.string().optional(),
+      apiKey: z.string().optional(),
+      certChain: z.string().optional(),
+      rootCert: z.string().optional(),
+      keyAlgorithm: z.enum(["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).optional(),
+      hashAlgorithm: z.enum(["SHA-256", "SHA-384", "SHA-512"]).optional(),
+      complianceLevel: z.enum(["type2_section26", "type3_section26_28"]).optional(),
+    })).mutation(async ({ input, ctx }) => {
+      await createCaConfiguration({ ...input, createdBy: ctx.user.id } as any);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "create_ca_config", resource: "ca_configuration", details: { name: input.name, providerType: input.providerType } });
+      return { success: true };
+    }),
+    update: adminProcedure.input(z.object({
+      id: z.number(),
+      name: z.string().optional(),
+      description: z.string().optional(),
+      descriptionTh: z.string().optional(),
+      endpoint: z.string().optional(),
+      apiKey: z.string().optional(),
+      certChain: z.string().optional(),
+      rootCert: z.string().optional(),
+      keyAlgorithm: z.enum(["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).optional(),
+      hashAlgorithm: z.enum(["SHA-256", "SHA-384", "SHA-512"]).optional(),
+      isActive: z.boolean().optional(),
+      complianceLevel: z.enum(["type2_section26", "type3_section26_28"]).optional(),
+    })).mutation(async ({ input, ctx }) => {
+      const { id, ...data } = input;
+      await updateCaConfiguration(id, { ...data, updatedBy: ctx.user.id } as any);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "update_ca_config", resource: "ca_configuration", resourceId: String(id), details: data });
+      return { success: true };
+    }),
+    delete: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input, ctx }) => {
+      await deleteCaConfiguration(input.id);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "delete_ca_config", resource: "ca_configuration", resourceId: String(input.id) });
+      return { success: true };
+    }),
+    setPrimary: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input, ctx }) => {
+      await setPrimaryCaConfiguration(input.id);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "set_primary_ca", resource: "ca_configuration", resourceId: String(input.id) });
+      return { success: true };
+    }),
+    test: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      // Simulate CA connectivity test
+      const ca = await getCaConfigurationById(input.id);
+      if (!ca) throw new TRPCError({ code: "NOT_FOUND" });
+      try {
+        if (ca.providerType === "self_signed") {
+          await updateCaTestResult(input.id, "success");
+          return { success: true, message: "Self-signed CA is ready" };
+        }
+        // For external CAs, test endpoint connectivity
+        if (ca.endpoint) {
+          const resp = await fetch(ca.endpoint, { method: "HEAD", signal: AbortSignal.timeout(5000) }).catch(() => null);
+          const result = resp?.ok ? "success" : "failed";
+          await updateCaTestResult(input.id, result as any);
+          return { success: result === "success", message: result === "success" ? "CA endpoint reachable" : "CA endpoint unreachable" };
+        }
+        await updateCaTestResult(input.id, "success");
+        return { success: true, message: "Configuration valid" };
+      } catch {
+        await updateCaTestResult(input.id, "failed");
+        return { success: false, message: "Test failed" };
+      }
+    }),
+  }),
+  // ─── Signing Keys (Officer) ───
+  signingKeys: router({
+    myKeys: protectedProcedure.query(async ({ ctx }) => {
+      return getUserSigningKeys(ctx.user.id);
+    }),
+    myDefaultKey: protectedProcedure.query(async ({ ctx }) => {
+      return getUserDefaultSigningKey(ctx.user.id);
+    }),
+    getById: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      return getSigningKeyById(input.id);
+    }),
+    setDefault: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ input, ctx }) => {
+      await setDefaultSigningKey(input.id, ctx.user.id);
+      return { success: true };
+    }),
+    revoke: protectedProcedure.input(z.object({ id: z.number(), reason: z.string().min(1) })).mutation(async ({ input, ctx }) => {
+      await revokeUserSigningKey(input.id, ctx.user.id, input.reason);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "revoke_signing_key", resource: "signing_key", resourceId: String(input.id), details: { reason: input.reason } });
+      return { success: true };
+    }),
+    // Admin: view all keys
+    listAll: adminProcedure.query(async () => {
+      return getAllSigningKeys();
+    }),
+    // Admin: revoke any key
+    adminRevoke: adminProcedure.input(z.object({ id: z.number(), reason: z.string().min(1) })).mutation(async ({ input, ctx }) => {
+      await revokeUserSigningKey(input.id, ctx.user.id, input.reason);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "admin_revoke_signing_key", resource: "signing_key", resourceId: String(input.id), details: { reason: input.reason } });
+      return { success: true };
+    }),
+  }),
+  // ─── Signing Key Requests ───
+  keyRequests: router({
+    // Officer: create request
+    create: protectedProcedure.input(z.object({
+      requestType: z.enum(["new_key", "ca_certificate", "key_renewal", "key_revocation"]),
+      purpose: z.string().min(1),
+      preferredAlgorithm: z.enum(["RSA-2048", "RSA-4096", "ECDSA-P256", "ECDSA-P384"]).optional(),
+      preferredCaId: z.number().optional(),
+      existingKeyId: z.number().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      await createSigningKeyRequest({
+        ...input,
+        requesterId: ctx.user.id,
+        requesterName: ctx.user.name || "",
+        requesterRole: ctx.user.role,
+        requesterDepartment: (ctx.user as any).department || "",
+      } as any);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "create_key_request", resource: "signing_key_request", details: { requestType: input.requestType } });
+      // Notify admins
+      const admins = await getAdminAndSupervisorIds();
+      for (const admin of admins) {
+        await createNotification({ userId: admin.id, type: "system", titleTh: "คำขอ Signing Key ใหม่", titleEn: "New Signing Key Request", messageTh: `${ctx.user.name || "Officer"} ขอ ${input.requestType === "new_key" ? "สร้าง Key ใหม่" : input.requestType} กรุณาตรวจสอบ`, messageEn: `${ctx.user.name || "Officer"} requested ${input.requestType}. Please review.` });
+      }
+      return { success: true };
+    }),
+    // Officer: my requests
+    myRequests: protectedProcedure.query(async ({ ctx }) => {
+      return getSigningKeyRequestsByUser(ctx.user.id);
+    }),
+    // Admin: list all requests
+    list: adminProcedure.input(z.object({ status: z.string().optional() }).optional()).query(async ({ input }) => {
+      return getSigningKeyRequests(input?.status);
+    }),
+    // Admin: get stats
+    stats: adminProcedure.query(async () => {
+      return getSigningKeyRequestStats();
+    }),
+    // Admin: review request (approve/reject)
+    review: adminProcedure.input(z.object({
+      id: z.number(),
+      status: z.enum(["approved", "rejected"]),
+      reviewNotes: z.string().optional(),
+    })).mutation(async ({ input, ctx }) => {
+      const request = await getSigningKeyRequestById(input.id);
+      if (!request) throw new TRPCError({ code: "NOT_FOUND" });
+      await reviewSigningKeyRequest(input.id, {
+        status: input.status,
+        reviewedBy: ctx.user.id,
+        reviewerName: ctx.user.name || "",
+        reviewNotes: input.reviewNotes,
+      });
+      // Notify requester
+      const statusText = input.status === "approved" ? "อนุมัติแล้ว" : "ปฏิเสธ";
+      await createNotification({ userId: request.requesterId, type: "system", titleTh: `คำขอ Signing Key ${statusText}`, titleEn: `Signing Key Request ${input.status}`, messageTh: `คำขอ ${request.requestType} ของคุณได้รับการ${statusText}${input.reviewNotes ? `: ${input.reviewNotes}` : ""}`, messageEn: `Your ${request.requestType} request has been ${input.status}${input.reviewNotes ? `: ${input.reviewNotes}` : ""}` });
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: `${input.status}_key_request`, resource: "signing_key_request", resourceId: String(input.id), details: { requestType: request.requestType, reviewNotes: input.reviewNotes } });
+      return { success: true };
+    }),
+    // Admin: generate key for approved request
+    generateKey: adminProcedure.input(z.object({
+      requestId: z.number(),
+      passphrase: z.string().min(8),
+    })).mutation(async ({ input, ctx }) => {
+      const request = await getSigningKeyRequestById(input.requestId);
+      if (!request || request.status !== "approved") throw new TRPCError({ code: "BAD_REQUEST", message: "Request must be approved first" });
+      // Generate key pair using Node.js crypto
+      const crypto = await import("crypto");
+      const algorithm = request.preferredAlgorithm || "RSA-2048";
+      let keyPair: { publicKey: string; privateKey: string };
+      if (algorithm.startsWith("RSA")) {
+        const bits = parseInt(algorithm.split("-")[1]);
+        const pair = crypto.generateKeyPairSync("rsa", {
+          modulusLength: bits,
+          publicKeyEncoding: { type: "spki", format: "pem" },
+          privateKeyEncoding: { type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: input.passphrase },
+        });
+        keyPair = { publicKey: pair.publicKey, privateKey: pair.privateKey };
+      } else {
+        const curve = algorithm === "ECDSA-P256" ? "prime256v1" : "secp384r1";
+        const pair = crypto.generateKeyPairSync("ec", {
+          namedCurve: curve,
+          publicKeyEncoding: { type: "spki", format: "pem" },
+          privateKeyEncoding: { type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: input.passphrase },
+        });
+        keyPair = { publicKey: pair.publicKey, privateKey: pair.privateKey };
+      }
+      // Generate fingerprint
+      const fingerprint = crypto.createHash("sha256").update(keyPair.publicKey).digest("hex");
+      // Store key
+      const keyId = await createUserSigningKey({
+        userId: request.requesterId,
+        caConfigId: request.preferredCaId,
+        keyAlias: `${request.requesterName || "Officer"}-${Date.now()}`,
+        keyAlgorithm: algorithm as any,
+        publicKey: keyPair.publicKey,
+        encryptedPrivateKey: keyPair.privateKey,
+        fingerprint,
+        source: "ca_issued",
+        isDefault: true,
+      } as any);
+      // Complete the request
+      if (keyId) {
+        await completeSigningKeyRequest(input.requestId, keyId);
+        // Set as default (reset others)
+        await setDefaultSigningKey(keyId, request.requesterId);
+      }
+      // Notify requester
+      await createNotification({ userId: request.requesterId, type: "system", titleTh: "Signing Key พร้อมใช้งาน", titleEn: "Signing Key Ready", messageTh: "คีย์ลายเซ็นดิจิทัลของคุณได้รับการสร้างและตั้งค่าเรียบร้อยแล้ว", messageEn: "Your signing key has been generated and configured. Please check in the Digital Signature page." });
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "generate_signing_key", resource: "signing_key", details: { requestId: input.requestId, algorithm, fingerprint } });
+      return { success: true, keyId, fingerprint };
+    }),
+  }),
+  // ─── Document Digital Signatures ───
+  digitalSignatures: router({
+    sign: protectedProcedure.input(z.object({
+      documentType: z.enum(["permit", "certificate", "approval_order", "rejection_order", "inspection_report", "payment_receipt", "official_document"]),
+      documentId: z.number(),
+      applicationId: z.number().optional(),
+      documentHash: z.string(),
+      passphrase: z.string(),
+    })).mutation(async ({ input, ctx }) => {
+      // Get user's default signing key
+      const key = await getUserDefaultSigningKey(ctx.user.id);
+      if (!key) throw new TRPCError({ code: "BAD_REQUEST", message: "ไม่พบ Signing Key กรุณาขอ Key จากผู้ดูแลระบบก่อน" });
+      if (key.status !== "active") throw new TRPCError({ code: "BAD_REQUEST", message: "Signing Key ไม่อยู่ในสถานะ active" });
+      // Sign the document hash
+      const crypto = await import("crypto");
+      try {
+        const privateKey = crypto.createPrivateKey({ key: key.encryptedPrivateKey, format: "pem", passphrase: input.passphrase });
+        const algorithm = key.keyAlgorithm.startsWith("RSA") ? "SHA256" : "SHA256";
+        const sign = crypto.createSign(algorithm);
+        sign.update(input.documentHash);
+        const signatureValue = sign.sign(privateKey, "base64");
+        // Generate verification code
+        const verificationCode = `DS-${nanoid(16)}`;
+        // Determine compliance level
+        let complianceLevel: "type1_section9" | "type2_section26" | "type3_section26_28" = "type2_section26";
+        if (key.caConfigId) {
+          const ca = await getCaConfigurationById(key.caConfigId);
+          if (ca?.complianceLevel === "type3_section26_28") complianceLevel = "type3_section26_28";
+        }
+        await createDocumentDigitalSignature({
+          documentType: input.documentType,
+          documentId: input.documentId,
+          applicationId: input.applicationId,
+          signerId: ctx.user.id,
+          signerName: ctx.user.name || "",
+          signerRole: ctx.user.role,
+          signerPosition: (ctx.user as any).position || "",
+          signingKeyId: key.id,
+          signatureValue,
+          signatureAlgorithm: key.keyAlgorithm.startsWith("RSA") ? "RSA-SHA256" : "ECDSA-SHA256",
+          documentHash: input.documentHash,
+          hashAlgorithm: "SHA-256",
+          certificateSerial: key.certificateSerial,
+          certificateIssuer: key.certificateIssuer,
+          verificationCode,
+          isValid: true,
+          complianceLevel,
+        } as any);
+        await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "sign_document", resource: input.documentType, resourceId: String(input.documentId), details: { verificationCode, complianceLevel, fingerprint: key.fingerprint } });
+        return { success: true, verificationCode, signatureValue, complianceLevel };
+      } catch (e: any) {
+        if (e.message?.includes("passphrase") || e.message?.includes("decrypt")) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "รหัสผ่านไม่ถูกต้อง" });
+        }
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "เกิดข้อผิดพลาดในการเซ็นเอกสาร" });
+      }
+    }),
+    verify: publicProcedure.input(z.object({ verificationCode: z.string() })).query(async ({ input }) => {
+      const sig = await getDigitalSignatureByVerificationCode(input.verificationCode);
+      if (!sig) return { valid: false, message: "ไม่พบลายเซ็นดิจิทัล" };
+      if (!sig.isValid) return { valid: false, message: "ลายเซ็นถูกเพิกถอนแล้ว", signature: sig };
+      // Verify the actual signature
+      const key = await getSigningKeyById(sig.signingKeyId);
+      if (!key) return { valid: false, message: "ไม่พบคีย์สาธารณะสำหรับตรวจสอบ" };
+      try {
+        const crypto = await import("crypto");
+        const publicKey = crypto.createPublicKey({ key: key.publicKey, format: "pem" });
+        const verify = crypto.createVerify("SHA256");
+        verify.update(sig.documentHash);
+        const isValid = verify.verify(publicKey, sig.signatureValue, "base64");
+        return { valid: isValid, signature: sig, signerName: sig.signerName, complianceLevel: sig.complianceLevel, signedAt: sig.signedAt };
+      } catch {
+        return { valid: false, message: "การตรวจสอบล้มเหลว", signature: sig };
+      }
+    }),
+    getByApplication: protectedProcedure.input(z.object({ applicationId: z.number() })).query(async ({ input }) => {
+      return getDigitalSignaturesByApplication(input.applicationId);
+    }),
+    getByDocument: protectedProcedure.input(z.object({ documentType: z.string(), documentId: z.number() })).query(async ({ input }) => {
+      return getDocumentDigitalSignatures(input.documentType, input.documentId);
+    }),
+    revoke: adminProcedure.input(z.object({ id: z.number(), reason: z.string().min(1) })).mutation(async ({ input, ctx }) => {
+      await revokeDigitalSignature(input.id, ctx.user.id, input.reason);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "revoke_digital_signature", resource: "digital_signature", resourceId: String(input.id), details: { reason: input.reason } });
+      return { success: true };
     }),
   }),
 });

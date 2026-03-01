@@ -245,7 +245,7 @@ export default function PermissionMatrix() {
     <div className="container max-w-[1600px] py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Link href="/officer/admin">
+        <Link href="/admin">
           <Button variant="ghost" size="sm" className="gap-1.5">
             <ArrowLeft className="h-4 w-4" />กลับ
           </Button>
