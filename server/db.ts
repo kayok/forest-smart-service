@@ -957,6 +957,9 @@ export async function updateUserProfile(userId: number, data: {
   position?: string;
   province?: string;
   preferredLanguage?: string;
+  avatarUrl?: string;
+  address?: string;
+  organization?: string;
 }) {
   const db = await getDb();
   if (!db) return null;
@@ -5327,4 +5330,25 @@ export async function getOfficerTodayInspections(userId: number) {
       lt(siteInspections.scheduledDate, tomorrow)
     )
   ).orderBy(asc(siteInspections.scheduledDate));
+}
+
+// ─── User Activity History Helper ───
+export async function getUserActivityHistory(userId: number, limit = 30, offset = 0) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0 };
+  const [countResult] = await db.select({ count: sql<number>`COUNT(*)` })
+    .from(auditLogs).where(eq(auditLogs.userId, userId));
+  const items = await db.select({
+    id: auditLogs.id,
+    action: auditLogs.action,
+    resource: auditLogs.resource,
+    resourceId: auditLogs.resourceId,
+    details: auditLogs.details,
+    ipAddress: auditLogs.ipAddress,
+    createdAt: auditLogs.createdAt,
+  }).from(auditLogs)
+    .where(eq(auditLogs.userId, userId))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(limit).offset(offset);
+  return { items, total: countResult?.count || 0 };
 }

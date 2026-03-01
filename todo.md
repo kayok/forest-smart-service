@@ -2547,3 +2547,15 @@
 - [x] 3. Audit all routes and fix 6 broken links (my-applications, my-permits, officer/applications, officer/document-verification, officer/inspections, officer/reports)
 - [x] 4. Write tests for route fixes (54 tests passed)
 - [x] 5. Save checkpoint and sync to GitHub
+
+## Phase 227: User Profile Page Enhancement
+- [x] 1. Backend: Add profile update endpoint (name, phone, address, organization)
+- [x] 2. Backend: Add avatar upload endpoint (S3 storage)
+- [x] 3. Backend: Add user activity history endpoint (audit_logs for current user)
+- [x] 4. DB: Add avatar_url, address, organization columns to users table
+- [x] 5. UI: Profile info card with editable fields (name, email, phone, citizenId, address, organization, province, language)
+- [x] 6. UI: Avatar upload with camera overlay, file validation (5MB, JPEG/PNG/GIF/WebP)
+- [x] 7. UI: Activity history timeline with color-coded action badges, Thai/English labels, pagination
+- [x] 8. UI: 3-tab layout (Profile / Activity / Notifications) with LINE Notify, Push, email settings
+- [x] 9. Write vitest tests (75 tests passed)
+- [x] 10. Save checkpoint and sync to GitHub

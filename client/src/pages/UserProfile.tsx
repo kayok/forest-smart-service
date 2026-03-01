@@ -5,13 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   User, Mail, Phone, IdCard, Building2, Briefcase, MapPin,
   Globe, Shield, FileText, CreditCard, Save, ChevronLeft,
   Activity, Clock, Calendar, Bell, MessageSquare, Eye, EyeOff,
   Settings, UserPlus, ArrowRightLeft, AlertTriangle, Loader2,
+  Camera, Home as HomeIcon, History, ChevronDown, ChevronUp,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useLocation } from "wouter";
@@ -41,22 +43,58 @@ const ROLE_LABELS: Record<string, Record<string, string>> = {
   admin: { th: "ผู้ดูแลระบบ", en: "Administrator" },
 };
 
+const ACTION_LABELS: Record<string, Record<string, string>> = {
+  login: { th: "เข้าสู่ระบบ", en: "Login" },
+  logout: { th: "ออกจากระบบ", en: "Logout" },
+  update_profile: { th: "แก้ไขโปรไฟล์", en: "Update Profile" },
+  update_avatar: { th: "เปลี่ยนรูปโปรไฟล์", en: "Change Avatar" },
+  submit_application: { th: "ยื่นคำขอ", en: "Submit Application" },
+  update_application: { th: "อัปเดตคำขอ", en: "Update Application" },
+  upload_document: { th: "อัปโหลดเอกสาร", en: "Upload Document" },
+  make_payment: { th: "ชำระเงิน", en: "Make Payment" },
+  verify_document: { th: "ตรวจสอบเอกสาร", en: "Verify Document" },
+  approve_application: { th: "อนุมัติคำขอ", en: "Approve Application" },
+  reject_application: { th: "ปฏิเสธคำขอ", en: "Reject Application" },
+  assign_inspector: { th: "มอบหมายเจ้าหน้าที่ตรวจ", en: "Assign Inspector" },
+  record_inspection: { th: "บันทึกผลตรวจสอบ", en: "Record Inspection" },
+  issue_permit: { th: "ออกใบอนุญาต", en: "Issue Permit" },
+  revoke_permit: { th: "เพิกถอนใบอนุญาต", en: "Revoke Permit" },
+  request_revision: { th: "ขอแก้ไขเอกสาร", en: "Request Revision" },
+};
+
+const ACTION_COLORS: Record<string, string> = {
+  login: "text-blue-600 bg-blue-50 dark:bg-blue-900/20",
+  logout: "text-gray-500 bg-gray-50 dark:bg-gray-900/20",
+  update_profile: "text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20",
+  update_avatar: "text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20",
+  submit_application: "text-green-600 bg-green-50 dark:bg-green-900/20",
+  make_payment: "text-amber-600 bg-amber-50 dark:bg-amber-900/20",
+  approve_application: "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20",
+  reject_application: "text-red-600 bg-red-50 dark:bg-red-900/20",
+  issue_permit: "text-teal-600 bg-teal-50 dark:bg-teal-900/20",
+};
+
 export default function UserProfile() {
   const { language } = useI18n();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const isTh = language === "th";
-
   const { data: profile, isLoading } = trpc.profile.get.useQuery();
   const { data: stats } = trpc.profile.activityStats.useQuery();
+  const { data: activityData, isLoading: activityLoading } = trpc.profile.activityHistory.useQuery({ limit: 30, offset: 0 });
   const updateProfile = trpc.profile.update.useMutation();
+  const uploadAvatar = trpc.profile.uploadAvatar.useMutation();
   const utils = trpc.useUtils();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
     name: "", email: "", phone: "", citizenId: "",
     department: "", position: "", province: "", preferredLanguage: "th",
+    address: "", organization: "",
   });
   const [editing, setEditing] = useState(false);
+  const [activeTab, setActiveTab] = useState<"profile" | "activity" | "notifications">("profile");
+  const [showAllActivity, setShowAllActivity] = useState(false);
 
   // LINE Notify settings
   const { data: notifPrefs, isLoading: notifLoading } = trpc.notificationPrefs.get.useQuery();
@@ -91,6 +129,8 @@ export default function UserProfile() {
         position: profile.position || "",
         province: profile.province || "",
         preferredLanguage: profile.preferredLanguage || "th",
+        address: (profile as any).address || "",
+        organization: (profile as any).organization || "",
       });
     }
   }, [profile]);
@@ -112,6 +152,8 @@ export default function UserProfile() {
     if (form.position !== (profile?.position || "")) data.position = form.position;
     if (form.province !== (profile?.province || "")) data.province = form.province;
     if (form.preferredLanguage !== (profile?.preferredLanguage || "th")) data.preferredLanguage = form.preferredLanguage;
+    if (form.address !== ((profile as any)?.address || "")) data.address = form.address;
+    if (form.organization !== ((profile as any)?.organization || "")) data.organization = form.organization;
 
     if (Object.keys(data).length === 0) {
       setEditing(false);
@@ -131,6 +173,39 @@ export default function UserProfile() {
     });
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(isTh ? "ไฟล์ต้องมีขนาดไม่เกิน 5MB" : "File must be less than 5MB");
+      return;
+    }
+    if (!file.type.match(/^image\/(jpeg|png|gif|webp)$/)) {
+      toast.error(isTh ? "รองรับเฉพาะไฟล์ JPEG, PNG, GIF, WebP" : "Only JPEG, PNG, GIF, WebP files are supported");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const base64 = (reader.result as string).split(",")[1];
+      try {
+        await uploadAvatar.mutateAsync({ imageData: base64, mimeType: file.type });
+        toast.success(isTh ? "อัปโหลดรูปโปรไฟล์สำเร็จ" : "Avatar uploaded successfully");
+        utils.profile.get.invalidate();
+        utils.auth.me.invalidate();
+      } catch {
+        toast.error(isTh ? "อัปโหลดไม่สำเร็จ" : "Upload failed");
+      }
+    };
+    reader.readAsDataURL(file);
+    // Reset input
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const displayedActivities = useMemo(() => {
+    if (!activityData?.items) return [];
+    return showAllActivity ? activityData.items : activityData.items.slice(0, 10);
+  }, [activityData, showAllActivity]);
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -147,6 +222,7 @@ export default function UserProfile() {
 
   const roleLabel = ROLE_LABELS[profile?.role || "citizen"]?.[language] || profile?.role;
   const isOfficer = profile?.role && profile.role !== "citizen";
+  const avatarUrl = (profile as any)?.avatarUrl;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -163,56 +239,109 @@ export default function UserProfile() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column - Profile Info */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Profile Card */}
-          <Card>
-            <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center shadow-lg">
-                    <span className="text-2xl font-bold text-white">
-                      {profile?.name?.charAt(0).toUpperCase() || "U"}
-                    </span>
-                  </div>
-                  <div>
-                    <CardTitle className="text-xl">{profile?.name || "—"}</CardTitle>
-                    <CardDescription className="flex items-center gap-2 mt-1">
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
-                        isOfficer
-                          ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                          : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                      }`}>
-                        <Shield className="h-3 w-3" />
-                        {roleLabel}
-                      </span>
-                      <span className="text-muted-foreground">•</span>
-                      <span>{profile?.email || "—"}</span>
-                    </CardDescription>
-                  </div>
-                </div>
-                <Button
-                  variant={editing ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => editing ? handleSave() : setEditing(true)}
-                  disabled={updateProfile.isPending}
-                >
-                  {editing ? (
-                    <><Save className="h-4 w-4 mr-1.5" />{isTh ? "บันทึก" : "Save"}</>
-                  ) : (
-                    isTh ? "แก้ไข" : "Edit"
-                  )}
-                </Button>
+      {/* Avatar + Name Hero Card */}
+      <Card className="overflow-hidden">
+        <div className="h-24 bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600" />
+        <CardContent className="relative pt-0 pb-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4 -mt-10">
+            {/* Avatar */}
+            <div className="relative group">
+              <div className="h-24 w-24 rounded-2xl border-4 border-background shadow-lg overflow-hidden bg-gradient-to-br from-green-600 to-emerald-700 flex items-center justify-center">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-3xl font-bold text-white">
+                    {profile?.name?.charAt(0).toUpperCase() || "U"}
+                  </span>
+                )}
               </div>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Personal Info */}
-              <div>
-                <h3 className="text-sm font-semibold mb-4 flex items-center gap-2 text-muted-foreground">
-                  <User className="h-4 w-4" />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
+                disabled={uploadAvatar.isPending}
+              >
+                {uploadAvatar.isPending ? (
+                  <Loader2 className="h-6 w-6 text-white animate-spin" />
+                ) : (
+                  <Camera className="h-6 w-6 text-white" />
+                )}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
+            </div>
+            {/* Name & Role */}
+            <div className="flex-1 pb-1">
+              <h2 className="text-xl font-bold">{profile?.name || "—"}</h2>
+              <div className="flex items-center gap-2 mt-1">
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
+                  isOfficer
+                    ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                    : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                }`}>
+                  <Shield className="h-3 w-3" />
+                  {roleLabel}
+                </span>
+                <span className="text-sm text-muted-foreground">{profile?.email || ""}</span>
+              </div>
+            </div>
+            {/* Edit Button */}
+            <Button
+              variant={editing ? "default" : "outline"}
+              size="sm"
+              onClick={() => editing ? handleSave() : setEditing(true)}
+              disabled={updateProfile.isPending}
+            >
+              {editing ? (
+                <><Save className="h-4 w-4 mr-1.5" />{updateProfile.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "บันทึก" : "Save")}</>
+              ) : (
+                isTh ? "แก้ไขโปรไฟล์" : "Edit Profile"
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Tab Navigation */}
+      <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
+        {[
+          { key: "profile" as const, icon: User, labelTh: "ข้อมูลส่วนตัว", labelEn: "Profile" },
+          { key: "activity" as const, icon: History, labelTh: "ประวัติกิจกรรม", labelEn: "Activity" },
+          { key: "notifications" as const, icon: Bell, labelTh: "การแจ้งเตือน", labelEn: "Notifications" },
+        ].map(({ key, icon: Icon, labelTh, labelEn }) => (
+          <button
+            key={key}
+            onClick={() => setActiveTab(key)}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              activeTab === key
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            {isTh ? labelTh : labelEn}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      {activeTab === "profile" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column - Profile Info */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Personal Info */}
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <User className="h-4 w-4 text-primary" />
                   {isTh ? "ข้อมูลส่วนตัว" : "Personal Information"}
-                </h3>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <Label className="text-xs text-muted-foreground">{isTh ? "ชื่อ-นามสกุล" : "Full Name"}</Label>
@@ -253,15 +382,36 @@ export default function UserProfile() {
                     )}
                   </div>
                 </div>
-              </div>
-
-              {/* Work Info (for officers) */}
-              {isOfficer && (
+                {/* Address */}
                 <div>
-                  <h3 className="text-sm font-semibold mb-4 flex items-center gap-2 text-muted-foreground">
-                    <Building2 className="h-4 w-4" />
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                    <HomeIcon className="h-3 w-3" />{isTh ? "ที่อยู่" : "Address"}
+                  </Label>
+                  {editing ? (
+                    <Textarea
+                      value={form.address}
+                      onChange={(e) => setForm({ ...form, address: e.target.value })}
+                      className="mt-1"
+                      placeholder={isTh ? "ที่อยู่สำหรับติดต่อ" : "Contact address"}
+                      rows={2}
+                    />
+                  ) : (
+                    <p className="mt-1 text-sm font-medium">{form.address || "—"}</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Work Info (for officers) */}
+            {isOfficer && (
+              <Card>
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-primary" />
                     {isTh ? "ข้อมูลหน่วยงาน" : "Organization Info"}
-                  </h3>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <Label className="text-xs text-muted-foreground flex items-center gap-1">
@@ -283,16 +433,54 @@ export default function UserProfile() {
                         <p className="mt-1 text-sm font-medium">{form.position || "—"}</p>
                       )}
                     </div>
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Building2 className="h-3 w-3" />{isTh ? "สังกัด/องค์กร" : "Organization"}
+                      </Label>
+                      {editing ? (
+                        <Input value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} className="mt-1" />
+                      ) : (
+                        <p className="mt-1 text-sm font-medium">{form.organization || "—"}</p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                </CardContent>
+              </Card>
+            )}
 
-              {/* Location & Preferences */}
-              <div>
-                <h3 className="text-sm font-semibold mb-4 flex items-center gap-2 text-muted-foreground">
-                  <Globe className="h-4 w-4" />
-                  {isTh ? "ที่อยู่และการตั้งค่า" : "Location & Preferences"}
-                </h3>
+            {/* Organization for citizens */}
+            {!isOfficer && (
+              <Card>
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-primary" />
+                    {isTh ? "ข้อมูลองค์กร (ถ้ามี)" : "Organization Info (if applicable)"}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div>
+                    <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Building2 className="h-3 w-3" />{isTh ? "ชื่อองค์กร/บริษัท" : "Organization/Company Name"}
+                    </Label>
+                    {editing ? (
+                      <Input value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} className="mt-1" placeholder={isTh ? "ระบุหากยื่นในนามนิติบุคคล" : "Specify if applying as a legal entity"} />
+                    ) : (
+                      <p className="mt-1 text-sm font-medium">{form.organization || "—"}</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Location & Preferences */}
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-primary" />
+                  {isTh ? "ที่ตั้งและการตั้งค่า" : "Location & Preferences"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <Label className="text-xs text-muted-foreground flex items-center gap-1">
@@ -331,112 +519,238 @@ export default function UserProfile() {
                     )}
                   </div>
                 </div>
-              </div>
+              </CardContent>
+            </Card>
 
-              {editing && (
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button variant="outline" size="sm" onClick={() => {
-                    setEditing(false);
-                    if (profile) {
-                      setForm({
-                        name: profile.name || "",
-                        email: profile.email || "",
-                        phone: profile.phone || "",
-                        citizenId: profile.citizenId || "",
-                        department: profile.department || "",
-                        position: profile.position || "",
-                        province: profile.province || "",
-                        preferredLanguage: profile.preferredLanguage || "th",
-                      });
-                    }
-                  }}>
-                    {isTh ? "ยกเลิก" : "Cancel"}
-                  </Button>
-                  <Button size="sm" onClick={handleSave} disabled={updateProfile.isPending}>
-                    <Save className="h-4 w-4 mr-1.5" />
-                    {updateProfile.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "บันทึก" : "Save")}
-                  </Button>
+            {editing && (
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => {
+                  setEditing(false);
+                  if (profile) {
+                    setForm({
+                      name: profile.name || "",
+                      email: profile.email || "",
+                      phone: profile.phone || "",
+                      citizenId: profile.citizenId || "",
+                      department: profile.department || "",
+                      position: profile.position || "",
+                      province: profile.province || "",
+                      preferredLanguage: profile.preferredLanguage || "th",
+                      address: (profile as any).address || "",
+                      organization: (profile as any).organization || "",
+                    });
+                  }
+                }}>
+                  {isTh ? "ยกเลิก" : "Cancel"}
+                </Button>
+                <Button size="sm" onClick={handleSave} disabled={updateProfile.isPending}>
+                  <Save className="h-4 w-4 mr-1.5" />
+                  {updateProfile.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "บันทึก" : "Save")}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column - Stats & Account Info */}
+          <div className="space-y-6">
+            {/* Activity Stats */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-primary" />
+                  {isTh ? "สถิติการใช้งาน" : "Activity Stats"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-blue-600" />
+                    <span className="text-sm">{isTh ? "คำขอทั้งหมด" : "Applications"}</span>
+                  </div>
+                  <span className="text-lg font-bold text-blue-700 dark:text-blue-400">{stats?.totalApplications || 0}</span>
                 </div>
-              )}
-            </CardContent>
-          </Card>
+                <div className="flex items-center justify-between p-3 rounded-lg bg-green-50 dark:bg-green-900/20">
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-green-600" />
+                    <span className="text-sm">{isTh ? "ใบอนุญาต" : "Permits"}</span>
+                  </div>
+                  <span className="text-lg font-bold text-green-700 dark:text-green-400">{stats?.totalPermits || 0}</span>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-amber-600" />
+                    <span className="text-sm">{isTh ? "การชำระเงิน" : "Payments"}</span>
+                  </div>
+                  <span className="text-lg font-bold text-amber-700 dark:text-amber-400">{stats?.totalPayments || 0}</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Account Info */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-primary" />
+                  {isTh ? "ข้อมูลบัญชี" : "Account Info"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{isTh ? "สมัครเมื่อ" : "Joined"}</span>
+                  <span className="font-medium">
+                    {profile?.createdAt
+                      ? new Date(profile.createdAt).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "short", day: "numeric" })
+                      : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{isTh ? "เข้าสู่ระบบล่าสุด" : "Last login"}</span>
+                  <span className="font-medium">
+                    {profile?.lastSignedIn
+                      ? new Date(profile.lastSignedIn).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "short", day: "numeric" })
+                      : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{isTh ? "สถานะ" : "Status"}</span>
+                  <span className={`font-medium ${profile?.isActive ? "text-green-600" : "text-red-600"}`}>
+                    {profile?.isActive ? (isTh ? "ใช้งานอยู่" : "Active") : (isTh ? "ปิดใช้งาน" : "Inactive")}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{isTh ? "2FA" : "2FA"}</span>
+                  <span className={`font-medium ${profile?.twoFactorEnabled ? "text-green-600" : "text-muted-foreground"}`}>
+                    {profile?.twoFactorEnabled ? (isTh ? "เปิดใช้งาน" : "Enabled") : (isTh ? "ปิดใช้งาน" : "Disabled")}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Quick Links */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-primary" />
+                  {isTh ? "ลิงก์ด่วน" : "Quick Links"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setLocation("/applications")}>
+                  <FileText className="h-4 w-4" />
+                  {isTh ? "คำขอของฉัน" : "My Applications"}
+                </Button>
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setLocation("/apply")}>
+                  <Shield className="h-4 w-4" />
+                  {isTh ? "ยื่นคำขอใหม่" : "New Application"}
+                </Button>
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setLocation("/notifications")}>
+                  <Bell className="h-4 w-4" />
+                  {isTh ? "การแจ้งเตือน" : "Notifications"}
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
         </div>
+      )}
 
-        {/* Right Column - Stats & Info */}
-        <div className="space-y-6">
-          {/* Activity Stats */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Activity className="h-4 w-4 text-primary" />
-                {isTh ? "สถิติการใช้งาน" : "Activity Stats"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20">
-                <div className="flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">{isTh ? "คำขอทั้งหมด" : "Applications"}</span>
-                </div>
-                <span className="text-lg font-bold text-blue-700 dark:text-blue-400">{stats?.totalApplications || 0}</span>
+      {/* Activity History Tab */}
+      {activeTab === "activity" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <History className="h-4 w-4 text-primary" />
+              {isTh ? "ประวัติกิจกรรม" : "Activity History"}
+            </CardTitle>
+            <CardDescription>
+              {isTh
+                ? `ทั้งหมด ${activityData?.total || 0} รายการ`
+                : `Total ${activityData?.total || 0} activities`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {activityLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="flex gap-3 animate-pulse">
+                    <div className="h-8 w-8 rounded-full bg-muted" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-48 bg-muted rounded" />
+                      <div className="h-3 w-32 bg-muted rounded" />
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="flex items-center justify-between p-3 rounded-lg bg-green-50 dark:bg-green-900/20">
-                <div className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-green-600" />
-                  <span className="text-sm">{isTh ? "ใบอนุญาต" : "Permits"}</span>
-                </div>
-                <span className="text-lg font-bold text-green-700 dark:text-green-400">{stats?.totalPermits || 0}</span>
+            ) : displayedActivities.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <History className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                <p>{isTh ? "ยังไม่มีประวัติกิจกรรม" : "No activity history yet"}</p>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-amber-600" />
-                  <span className="text-sm">{isTh ? "การชำระเงิน" : "Payments"}</span>
-                </div>
-                <span className="text-lg font-bold text-amber-700 dark:text-amber-400">{stats?.totalPayments || 0}</span>
+            ) : (
+              <div className="space-y-1">
+                {displayedActivities.map((item, index) => {
+                  const actionLabel = ACTION_LABELS[item.action]?.[language] || item.action;
+                  const colorClass = ACTION_COLORS[item.action] || "text-gray-600 bg-gray-50 dark:bg-gray-900/20";
+                  const details = item.details as any;
+                  return (
+                    <div key={item.id} className="flex gap-3 py-3 border-b border-border/50 last:border-0">
+                      <div className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${colorClass}`}>
+                        <Activity className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium truncate">{actionLabel}</p>
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">
+                            {item.createdAt
+                              ? new Date(item.createdAt).toLocaleString(isTh ? "th-TH" : "en-US", {
+                                  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+                                })
+                              : "—"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          {item.resource && (
+                            <span className="text-xs text-muted-foreground">
+                              {item.resource}{item.resourceId ? ` #${item.resourceId}` : ""}
+                            </span>
+                          )}
+                          {details?.fields && (
+                            <span className="text-xs text-muted-foreground">
+                              ({(details.fields as string[]).join(", ")})
+                            </span>
+                          )}
+                        </div>
+                        {item.ipAddress && (
+                          <span className="text-[10px] text-muted-foreground/60">IP: {item.ipAddress}</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {(activityData?.items?.length || 0) > 10 && (
+                  <div className="pt-3 text-center">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowAllActivity(!showAllActivity)}
+                      className="text-xs"
+                    >
+                      {showAllActivity ? (
+                        <><ChevronUp className="h-3 w-3 mr-1" />{isTh ? "แสดงน้อยลง" : "Show Less"}</>
+                      ) : (
+                        <><ChevronDown className="h-3 w-3 mr-1" />{isTh ? `แสดงทั้งหมด (${activityData?.items?.length})` : `Show All (${activityData?.items?.length})`}</>
+                      )}
+                    </Button>
+                  </div>
+                )}
               </div>
-            </CardContent>
-          </Card>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-          {/* Account Info */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Clock className="h-4 w-4 text-primary" />
-                {isTh ? "ข้อมูลบัญชี" : "Account Info"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{isTh ? "สมัครเมื่อ" : "Joined"}</span>
-                <span className="font-medium">
-                  {profile?.createdAt
-                    ? new Date(profile.createdAt).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "short", day: "numeric" })
-                    : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{isTh ? "เข้าสู่ระบบล่าสุด" : "Last login"}</span>
-                <span className="font-medium">
-                  {profile?.lastSignedIn
-                    ? new Date(profile.lastSignedIn).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "short", day: "numeric" })
-                    : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{isTh ? "สถานะ" : "Status"}</span>
-                <span className={`font-medium ${profile?.isActive ? "text-green-600" : "text-red-600"}`}>
-                  {profile?.isActive ? (isTh ? "ใช้งานอยู่" : "Active") : (isTh ? "ปิดใช้งาน" : "Inactive")}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{isTh ? "2FA" : "2FA"}</span>
-                <span className={`font-medium ${profile?.twoFactorEnabled ? "text-green-600" : "text-muted-foreground"}`}>
-                  {profile?.twoFactorEnabled ? (isTh ? "เปิดใช้งาน" : "Enabled") : (isTh ? "ปิดใช้งาน" : "Disabled")}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
+      {/* Notifications Tab */}
+      {activeTab === "notifications" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* LINE Notify Settings */}
           <Card>
             <CardHeader className="pb-3">
@@ -461,9 +775,7 @@ export default function UserProfile() {
               </div>
               {notifPrefs?.lineNotifyEnabled && (
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">
-                    {isTh ? "LINE Notify Token" : "LINE Notify Token"}
-                  </Label>
+                  <Label className="text-xs text-muted-foreground">LINE Notify Token</Label>
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <Input
@@ -501,7 +813,7 @@ export default function UserProfile() {
                       {testLineMutation.isPending ? (
                         <><Loader2 className="h-3 w-3 animate-spin mr-1" />{isTh ? "กำลังส่ง..." : "Sending..."}</>
                       ) : (
-                        <>{isTh ? "🔔 ทดสอบส่งแจ้งเตือน" : "🔔 Send Test Notification"}</>
+                        <>{isTh ? "ทดสอบส่งแจ้งเตือน" : "Send Test Notification"}</>
                       )}
                     </Button>
                     <a
@@ -526,6 +838,18 @@ export default function UserProfile() {
                   </div>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Email & In-app */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Settings className="h-4 w-4 text-primary" />
+                {isTh ? "ช่องทางแจ้งเตือน" : "Notification Channels"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Mail className="h-4 w-4 text-gray-500" />
@@ -556,7 +880,7 @@ export default function UserProfile() {
           </Card>
 
           {/* Notification Type Preferences */}
-          <Card>
+          <Card className="lg:col-span-2">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Settings className="h-4 w-4 text-primary" />
@@ -566,36 +890,38 @@ export default function UserProfile() {
                 {isTh ? "เลือกประเภทแจ้งเตือนที่ต้องการรับ" : "Choose which notification types to receive"}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
-              {[
-                { key: "statusChangeNotify" as const, icon: Activity, labelTh: "สถานะคำขอเปลี่ยนแปลง", labelEn: "Application Status Changes" },
-                { key: "paymentNotify" as const, icon: FileText, labelTh: "การชำระเงิน", labelEn: "Payment Updates" },
-                { key: "permitExpiryNotify" as const, icon: Shield, labelTh: "ใบอนุญาตใกล้หมดอายุ", labelEn: "Permit Expiry Reminders" },
-                { key: "slaWarningNotify" as const, icon: Clock, labelTh: "เตือน SLA ใกล้ครบกำหนด", labelEn: "SLA Warning Alerts" },
-                { key: "documentRequestNotify" as const, icon: FileText, labelTh: "เอกสารที่ต้องดำเนินการ", labelEn: "Document Requests" },
-                { key: "assignmentNotify" as const, icon: UserPlus, labelTh: "ได้รับมอบหมายงานใหม่", labelEn: "New Assignment" },
-                { key: "reassignmentNotify" as const, icon: ArrowRightLeft, labelTh: "โอนงาน/รับโอนงาน", labelEn: "Task Reassignment" },
-                { key: "escalationNotify" as const, icon: AlertTriangle, labelTh: "Escalation เร่งด่วน", labelEn: "Urgent Escalation" },
-              ].map(({ key, icon: Icon, labelTh, labelEn }) => (
-                <div key={key} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Icon className="h-4 w-4 text-gray-500" />
-                    <span className="text-sm">{isTh ? labelTh : labelEn}</span>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { key: "statusChangeNotify" as const, icon: Activity, labelTh: "สถานะคำขอเปลี่ยนแปลง", labelEn: "Application Status Changes" },
+                  { key: "paymentNotify" as const, icon: FileText, labelTh: "การชำระเงิน", labelEn: "Payment Updates" },
+                  { key: "permitExpiryNotify" as const, icon: Shield, labelTh: "ใบอนุญาตใกล้หมดอายุ", labelEn: "Permit Expiry Reminders" },
+                  { key: "slaWarningNotify" as const, icon: Clock, labelTh: "เตือน SLA ใกล้ครบกำหนด", labelEn: "SLA Warning Alerts" },
+                  { key: "documentRequestNotify" as const, icon: FileText, labelTh: "เอกสารที่ต้องดำเนินการ", labelEn: "Document Requests" },
+                  { key: "assignmentNotify" as const, icon: UserPlus, labelTh: "ได้รับมอบหมายงานใหม่", labelEn: "New Assignment" },
+                  { key: "reassignmentNotify" as const, icon: ArrowRightLeft, labelTh: "โอนงาน/รับโอนงาน", labelEn: "Task Reassignment" },
+                  { key: "escalationNotify" as const, icon: AlertTriangle, labelTh: "Escalation เร่งด่วน", labelEn: "Urgent Escalation" },
+                ].map(({ key, icon: Icon, labelTh, labelEn }) => (
+                  <div key={key} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50">
+                    <div className="flex items-center gap-2">
+                      <Icon className="h-4 w-4 text-gray-500" />
+                      <span className="text-sm">{isTh ? labelTh : labelEn}</span>
+                    </div>
+                    <Switch
+                      checked={(notifPrefs as any)?.[key] !== false}
+                      onCheckedChange={(checked) => {
+                        updateNotifPrefs.mutate({ [key]: checked } as any);
+                      }}
+                      disabled={notifLoading}
+                    />
                   </div>
-                  <Switch
-                    checked={(notifPrefs as any)?.[key] !== false}
-                    onCheckedChange={(checked) => {
-                      updateNotifPrefs.mutate({ [key]: checked } as any);
-                    }}
-                    disabled={notifLoading}
-                  />
-                </div>
-              ))}
+                ))}
+              </div>
             </CardContent>
           </Card>
 
-          {/* Web Push Notifications - subscribe/unsubscribe + test */}
-          <Card>
+          {/* Web Push Notifications */}
+          <Card className="lg:col-span-2">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Bell className="h-4 w-4 text-primary" />
@@ -605,36 +931,12 @@ export default function UserProfile() {
                 {isTh ? "รับแจ้งเตือนแม้ไม่ได้เปิดเว็บไซต์" : "Receive notifications even when not on the website"}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent>
               <WebPushToggle isTh={isTh} />
             </CardContent>
           </Card>
-
-          {/* Quick Actions */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-primary" />
-                {isTh ? "ลิงก์ด่วน" : "Quick Links"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setLocation("/applications")}>
-                <FileText className="h-4 w-4" />
-                {isTh ? "คำขอของฉัน" : "My Applications"}
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setLocation("/apply")}>
-                <Shield className="h-4 w-4" />
-                {isTh ? "ยื่นคำขอใหม่" : "New Application"}
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setLocation("/notifications")}>
-                <Activity className="h-4 w-4" />
-                {isTh ? "การแจ้งเตือน" : "Notifications"}
-              </Button>
-            </CardContent>
-          </Card>
         </div>
-      </div>
+      )}
     </div>
   );
 }

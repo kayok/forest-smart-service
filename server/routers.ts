@@ -21,7 +21,7 @@ import {
   getReportsByProvince, getReportsByStatus, getReportsByMonth,
   getReportsByServiceAndProvince, getRevenueByMonth, getReportSummary,
   getExecutiveKPIs, getTopOfficers, getYearlyComparison, getSLACompliance,
-  getUserProfile, updateUserProfile, getUserLoginHistory, getUserActivityStats,
+  getUserProfile, updateUserProfile, getUserLoginHistory, getUserActivityStats, getUserActivityHistory,
   getAllApplicationsFiltered, getDistinctProvinces,
   updateUserCentralOfficer, updateUserProvince, updateUserDivision, updateUserRegionalOffice, getDashboardStatsFiltered,
   getApplicationsByServiceTypeFiltered, getMonthlyTrendFiltered,
@@ -951,6 +951,8 @@ export const appRouter = router({
       position: z.string().max(200).optional(),
       province: z.string().max(100).optional(),
       preferredLanguage: z.enum(["th", "en"]).optional(),
+      address: z.string().max(500).optional(),
+      organization: z.string().max(255).optional(),
     })).mutation(async ({ ctx, input }) => {
       const updated = await updateUserProfile(ctx.user.id, input);
       await createAuditLog({
@@ -965,6 +967,29 @@ export const appRouter = router({
     }),
     activityStats: protectedProcedure.query(async ({ ctx }) => {
       return getUserActivityStats(ctx.user.id);
+    }),
+    uploadAvatar: protectedProcedure.input(z.object({
+      imageData: z.string(), // base64 encoded image
+      mimeType: z.string().regex(/^image\/(jpeg|png|gif|webp)$/),
+    })).mutation(async ({ ctx, input }) => {
+      const buffer = Buffer.from(input.imageData, "base64");
+      if (buffer.length > 5 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Image must be less than 5MB" });
+      const ext = input.mimeType.split("/")[1] || "png";
+      const fileKey = `avatars/${ctx.user.id}-${Date.now()}.${ext}`;
+      const { url } = await storagePut(fileKey, buffer, input.mimeType);
+      await updateUserProfile(ctx.user.id, { avatarUrl: url } as any);
+      await createAuditLog({
+        userId: ctx.user.id, userName: ctx.user.name || undefined,
+        action: "update_avatar", resource: "user", resourceId: ctx.user.id.toString(),
+        details: { avatarUrl: url },
+      });
+      return { url };
+    }),
+    activityHistory: protectedProcedure.input(z.object({
+      limit: z.number().min(1).max(100).default(30),
+      offset: z.number().min(0).default(0),
+    }).optional()).query(async ({ ctx, input }) => {
+      return getUserActivityHistory(ctx.user.id, input?.limit ?? 30, input?.offset ?? 0);
     }),
   }),
 
