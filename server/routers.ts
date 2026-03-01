@@ -468,19 +468,23 @@ export const appRouter = router({
         action: "upload", resource: "document",
         details: { applicationId: input.applicationId, fileName: input.fileName },
       });
-      // Auto-notify assigned officer about new document upload
+      // Auto-notify assigned officer about new document upload (check preferences)
       try {
         const app = await getApplicationById(input.applicationId);
         if (app && app.currentOfficerId && app.currentOfficerId !== ctx.user.id) {
-          await createNotification({
-            userId: app.currentOfficerId,
-            type: "document_uploaded",
-            titleTh: "อัปโหลดเอกสารใหม่",
-            titleEn: "New document uploaded",
-            messageTh: `เอกสาร ${input.fileName} ถูกอัปโหลดสำหรับคำขอ ${app.applicationNumber || input.applicationId}`,
-            messageEn: `Document ${input.fileName} uploaded for application ${app.applicationNumber || input.applicationId}`,
-            relatedApplicationId: input.applicationId,
-          });
+          const officerPrefs = await getNotificationPreferences(app.currentOfficerId);
+          const shouldNotify = !officerPrefs || officerPrefs.documentUploadNotify !== false;
+          if (shouldNotify) {
+            await createNotification({
+              userId: app.currentOfficerId,
+              type: "document_uploaded",
+              titleTh: "อัปโหลดเอกสารใหม่",
+              titleEn: "New document uploaded",
+              messageTh: `เอกสาร "${input.fileName}" (${input.documentType}) ถูกอัปโหลดสำหรับคำขอ ${app.applicationNumber || input.applicationId} โดย ${ctx.user.name || 'ผู้ใช้'} กรุณาตรวจสอบเอกสาร`,
+              messageEn: `Document "${input.fileName}" (${input.documentType}) uploaded for application ${app.applicationNumber || input.applicationId} by ${ctx.user.name || 'user'}. Please review the document.`,
+              relatedApplicationId: input.applicationId,
+            });
+          }
         }
       } catch (e) { console.warn("Failed to notify officer about new doc:", e); }
       return { success: true, url, fileKey };
@@ -527,19 +531,23 @@ export const appRouter = router({
         action: "upload_version", resource: "document",
         details: { applicationId: input.applicationId, fileName: input.fileName, version: result.versionNumber },
       });
-      // Notify assigned officer about new document version
+      // Notify assigned officer about new document version (check preferences)
       try {
         const app = await getApplicationById(input.applicationId);
         if (app && app.currentOfficerId && app.currentOfficerId !== ctx.user.id) {
-          await createNotification({
-            userId: app.currentOfficerId,
-            type: "document_uploaded",
-            titleTh: "อัปโหลดเอกสารเวอร์ชันใหม่",
-            titleEn: "New document version uploaded",
-            messageTh: `เอกสาร ${input.fileName} (v${result.versionNumber}) ถูกอัปโหลดสำหรับคำขอ ${app.applicationNumber || input.applicationId}`,
-            messageEn: `Document ${input.fileName} (v${result.versionNumber}) uploaded for application ${app.applicationNumber || input.applicationId}`,
-            relatedApplicationId: input.applicationId,
-          });
+          const officerPrefs = await getNotificationPreferences(app.currentOfficerId);
+          const shouldNotify = !officerPrefs || officerPrefs.documentUploadNotify !== false;
+          if (shouldNotify) {
+            await createNotification({
+              userId: app.currentOfficerId,
+              type: "document_uploaded",
+              titleTh: "อัปโหลดเอกสารเวอร์ชันใหม่",
+              titleEn: "New document version uploaded",
+              messageTh: `เอกสาร "${input.fileName}" (v${result.versionNumber}) ถูกอัปโหลดสำหรับคำขอ ${app.applicationNumber || input.applicationId} โดย ${ctx.user.name || 'ผู้ใช้'} กรุณาตรวจสอบเอกสารใหม่`,
+              messageEn: `Document "${input.fileName}" (v${result.versionNumber}) uploaded for application ${app.applicationNumber || input.applicationId} by ${ctx.user.name || 'user'}. Please review the updated document.`,
+              relatedApplicationId: input.applicationId,
+            });
+          }
         }
       } catch (e) { console.warn("Failed to notify officer about new doc version:", e); }
       return { success: true, url, fileKey, versionNumber: result.versionNumber };

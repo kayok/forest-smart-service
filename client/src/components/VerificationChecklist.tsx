@@ -23,6 +23,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { DocumentPreviewDialog } from "@/components/DocumentPreviewDialog";
 import { getLegalRequirements, type LegalCheckSection } from "@/components/LegalComplianceChecklist";
 import { toast } from "sonner";
 
@@ -1343,92 +1344,13 @@ export function VerificationChecklist({
       </AlertDialog>
 
       {/* Inline PDF Preview Dialog */}
-      <Dialog open={!!previewDocUrl} onOpenChange={(open) => { if (!open) { setPreviewDocUrl(null); setPreviewDocName(""); } }}>
-        <DialogContent className="max-w-4xl w-[95vw] h-[85vh] p-0 flex flex-col">
-          <DialogHeader className="px-4 py-3 border-b flex-row items-center justify-between space-y-0">
-            <DialogTitle className="text-sm flex items-center gap-2 truncate pr-4">
-              <FileText className="h-4 w-4 text-blue-600 shrink-0" />
-              <span className="truncate">{previewDocName}</span>
-            </DialogTitle>
-            <div className="flex items-center gap-1 shrink-0">
-              {previewDocUrl && (
-                <>
-                  <a href={previewDocUrl} target="_blank" rel="noopener noreferrer">
-                    <Button size="sm" variant="outline" className="h-7 text-xs">
-                      <ExternalLink className="h-3 w-3 mr-1" />
-                      {isTh ? "เปิดในแท็บใหม่" : "New Tab"}
-                    </Button>
-                  </a>
-                  <a href={previewDocUrl} download={previewDocName}>
-                    <Button size="sm" variant="outline" className="h-7 text-xs">
-                      <Download className="h-3 w-3 mr-1" />
-                      {isTh ? "ดาวน์โหลด" : "Download"}
-                    </Button>
-                  </a>
-                </>
-              )}
-            </div>
-          </DialogHeader>
-          <div className="flex-1 overflow-hidden bg-gray-100">
-            {previewDocUrl && (
-              (() => {
-                const isPdf = previewDocName.toLowerCase().endsWith(".pdf");
-                const isImage = /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(previewDocName);
-                if (isPdf) {
-                  // Use Google Docs Viewer for cross-origin PDFs, direct iframe for same-origin
-                  const isSameOrigin = previewDocUrl.startsWith(window.location.origin);
-                  const viewerUrl = isSameOrigin
-                    ? previewDocUrl
-                    : `https://docs.google.com/gview?url=${encodeURIComponent(previewDocUrl)}&embedded=true`;
-                  return (
-                    <div className="w-full h-full relative">
-                      <div className="absolute inset-0 flex items-center justify-center bg-gray-100 z-0">
-                        <div className="flex flex-col items-center gap-2 text-gray-400">
-                          <Loader2 className="h-8 w-8 animate-spin" />
-                          <p className="text-sm">{isTh ? "กำลังโหลดเอกสาร..." : "Loading document..."}</p>
-                        </div>
-                      </div>
-                      <iframe
-                        src={viewerUrl}
-                        className="w-full h-full border-0 relative z-10 bg-white"
-                        title={previewDocName}
-                        onLoad={(e) => {
-                          // Show iframe once loaded
-                          (e.target as HTMLIFrameElement).style.opacity = '1';
-                        }}
-                        style={{ opacity: 0, transition: 'opacity 0.3s ease' }}
-                      />
-                    </div>
-                  );
-                }
-                if (isImage) {
-                  return (
-                    <div className="w-full h-full flex items-center justify-center p-4 overflow-auto">
-                      <img
-                        src={previewDocUrl}
-                        alt={previewDocName}
-                        className="max-w-full max-h-full object-contain"
-                      />
-                    </div>
-                  );
-                }
-                return (
-                  <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-gray-500">
-                    <FileText className="h-12 w-12 text-gray-300" />
-                    <p className="text-sm">{isTh ? "ไม่สามารถแสดงตัวอย่างไฟล์นี้ได้" : "Cannot preview this file type"}</p>
-                    <a href={previewDocUrl} target="_blank" rel="noopener noreferrer">
-                      <Button size="sm" variant="outline">
-                        <ExternalLink className="h-3.5 w-3.5 mr-1" />
-                        {isTh ? "เปิดไฟล์" : "Open File"}
-                      </Button>
-                    </a>
-                  </div>
-                );
-              })()
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DocumentPreviewDialog
+        open={!!previewDocUrl}
+        onOpenChange={(open) => { if (!open) { setPreviewDocUrl(null); setPreviewDocName(""); } }}
+        fileUrl={previewDocUrl}
+        fileName={previewDocName}
+        isTh={isTh}
+      />
       {/* Version History Dialog */}
       <Dialog open={!!versionHistoryDoc} onOpenChange={() => setVersionHistoryDoc(null)}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-auto">

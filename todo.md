@@ -2566,3 +2566,13 @@
 - [x] 3. Individual verify still works for legal_checks (via canVerifyItem)
 - [x] 4. Write tests (15 tests passed)
 - [x] 5. Save checkpoint and sync to GitHub
+
+## Phase 229: Document Upload Notification & Inline Preview
+- [x] 1. Backend: Auto-notify assigned officer when new document is uploaded (uploadAttachment + uploadVersion)
+- [x] 2. Backend: Check officer documentUploadNotify preference before sending notification
+- [x] 3. Schema: Add documentUploadNotify field + document_uploaded notification type
+- [x] 4. Frontend: Reusable DocumentPreviewDialog component (PDF, image, Office docs, zoom, rotate, fullscreen)
+- [x] 5. Frontend: Integrated DocumentPreviewDialog into VerificationChecklist and DocumentManager
+- [x] 6. Frontend: Added documentUploadNotify toggle in UserProfile notification settings
+- [x] 7. Write vitest tests (28 tests passed)
+- [x] 8. Save checkpoint and sync to GitHub

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useState, useRef, useCallback } from "react";
 import { toast } from "sonner";
+import { DocumentPreviewDialog } from "@/components/DocumentPreviewDialog";
 
 const ALLOWED_TYPES: Record<string, string> = {
   "application/pdf": "PDF",
@@ -318,45 +319,13 @@ export function DocumentManager({ applicationId, readOnly = false }: DocumentMan
         )}
 
         {/* Preview Dialog */}
-        <Dialog open={!!previewDoc} onOpenChange={() => setPreviewDoc(null)}>
-          <DialogContent className="max-w-4xl max-h-[90vh]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                {getFileIcon(previewDoc?.mimeType)}
-                {previewDoc?.fileName}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="flex-1 overflow-auto">
-              {previewDoc?.mimeType?.startsWith("image/") ? (
-                <img
-                  src={previewDoc.fileUrl}
-                  alt={previewDoc.fileName}
-                  className="max-w-full h-auto rounded-lg"
-                />
-              ) : previewDoc?.mimeType === "application/pdf" ? (
-                <iframe
-                  src={previewDoc.fileUrl}
-                  className="w-full h-[70vh] rounded-lg border"
-                  title={previewDoc.fileName}
-                />
-              ) : null}
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" asChild>
-                <a href={previewDoc?.fileUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-4 w-4 mr-2" />
-                  {language === "th" ? "เปิดในแท็บใหม่" : "Open in new tab"}
-                </a>
-              </Button>
-              <Button variant="outline" asChild>
-                <a href={previewDoc?.fileUrl} download>
-                  <Download className="h-4 w-4 mr-2" />
-                  {language === "th" ? "ดาวน์โหลด" : "Download"}
-                </a>
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <DocumentPreviewDialog
+          open={!!previewDoc}
+          onOpenChange={(open) => { if (!open) setPreviewDoc(null); }}
+          fileUrl={previewDoc?.fileUrl || null}
+          fileName={previewDoc?.fileName || ""}
+          isTh={language === "th"}
+        />
       </CardContent>
     </Card>
   );

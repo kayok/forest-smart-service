@@ -168,7 +168,7 @@ export const paymentInstallments = mysqlTable("payment_installments", {
 export const notifications = mysqlTable("notifications", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
-  type: mysqlEnum("type", ["status_change", "sla_warning", "permit_expiry", "payment_due", "system", "document_request"]).notNull(),
+  type: mysqlEnum("type", ["status_change", "sla_warning", "permit_expiry", "payment_due", "system", "document_request", "document_uploaded"]).notNull(),
   titleTh: varchar("titleTh", { length: 255 }).notNull(),
   titleEn: varchar("titleEn", { length: 255 }).notNull(),
   messageTh: text("messageTh").notNull(),
@@ -229,6 +229,7 @@ export const notificationPreferences = mysqlTable("notification_preferences", {
   assignmentNotify: boolean("assignmentNotify").default(true).notNull(),
   reassignmentNotify: boolean("reassignmentNotify").default(true).notNull(),
   escalationNotify: boolean("escalationNotify").default(true).notNull(),
+  documentUploadNotify: boolean("documentUploadNotify").default(true).notNull(),
   emailAddress: varchar("emailAddress", { length: 320 }),
   phoneNumber: varchar("phoneNumber", { length: 20 }),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

@@ -1,0 +1,1 @@
+ALTER TABLE `notification_preferences` ADD `documentUploadNotify` boolean DEFAULT true NOT NULL;

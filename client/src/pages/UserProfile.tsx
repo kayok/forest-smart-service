@@ -13,7 +13,7 @@ import {
   Globe, Shield, FileText, CreditCard, Save, ChevronLeft,
   Activity, Clock, Calendar, Bell, MessageSquare, Eye, EyeOff,
   Settings, UserPlus, ArrowRightLeft, AlertTriangle, Loader2,
-  Camera, Home as HomeIcon, History, ChevronDown, ChevronUp,
+  Camera, Home as HomeIcon, History, ChevronDown, ChevronUp, Upload,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useLocation } from "wouter";
@@ -901,6 +901,7 @@ export default function UserProfile() {
                   { key: "assignmentNotify" as const, icon: UserPlus, labelTh: "ได้รับมอบหมายงานใหม่", labelEn: "New Assignment" },
                   { key: "reassignmentNotify" as const, icon: ArrowRightLeft, labelTh: "โอนงาน/รับโอนงาน", labelEn: "Task Reassignment" },
                   { key: "escalationNotify" as const, icon: AlertTriangle, labelTh: "Escalation เร่งด่วน", labelEn: "Urgent Escalation" },
+                  { key: "documentUploadNotify" as const, icon: Upload, labelTh: "แจ้งเตือนเมื่อมีเอกสารอัปโหลดใหม่", labelEn: "New Document Upload Alerts" },
                 ].map(({ key, icon: Icon, labelTh, labelEn }) => (
                   <div key={key} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50">
                     <div className="flex items-center gap-2">

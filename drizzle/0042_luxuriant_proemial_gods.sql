@@ -1,0 +1,1 @@
+ALTER TABLE `notifications` MODIFY COLUMN `type` enum('status_change','sla_warning','permit_expiry','payment_due','system','document_request','document_uploaded') NOT NULL;
