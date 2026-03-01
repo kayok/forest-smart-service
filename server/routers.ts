@@ -111,6 +111,8 @@ import {
   createBulkKeyItem, getBulkKeyItemsByBatch, updateBulkKeyItem,
   createCaHealthCheck, getCaHealthChecks, getLatestCaHealthCheck, getCaHealthSummary,
   logStepDuration, getStepDurationsForApplication, getAverageStepDurations,
+  getCitizenDashboardStats, getCitizenRecentApplications, getCitizenPendingActions,
+  getOfficerDashboardStats, getOfficerRecentActivities, getOfficerTodayInspections,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -1200,6 +1202,29 @@ export const appRouter = router({
         return getServiceByProvinceFiltered(user.province, user.isCentralOfficer || user.role === "admin");
       }
       return getServiceByProvinceFiltered(null, true);
+    }),
+  }),
+
+  // ─── Home Dashboard (Authenticated) ───
+  homeDashboard: router({
+    citizenStats: protectedProcedure.query(async ({ ctx }) => {
+      return getCitizenDashboardStats(ctx.user.id);
+    }),
+    citizenRecentApps: protectedProcedure.query(async ({ ctx }) => {
+      return getCitizenRecentApplications(ctx.user.id, 5);
+    }),
+    citizenPendingActions: protectedProcedure.query(async ({ ctx }) => {
+      return getCitizenPendingActions(ctx.user.id);
+    }),
+    officerStats: protectedProcedure.query(async ({ ctx }) => {
+      const user = ctx.user as any;
+      return getOfficerDashboardStats(ctx.user.id, user.province, user.isCentralOfficer || user.role === "admin");
+    }),
+    officerRecentActivities: protectedProcedure.query(async ({ ctx }) => {
+      return getOfficerRecentActivities(ctx.user.id, 10);
+    }),
+    officerTodayInspections: protectedProcedure.query(async ({ ctx }) => {
+      return getOfficerTodayInspections(ctx.user.id);
     }),
   }),
 

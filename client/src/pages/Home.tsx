@@ -16,6 +16,8 @@ import {
 import { isOfficerRole } from "@shared/roles";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import CitizenDashboard from "@/components/CitizenDashboard";
+import OfficerDashboard from "@/components/OfficerDashboard";
 
 const RFD_EMBLEM = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG";
 
@@ -301,6 +303,24 @@ export default function Home() {
   // All services for the direct browse section
   const allServices = useMemo(() => Object.values(SERVICE_INFO), []);
 
+  // ─── Authenticated Dashboard ───
+  if (!loading && user) {
+    const isOfficer = isOfficerRole((user as any).role);
+    if (isOfficer) {
+      return (
+        <div className="min-h-screen bg-gradient-to-b from-green-50/80 to-white dark:from-gray-900 dark:to-gray-950">
+          <OfficerDashboard userName={user.name || (isTh ? "เจ้าหน้าที่" : "Officer")} userRole={(user as any).role || "officer"} />
+        </div>
+      );
+    }
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-green-50/80 to-white dark:from-gray-900 dark:to-gray-950">
+        <CitizenDashboard userName={user.name || (isTh ? "ผู้ใช้" : "User")} />
+      </div>
+    );
+  }
+
+  // ─── Guest Landing Page ───
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50/80 to-white dark:from-gray-900 dark:to-gray-950">
       {/* ─── Hero Banner with Carousel ─── */}

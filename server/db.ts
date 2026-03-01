@@ -5202,3 +5202,129 @@ export async function getAverageStepDurations(serviceType?: string) {
     avgDurationDays: Math.round((stats.totalMs / stats.count) / (1000 * 60 * 60 * 24) * 10) / 10,
   }));
 }
+
+
+// ─── Citizen Dashboard Home Helpers ───
+export async function getCitizenDashboardStats(userId: number) {
+  const db = await getDb(); if (!db) return { totalApplications: 0, pendingApplications: 0, activePermits: 0, pendingPayments: 0 };
+  const [totalResult] = await db.select({ count: count() }).from(applications).where(eq(applications.applicantId, userId));
+  const [pendingResult] = await db.select({ count: count() }).from(applications).where(
+    and(eq(applications.applicantId, userId), inArray(applications.status, ["submitted", "under_review", "pending_documents", "pending_verification", "pending_inspection", "additional_docs_required", "governor_review", "committee_review"]))
+  );
+  const [permitResult] = await db.select({ count: count() }).from(permits).where(and(eq(permits.holderId, userId), eq(permits.status, "active")));
+  // Pending payments: get user's applications that are in payment_pending status
+  const [paymentResult] = await db.select({ count: count() }).from(applications).where(
+    and(eq(applications.applicantId, userId), eq(applications.status, "payment_pending"))
+  );
+  return {
+    totalApplications: totalResult?.count || 0,
+    pendingApplications: pendingResult?.count || 0,
+    activePermits: permitResult?.count || 0,
+    pendingPayments: paymentResult?.count || 0,
+  };
+}
+
+export async function getCitizenRecentApplications(userId: number, limit = 5) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applications).where(eq(applications.applicantId, userId)).orderBy(desc(applications.updatedAt)).limit(limit);
+}
+
+export async function getCitizenPendingActions(userId: number) {
+  const db = await getDb(); if (!db) return { documentsNeeded: [], paymentsPending: [], upcomingInspections: [] };
+  // Applications needing additional documents
+  const documentsNeeded = await db.select({
+    id: applications.id,
+    applicationNumber: applications.applicationNumber,
+    serviceType: applications.serviceType,
+    status: applications.status,
+  }).from(applications).where(
+    and(eq(applications.applicantId, userId), eq(applications.status, "additional_docs_required"))
+  );
+  // Applications pending payment
+  const paymentsPending = await db.select({
+    id: applications.id,
+    applicationNumber: applications.applicationNumber,
+    serviceType: applications.serviceType,
+  }).from(applications).where(
+    and(eq(applications.applicantId, userId), eq(applications.status, "payment_pending"))
+  );
+  // Upcoming inspections for citizen
+  const upcomingInspections = await db.select({
+    id: siteInspections.id,
+    applicationNumber: siteInspections.applicationNumber,
+    scheduledDate: siteInspections.scheduledDate,
+    location: siteInspections.location,
+    status: siteInspections.status,
+    inspectorName: siteInspections.inspectorName,
+  }).from(siteInspections).where(
+    and(
+      eq(siteInspections.applicantId, userId),
+      inArray(siteInspections.status, ["scheduled", "confirmed"]),
+      gte(siteInspections.scheduledDate, new Date())
+    )
+  ).orderBy(asc(siteInspections.scheduledDate)).limit(5);
+  return { documentsNeeded, paymentsPending, upcomingInspections };
+}
+
+// ─── Officer Dashboard Home Helpers ───
+export async function getOfficerDashboardStats(userId: number, province?: string | null, isCentral?: boolean) {
+  const db = await getDb(); if (!db) return { pendingReview: 0, todayInspections: 0, slaNearing: 0, assignedToMe: 0 };
+  // Pending review applications
+  const pendingConditions = [inArray(applications.status, ["submitted", "under_review", "pending_verification", "pending_inspection"])];
+  if (province && !isCentral) pendingConditions.push(eq(applications.locationProvince, province));
+  const [pendingResult] = await db.select({ count: count() }).from(applications).where(and(...pendingConditions));
+  // Today's inspections for this officer
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const [todayResult] = await db.select({ count: count() }).from(siteInspections).where(
+    and(
+      eq(siteInspections.inspectorId, userId),
+      gte(siteInspections.scheduledDate, today),
+      lt(siteInspections.scheduledDate, tomorrow),
+      inArray(siteInspections.status, ["scheduled", "confirmed", "in_progress"])
+    )
+  );
+  // SLA nearing deadline (within 3 days)
+  const slaDeadline = new Date();
+  slaDeadline.setDate(slaDeadline.getDate() + 3);
+  const slaConditions = [
+    isNotNull(applications.slaDeadline),
+    lte(applications.slaDeadline, slaDeadline),
+    gte(applications.slaDeadline, new Date()),
+    notInArray(applications.status, ["permit_issued", "rejected", "cancelled", "expired"]),
+  ];
+  if (province && !isCentral) slaConditions.push(eq(applications.locationProvince, province));
+  const [slaResult] = await db.select({ count: count() }).from(applications).where(and(...slaConditions));
+  // Assigned to me
+  const [assignedResult] = await db.select({ count: count() }).from(applications).where(
+    and(eq(applications.currentOfficerId, userId), notInArray(applications.status, ["permit_issued", "rejected", "cancelled", "expired"]))
+  );
+  return {
+    pendingReview: pendingResult?.count || 0,
+    todayInspections: todayResult?.count || 0,
+    slaNearing: slaResult?.count || 0,
+    assignedToMe: assignedResult?.count || 0,
+  };
+}
+
+export async function getOfficerRecentActivities(userId: number, limit = 10) {
+  const db = await getDb(); if (!db) return [];
+  return db.select().from(applicationWorkflow).where(eq(applicationWorkflow.actionBy, userId)).orderBy(desc(applicationWorkflow.createdAt)).limit(limit);
+}
+
+export async function getOfficerTodayInspections(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return db.select().from(siteInspections).where(
+    and(
+      eq(siteInspections.inspectorId, userId),
+      gte(siteInspections.scheduledDate, today),
+      lt(siteInspections.scheduledDate, tomorrow)
+    )
+  ).orderBy(asc(siteInspections.scheduledDate));
+}

@@ -2527,3 +2527,16 @@
 - [x] 2. PDF Report for inspection results (auto-generate PDF with Thai Sarabun font, photos, signature, GPS coordinates, color-coded result badge)
 - [x] 3. Write vitest tests for both features (120 tests passed)
 - [x] 4. Save checkpoint and sync to GitHub
+
+## Phase 225: Authenticated Dashboard Home
+- [x] 1. Backend: Create dashboard data endpoints (citizen stats, officer stats, recent activities, pending tasks)
+- [x] 2. Citizen Dashboard: Quick stats cards (คำขอทั้งหมด, รอดำเนินการ, ใบอนุญาต, การชำระเงิน)
+- [x] 3. Citizen Dashboard: Recent applications list with status badges
+- [x] 4. Citizen Dashboard: Pending actions (เอกสารที่ต้องส่ง, การชำระเงิน, นัดตรวจ)
+- [x] 5. Citizen Dashboard: Quick action buttons (ยื่นคำขอใหม่, ติดตามสถานะ, ใบอนุญาต)
+- [x] 6. Officer Dashboard: Workload summary cards (คำขอรอพิจารณา, ตรวจสอบวันนี้, SLA ใกล้ครบ)
+- [x] 7. Officer Dashboard: Recent activities timeline
+- [x] 8. Officer Dashboard: Quick action buttons (พิจารณาคำขอ, ตรวจสอบเอกสาร, ปฏิทินตรวจ)
+- [x] 9. Integrate into Home.tsx: show dashboard for logged-in users, landing page for guests
+- [x] 10. Write vitest tests for dashboard endpoints and components (71 tests passed)
+- [x] 11. Save checkpoint and sync to GitHub
