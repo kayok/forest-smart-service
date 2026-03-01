@@ -33,7 +33,6 @@ const routeLabels: Record<string, { th: string; en: string }> = {
   "/terms-of-service": { th: "ข้อกำหนดการใช้งาน", en: "Terms of Service" },
   // Officer routes
   "/officer": { th: "รอพิจารณา", en: "Pending Review" },
-  "/officer/applications": { th: "คำขอ", en: "Applications" },
   "/dashboard": { th: "แดชบอร์ด", en: "Dashboard" },
   "/permits": { th: "ใบอนุญาต", en: "Permits" },
   "/permits/renewal": { th: "ต่ออายุ", en: "Renewal" },

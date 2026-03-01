@@ -65,7 +65,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
       icon: FileText,
       color: "text-blue-600 dark:text-blue-400",
       bg: "bg-blue-50 dark:bg-blue-900/20",
-      link: "/my-applications",
+      link: "/applications",
     },
     {
       label: isTh ? "รอดำเนินการ" : "Pending",
@@ -73,7 +73,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
       icon: Hourglass,
       color: "text-amber-600 dark:text-amber-400",
       bg: "bg-amber-50 dark:bg-amber-900/20",
-      link: "/my-applications",
+      link: "/applications",
     },
     {
       label: isTh ? "ใบอนุญาตที่ใช้งาน" : "Active Permits",
@@ -81,7 +81,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
       icon: Shield,
       color: "text-emerald-600 dark:text-emerald-400",
       bg: "bg-emerald-50 dark:bg-emerald-900/20",
-      link: "/my-permits",
+      link: "/digital-license",
     },
     {
       label: isTh ? "รอชำระเงิน" : "Pending Payments",
@@ -89,7 +89,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
       icon: CreditCard,
       color: "text-rose-600 dark:text-rose-400",
       bg: "bg-rose-50 dark:bg-rose-900/20",
-      link: "/my-payments",
+      link: "/payments",
     },
   ];
 
@@ -208,7 +208,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
                   {pendingActions?.upcomingInspections.map((item) => (
                     <button
                       key={`insp-${item.id}`}
-                      onClick={() => setLocation(`/my-applications`)}
+                      onClick={() => setLocation(`/applications`)}
                       className="w-full text-left p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200 dark:border-indigo-800/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/20 transition-colors"
                     >
                       <div className="flex items-center gap-2">
@@ -243,7 +243,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setLocation("/my-applications")}
+                  onClick={() => setLocation("/applications")}
                   className="text-xs text-emerald-600 hover:text-emerald-700"
                 >
                   {isTh ? "ดูทั้งหมด" : "View All"}
@@ -332,7 +332,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
           </Button>
           <Button
             variant="outline"
-            onClick={() => setLocation("/my-applications")}
+            onClick={() => setLocation("/applications")}
             className="h-auto py-4 flex flex-col items-center gap-2 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900/20"
           >
             <Eye className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -342,7 +342,7 @@ export default function CitizenDashboard({ userName }: { userName: string }) {
           </Button>
           <Button
             variant="outline"
-            onClick={() => setLocation("/my-permits")}
+            onClick={() => setLocation("/digital-license")}
             className="h-auto py-4 flex flex-col items-center gap-2 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-900/20"
           >
             <Shield className="w-5 h-5 text-purple-600 dark:text-purple-400" />

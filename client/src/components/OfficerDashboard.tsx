@@ -44,7 +44,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
       icon: FileText,
       color: "text-blue-600 dark:text-blue-400",
       bg: "bg-blue-50 dark:bg-blue-900/20",
-      link: "/officer/applications",
+      link: "/officer",
     },
     {
       label: isTh ? "มอบหมายให้ฉัน" : "Assigned to Me",
@@ -52,7 +52,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
       icon: Briefcase,
       color: "text-purple-600 dark:text-purple-400",
       bg: "bg-purple-50 dark:bg-purple-900/20",
-      link: "/officer/applications",
+      link: "/officer",
     },
     {
       label: isTh ? "ตรวจพื้นที่วันนี้" : "Today's Inspections",
@@ -60,7 +60,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
       icon: MapPin,
       color: "text-emerald-600 dark:text-emerald-400",
       bg: "bg-emerald-50 dark:bg-emerald-900/20",
-      link: "/officer/inspections",
+      link: "/inspections",
     },
     {
       label: isTh ? "SLA ใกล้ครบกำหนด" : "SLA Nearing Deadline",
@@ -68,7 +68,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
       icon: AlertTriangle,
       color: stats?.slaNearing && stats.slaNearing > 0 ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-gray-500",
       bg: stats?.slaNearing && stats.slaNearing > 0 ? "bg-red-50 dark:bg-red-900/20" : "bg-gray-50 dark:bg-gray-800",
-      link: "/officer/applications",
+      link: "/officer/sla-monitor",
     },
   ];
 
@@ -160,7 +160,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
                     return (
                       <button
                         key={insp.id}
-                        onClick={() => setLocation("/officer/inspections")}
+                        onClick={() => setLocation("/inspections")}
                         className="w-full text-left p-3 rounded-lg border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -259,7 +259,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Button
             variant="outline"
-            onClick={() => setLocation("/officer/applications")}
+            onClick={() => setLocation("/officer")}
             className="h-auto py-4 flex flex-col items-center gap-2 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900/20"
           >
             <ClipboardCheck className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -269,7 +269,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
           </Button>
           <Button
             variant="outline"
-            onClick={() => setLocation("/officer/document-verification")}
+            onClick={() => setLocation("/officer/batch-verify")}
             className="h-auto py-4 flex flex-col items-center gap-2 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-900/20"
           >
             <Shield className="w-5 h-5 text-purple-600 dark:text-purple-400" />
@@ -279,7 +279,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
           </Button>
           <Button
             variant="outline"
-            onClick={() => setLocation("/officer/inspections")}
+            onClick={() => setLocation("/inspections")}
             className="h-auto py-4 flex flex-col items-center gap-2 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
           >
             <MapPin className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -289,7 +289,7 @@ export default function OfficerDashboard({ userName, userRole }: { userName: str
           </Button>
           <Button
             variant="outline"
-            onClick={() => setLocation("/officer/reports")}
+            onClick={() => setLocation("/reports")}
             className="h-auto py-4 flex flex-col items-center gap-2 border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-900/20"
           >
             <BarChart3 className="w-5 h-5 text-amber-600 dark:text-amber-400" />

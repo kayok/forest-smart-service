@@ -18,6 +18,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import CitizenDashboard from "@/components/CitizenDashboard";
 import OfficerDashboard from "@/components/OfficerDashboard";
+import DashboardLayout from "@/components/DashboardLayout";
+import CitizenLayout from "@/components/CitizenLayout";
 
 const RFD_EMBLEM = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032538820/NNwaEiSxPEOKskHi.PNG";
 
@@ -308,15 +310,15 @@ export default function Home() {
     const isOfficer = isOfficerRole((user as any).role);
     if (isOfficer) {
       return (
-        <div className="min-h-screen bg-gradient-to-b from-green-50/80 to-white dark:from-gray-900 dark:to-gray-950">
+        <DashboardLayout>
           <OfficerDashboard userName={user.name || (isTh ? "เจ้าหน้าที่" : "Officer")} userRole={(user as any).role || "officer"} />
-        </div>
+        </DashboardLayout>
       );
     }
     return (
-      <div className="min-h-screen bg-gradient-to-b from-green-50/80 to-white dark:from-gray-900 dark:to-gray-950">
+      <CitizenLayout>
         <CitizenDashboard userName={user.name || (isTh ? "ผู้ใช้" : "User")} />
-      </div>
+      </CitizenLayout>
     );
   }
 

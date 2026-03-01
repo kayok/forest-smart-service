@@ -2540,3 +2540,10 @@
 - [x] 9. Integrate into Home.tsx: show dashboard for logged-in users, landing page for guests
 - [x] 10. Write vitest tests for dashboard endpoints and components (71 tests passed)
 - [x] 11. Save checkpoint and sync to GitHub
+
+## Phase 226: Fix Home Sidebar + Broken Links
+- [x] 1. Fix Home page: Officer Dashboard wrapped in DashboardLayout with sidebar
+- [x] 2. Fix /officer/applications → redirected to /officer (pending review)
+- [x] 3. Audit all routes and fix 6 broken links (my-applications, my-permits, officer/applications, officer/document-verification, officer/inspections, officer/reports)
+- [x] 4. Write tests for route fixes (54 tests passed)
+- [x] 5. Save checkpoint and sync to GitHub
