@@ -4236,6 +4236,166 @@ export const appRouter = router({
 
       return { url, fileName: `${app.applicationNumber}-report.pdf` };
     }),
+
+    // Bulk sign multiple documents at once (for executives)
+    bulkSign: protectedProcedure.input(z.object({
+      applicationIds: z.array(z.number()).min(1).max(50),
+      documentType: z.enum(["verification_report", "inspection_report", "permit_certificate"]).default("permit_certificate"),
+      signerName: z.string(),
+      signerPosition: z.string().optional(),
+      signatureImageDataUrl: z.string().optional(),
+      baseUrl: z.string(),
+      useDigitalKey: z.boolean().default(false),
+      signingKeyId: z.number().optional(),
+      passphrase: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const user = ctx.user as any;
+      if (!isOfficerRole(user.role) && !isAdminRole(user.role)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only officers can sign documents" });
+      }
+
+      // Validate signing key once for all documents
+      let privateKeyPem: string | undefined;
+      let signingKeyFingerprint: string | undefined;
+      let complianceLevel = "type1_section9";
+      let certificateSerial: string | undefined;
+
+      if (input.useDigitalKey && input.signingKeyId) {
+        const signingKey = await getSigningKeyById(input.signingKeyId);
+        if (!signingKey || signingKey.userId !== ctx.user.id) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Invalid signing key" });
+        }
+        if (signingKey.status !== "active") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Signing key is not active" });
+        }
+
+        try {
+          const crypto = await import("crypto");
+          privateKeyPem = signingKey.encryptedPrivateKey;
+          if (input.passphrase) {
+            try {
+              const decipher = crypto.createDecipheriv(
+                "aes-256-cbc",
+                crypto.scryptSync(input.passphrase, "salt", 32),
+                Buffer.alloc(16, 0)
+              );
+              privateKeyPem = decipher.update(signingKey.encryptedPrivateKey, "base64", "utf8") + decipher.final("utf8");
+            } catch {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid passphrase" });
+            }
+          }
+          signingKeyFingerprint = signingKey.fingerprint;
+          certificateSerial = signingKey.certificateSerial || undefined;
+
+          if (signingKey.caConfigId) {
+            const ca = await getCaConfigurationById(signingKey.caConfigId);
+            if (ca) complianceLevel = ca.complianceLevel || "type2_section26";
+          } else {
+            complianceLevel = "type2_section26";
+          }
+        } catch (e: any) {
+          if (e.code) throw e;
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `Key validation failed: ${e.message}` });
+        }
+      }
+
+      // Upload signature image once
+      let signatureImageUrl: string | undefined;
+      if (input.signatureImageDataUrl) {
+        try {
+          const base64Data = input.signatureImageDataUrl.replace(/^data:image\/\w+;base64,/, "");
+          const buffer = Buffer.from(base64Data, "base64");
+          const fileKey = `signatures/bulk-${ctx.user.id}-${Date.now()}.png`;
+          const { url } = await storagePut(fileKey, buffer, "image/png");
+          signatureImageUrl = url;
+        } catch (e) {
+          console.warn("Failed to upload signature image:", e);
+        }
+      }
+
+      const results: { applicationId: number; success: boolean; verificationCode?: string; error?: string }[] = [];
+
+      for (const appId of input.applicationIds) {
+        try {
+          // Check if already signed
+          const existing = await getDocumentSignatureByApplication(appId, input.documentType);
+          if (existing) {
+            results.push({ applicationId: appId, success: false, error: "Already signed" });
+            continue;
+          }
+
+          const app = await getApplicationById(appId);
+          if (!app) {
+            results.push({ applicationId: appId, success: false, error: "Application not found" });
+            continue;
+          }
+
+          const verificationCode = generateVerificationCode();
+          const signatureHash = generateSignatureHash({
+            permitNumber: app.applicationNumber,
+            holderName: app.applicantName || "Unknown",
+            serviceType: app.serviceType,
+            issuedDate: new Date(),
+            applicationNumber: app.applicationNumber,
+          });
+
+          // Crypto sign if using digital key
+          let cryptoSignature: string | undefined;
+          if (input.useDigitalKey && privateKeyPem) {
+            const { signDocumentHash } = await import("./caProviderIntegration");
+            const signResult = signDocumentHash(signatureHash, privateKeyPem);
+            cryptoSignature = signResult.signature;
+          }
+
+          // Generate QR code
+          const verifyUrl = `${input.baseUrl}/verify-document/${verificationCode}`;
+          const qrCodeDataUrl = await QRCode.toDataURL(verifyUrl, {
+            width: 200, margin: 2,
+            color: { dark: "#1a5632", light: "#ffffff" },
+          });
+
+          const documentSummary = JSON.stringify({
+            applicationNumber: app.applicationNumber,
+            serviceType: app.serviceType,
+            applicantName: app.applicantName,
+            bulkSigned: true,
+            ...(cryptoSignature ? { cryptoSigned: true, complianceLevel, signingKeyFingerprint, certificateSerial } : {}),
+          });
+
+          await createDocumentSignature({
+            applicationId: appId,
+            documentType: input.documentType,
+            signatureHash,
+            verificationCode,
+            signedById: ctx.user.id,
+            signedByName: input.signerName,
+            signedByPosition: input.signerPosition || undefined,
+            signedByRole: user.role,
+            signatureImageUrl,
+            qrCodeDataUrl,
+            documentSummary,
+          });
+
+          results.push({ applicationId: appId, success: true, verificationCode });
+        } catch (e: any) {
+          results.push({ applicationId: appId, success: false, error: e.message || "Unknown error" });
+        }
+      }
+
+      // Audit log for bulk signing
+      const successCount = results.filter(r => r.success).length;
+      const failCount = results.filter(r => !r.success).length;
+      await createAuditLog({
+        userId: ctx.user.id,
+        userName: ctx.user.name || undefined,
+        action: "bulk_sign_documents",
+        resource: "document_signature",
+        resourceId: "bulk",
+        details: { documentType: input.documentType, total: input.applicationIds.length, success: successCount, failed: failCount, useDigitalKey: input.useDigitalKey },
+      });
+
+      return { total: input.applicationIds.length, success: successCount, failed: failCount, results };
+    }),
   }),
 
   // =============================================
@@ -5765,6 +5925,28 @@ export const appRouter = router({
       const { validateCertificateChain } = await import("./caProviderIntegration");
       return validateCertificateChain(input.certChain, input.rootCert);
     }),
+    // Re-seed default CA providers
+    seedDefaults: adminProcedure.mutation(async ({ ctx }) => {
+      const existing = await getAllCaConfigurations();
+      const defaults = [
+        { name: "Thai Digital ID (TDID)", providerType: "thai_digital_id" as const, endpoint: "https://api.thaidigitalid.com/v1", complianceLevel: "type3_section26_28" as const, keyAlgorithm: "RSA-2048" as const, hashAlgorithm: "SHA-256" as const, description: "Government-certified CA for Type 3 electronic signatures", descriptionTh: "CA ที่ได้รับการรับรองจากภาครัฐ สำหรับลายเซ็นอิเล็กทรอนิกส์ประเภท 3" },
+        { name: "INET CA (Internet Thailand)", providerType: "inet_ca" as const, endpoint: "https://ca.inet.co.th/api/v2", complianceLevel: "type3_section26_28" as const, keyAlgorithm: "RSA-2048" as const, hashAlgorithm: "SHA-256" as const, description: "Licensed CA for electronic signatures", descriptionTh: "ผู้ให้บริการออกใบรับรองอิเล็กทรอนิกส์ที่ได้รับอนุญาต" },
+        { name: "National Root CA (NRCA)", providerType: "nrca" as const, endpoint: "https://nrca.go.th/api/v1", complianceLevel: "type3_section26_28" as const, keyAlgorithm: "RSA-4096" as const, hashAlgorithm: "SHA-384" as const, description: "Root CA operated by ETDA", descriptionTh: "Root CA โดย สพธอ." },
+        { name: "NT CA (National Telecom)", providerType: "custom_ca" as const, endpoint: "https://ca.ntplc.co.th/api", complianceLevel: "type3_section26_28" as const, keyAlgorithm: "RSA-2048" as const, hashAlgorithm: "SHA-256" as const, description: "CA for government and enterprise", descriptionTh: "CA สำหรับภาครัฐและองค์กร" },
+        { name: "Turnkey CA (BMSP)", providerType: "custom_ca" as const, endpoint: "https://ca.bmsp.go.th/api", complianceLevel: "type3_section26_28" as const, keyAlgorithm: "RSA-2048" as const, hashAlgorithm: "SHA-256" as const, description: "CA for parliamentary operations", descriptionTh: "CA สำหรับงานรัฐสภา" },
+        { name: "Internal Self-Signed (กรมป่าไม้)", providerType: "self_signed" as const, complianceLevel: "type2_section26" as const, keyAlgorithm: "RSA-2048" as const, hashAlgorithm: "SHA-256" as const, description: "Internal PKI for document signing", descriptionTh: "PKI ภายในกรมป่าไม้" },
+      ];
+      let seeded = 0;
+      for (const d of defaults) {
+        const exists = existing.find((e: any) => e.name === d.name);
+        if (!exists) {
+          await createCaConfiguration({ ...d, isActive: d.providerType === "self_signed", isPrimary: d.providerType === "self_signed", createdBy: ctx.user.id } as any);
+          seeded++;
+        }
+      }
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "seed_ca_defaults", resource: "ca_configuration", details: { seeded, total: defaults.length } });
+      return { success: true, seeded, skipped: defaults.length - seeded };
+    }),
   }),
   // ─── Signing Keys (Officer) ───
   signingKeys: router({
@@ -6009,41 +6191,21 @@ export const appRouter = router({
       return { success: true };
     }),
     runCheck: adminProcedure.mutation(async ({ ctx }) => {
-      // Check for expired certificates and mark them
-      const expired = await getExpiredCertificates();
-      let markedCount = 0;
-      for (const key of expired) {
-        await markCertificateExpired(key.id);
-        markedCount++;
-        // Notify the key owner
-        await createNotification({
-          userId: key.userId,
-          type: "system",
-          titleTh: "ใบรับรองดิจิทัลหมดอายุ",
-          titleEn: "Digital Certificate Expired",
-          messageTh: `ใบรับรอง "${key.keyAlias}" หมดอายุแล้ว กรุณาขอใบรับรองใหม่`,
-          messageEn: `Certificate "${key.keyAlias}" has expired. Please request a new certificate.`,
-        });
-      }
-      // Check for expiring certificates (30 days)
-      const expiring = await getExpiringCertificates(30);
-      let notifiedCount = 0;
-      for (const key of expiring) {
-        if (key.status === "active" && key.certificateExpiry) {
-          const daysLeft = Math.ceil((key.certificateExpiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-          await createNotification({
-            userId: key.userId,
-            type: "system",
-            titleTh: "ใบรับรองดิจิทัลใกล้หมดอายุ",
-            titleEn: "Digital Certificate Expiring Soon",
-            messageTh: `ใบรับรอง "${key.keyAlias}" จะหมดอายุใน ${daysLeft} วัน`,
-            messageEn: `Certificate "${key.keyAlias}" will expire in ${daysLeft} days.`,
-          });
-          notifiedCount++;
-        }
-      }
-      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "run_certificate_renewal_check", resource: "system", resourceId: "0", details: { markedExpired: markedCount, notifiedExpiring: notifiedCount } });
-      return { markedExpired: markedCount, notifiedExpiring: notifiedCount };
+      // Use the scheduler module for comprehensive check
+      const { runCertificateRenewalCheck } = await import("./certificateRenewalScheduler");
+      const result = await runCertificateRenewalCheck();
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "run_certificate_renewal_check", resource: "system", resourceId: "0", details: { expiringCount: result.expiringCount, expiredCount: result.expiredCount, notificationsSent: result.notificationsSent } });
+      return result;
+    }),
+    schedulerStatus: adminProcedure.query(async () => {
+      const { getLastCheckResult } = await import("./certificateRenewalScheduler");
+      const lastResult = getLastCheckResult();
+      return {
+        isRunning: true,
+        intervalHours: 24,
+        lastCheck: lastResult,
+        nextCheckEstimate: lastResult ? new Date(lastResult.checkedAt.getTime() + 24 * 60 * 60 * 1000).toISOString() : null,
+      };
     }),
   }),
   // ─── Audit Trail ───

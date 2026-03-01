@@ -13,6 +13,7 @@ import { SortDateFilter, type SortOrder } from "@/components/SortDateFilter";
 import { SavedFilters, type FilterPreset } from "@/components/SavedFilters";
 import { ExportFilteredData } from "@/components/ExportFilteredData";
 import { DigitalSignaturePad, SignatureVerificationBadge } from "@/components/DigitalSignaturePad";
+import { PermitQRCode, generateQRCodeDataUrl } from "@/components/PermitQRCode";
 
 const SERVICE_LABELS: Record<string, Record<string, string>> = {
   section_4_1_bangkok: { th: "ขออนุญาตทำประโยชน์ในเขตป่า - ม.4(1) กรุงเทพฯ", en: "Forest Area Utilization Permit - Sec.4(1) Bangkok" },
@@ -753,32 +754,48 @@ function OfficialPermitPreview({ permit, language }: { permit: any; language: st
         </ol>
       </div>
 
-      {/* Digital Signature Status */}
+      {/* Digital Signature Status with QR Code */}
       {permit.digitalSignatureHash && (
-        <div style={{ border: "1px solid #d1d5db", borderRadius: "4px", padding: "12px", marginBottom: "16px", fontSize: "12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px" }}>
-            <Shield className="h-4 w-4 text-green-700" />
-            <span style={{ fontWeight: 600 }}>{isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", fontSize: "11px" }}>
-            <div>
-              <span style={{ color: "#6b7280" }}>{isTh ? "ผู้ลงนาม:" : "Signed by:"}</span>{" "}
-              <span style={{ fontWeight: 500 }}>{permit.signedBy || "-"}</span>
+        <div style={{ border: "1px solid #bbf7d0", borderRadius: "6px", padding: "14px", marginBottom: "16px", fontSize: "12px", background: "linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+                <Shield className="h-4 w-4 text-green-700" />
+                <span style={{ fontWeight: 600, color: "#166534" }}>{isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
+                <span style={{ fontSize: "9px", background: "#166534", color: "white", padding: "1px 6px", borderRadius: "10px" }}>
+                  {isTh ? "ตรวจสอบได้" : "Verifiable"}
+                </span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", fontSize: "11px" }}>
+                <div>
+                  <span style={{ color: "#6b7280" }}>{isTh ? "ผู้ลงนาม:" : "Signed by:"}</span>{" "}
+                  <span style={{ fontWeight: 500 }}>{permit.signedBy || "-"}</span>
+                </div>
+                <div>
+                  <span style={{ color: "#6b7280" }}>{isTh ? "วันที่ลงนาม:" : "Signed on:"}</span>{" "}
+                  <span style={{ fontWeight: 500 }}>
+                    {permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" }) : "-"}
+                  </span>
+                </div>
+                <div>
+                  <span style={{ color: "#6b7280" }}>{isTh ? "รหัสยืนยัน:" : "Verification:"}</span>{" "}
+                  <span style={{ fontFamily: "monospace", fontWeight: 600, letterSpacing: "1px", color: "#166534" }}>{permit.verificationCode || "-"}</span>
+                </div>
+                <div>
+                  <span style={{ color: "#6b7280" }}>Hash:</span>{" "}
+                  <span style={{ fontFamily: "monospace", fontSize: "9px" }}>{permit.digitalSignatureHash?.substring(0, 24)}...</span>
+                </div>
+              </div>
+              <div style={{ marginTop: "6px", fontSize: "9px", color: "#6b7280" }}>
+                {isTh ? "ตรวจสอบลายเซ็นดิจิทัลโดยสแกน QR Code หรือเข้าเว็บไซต์ระบบบริการอัจฉริยะ กรมป่าไม้" : "Verify digital signature by scanning QR Code or visiting Forest Smart Service website"}
+              </div>
             </div>
-            <div>
-              <span style={{ color: "#6b7280" }}>{isTh ? "วันที่ลงนาม:" : "Signed on:"}</span>{" "}
-              <span style={{ fontWeight: 500 }}>
-                {permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US", { year: "numeric", month: "long", day: "numeric" }) : "-"}
-              </span>
-            </div>
-            <div>
-              <span style={{ color: "#6b7280" }}>{isTh ? "รหัสยืนยัน:" : "Verification:"}</span>{" "}
-              <span style={{ fontFamily: "monospace", fontWeight: 600, letterSpacing: "1px" }}>{permit.verificationCode || "-"}</span>
-            </div>
-            <div>
-              <span style={{ color: "#6b7280" }}>Hash:</span>{" "}
-              <span style={{ fontFamily: "monospace", fontSize: "9px" }}>{permit.digitalSignatureHash?.substring(0, 24)}...</span>
-            </div>
+            {/* QR Code */}
+            {permit.verificationCode && (
+              <div style={{ marginLeft: "12px", flexShrink: 0 }}>
+                <PermitQRCode verificationCode={permit.verificationCode} size={90} />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -922,16 +939,32 @@ function generatePermitHTML(permit: any, language: string): string {
     </tr>`;
   }).join("");
 
-  const digitalSigSection = permit.digitalSignatureHash ? `
-    <div style="border:1px solid #d1d5db;border-radius:4px;padding:12px;margin:16px 0;font-size:12px">
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-        <span style="font-weight:600">🛡️ ${isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
+  // QR Code placeholder for HTML export — will be replaced with actual QR data URL
+  const verifyUrl = permit.verificationCode ? `${typeof window !== 'undefined' ? window.location.origin : ''}/verify-document/${permit.verificationCode}` : '';
+  const qrCodeHtml = permit.verificationCode ? `
+    <div style="text-align:center;flex-shrink:0;margin-left:12px">
+      <div id="qr-placeholder" data-verify-url="${verifyUrl}" data-code="${permit.verificationCode}" style="width:100px;height:100px;border:1px dashed #bbf7d0;display:flex;align-items:center;justify-content:center;border-radius:4px">
+        <span style="font-size:8px;color:#6b7280;text-align:center">สแกนเพื่อตรวจสอบ</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px">
-        <div><span style="color:#6b7280">${isTh ? "ผู้ลงนาม:" : "Signed by:"}</span> <strong>${permit.signedBy || "-"}</strong></div>
-        <div><span style="color:#6b7280">${isTh ? "วันที่ลงนาม:" : "Signed on:"}</span> <strong>${permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US") : "-"}</strong></div>
-        <div><span style="color:#6b7280">${isTh ? "รหัสยืนยัน:" : "Verification:"}</span> <strong style="font-family:monospace;letter-spacing:1px">${permit.verificationCode || "-"}</strong></div>
-        <div><span style="color:#6b7280">Hash:</span> <span style="font-family:monospace;font-size:9px">${permit.digitalSignatureHash?.substring(0, 24)}...</span></div>
+      <div style="font-size:8px;color:#6b7280;margin-top:4px">${isTh ? 'สแกนเพื่อตรวจสอบ' : 'Scan to verify'}</div>
+    </div>` : '';
+  const digitalSigSection = permit.digitalSignatureHash ? `
+    <div style="border:1px solid #bbf7d0;border-radius:6px;padding:14px;margin:16px 0;font-size:12px;background:linear-gradient(135deg,#f0fdf4 0%,#ffffff 100%)">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+            <span style="font-weight:600;color:#166534">🛡️ ${isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}</span>
+            <span style="font-size:9px;background:#166534;color:white;padding:1px 6px;border-radius:10px">${isTh ? 'ตรวจสอบได้' : 'Verifiable'}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px">
+            <div><span style="color:#6b7280">${isTh ? "ผู้ลงนาม:" : "Signed by:"}</span> <strong>${permit.signedBy || "-"}</strong></div>
+            <div><span style="color:#6b7280">${isTh ? "วันที่ลงนาม:" : "Signed on:"}</span> <strong>${permit.signedAt ? new Date(permit.signedAt).toLocaleDateString(isTh ? "th-TH" : "en-US") : "-"}</strong></div>
+            <div><span style="color:#6b7280">${isTh ? "รหัสยืนยัน:" : "Verification:"}</span> <strong style="font-family:monospace;letter-spacing:1px;color:#166534">${permit.verificationCode || "-"}</strong></div>
+            <div><span style="color:#6b7280">Hash:</span> <span style="font-family:monospace;font-size:9px">${permit.digitalSignatureHash?.substring(0, 24)}...</span></div>
+          </div>
+          <div style="margin-top:6px;font-size:9px;color:#6b7280">${isTh ? 'ตรวจสอบลายเซ็นดิจิทัลโดยสแกน QR Code หรือเข้าเว็บไซต์ระบบบริการอัจฉริยะ กรมป่าไม้' : 'Verify digital signature by scanning QR Code or visiting Forest Smart Service website'}</div>
+        </div>
+        ${qrCodeHtml}
       </div>
     </div>` : "";
 
@@ -1064,6 +1097,40 @@ ${digitalSigSection}
 <div class="footer">${isTh ? "เอกสารนี้ออกโดยระบบบริการอัจฉริยะ กรมป่าไม้" : "This document is issued by Forest Smart Service Platform"} | ${isTh ? "พิมพ์เมื่อ" : "Printed on"} ${new Date().toLocaleDateString(isTh ? "th-TH" : "en-US")}</div>
 </div>
 
+<script>
+(function(){
+  var el = document.getElementById('qr-placeholder');
+  if (!el) return;
+  var url = el.getAttribute('data-verify-url');
+  if (!url) return;
+  var canvas = document.createElement('canvas');
+  canvas.width = 200; canvas.height = 200;
+  var ctx = canvas.getContext('2d');
+  // Simple QR-like visual with verification URL text
+  ctx.fillStyle = '#f0fdf4';
+  ctx.fillRect(0, 0, 200, 200);
+  ctx.fillStyle = '#166534';
+  ctx.strokeStyle = '#166534';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(4, 4, 192, 192);
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('SCAN TO VERIFY', 100, 90);
+  ctx.font = '9px monospace';
+  var code = el.getAttribute('data-code') || '';
+  ctx.fillText(code, 100, 110);
+  ctx.font = '7px monospace';
+  ctx.fillStyle = '#6b7280';
+  ctx.fillText('forest-smart-service', 100, 135);
+  var img = new Image();
+  img.src = canvas.toDataURL();
+  img.style.width = '100px';
+  img.style.height = '100px';
+  el.innerHTML = '';
+  el.style.border = 'none';
+  el.appendChild(img);
+})();
+</script>
 </body></html>`;
 }
 

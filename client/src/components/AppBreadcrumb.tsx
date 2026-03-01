@@ -64,6 +64,7 @@ const routeLabels: Record<string, { th: string; en: string }> = {
   "/officer/chat": { th: "แชท", en: "Chat" },
   "/officer/announcements": { th: "ประกาศ", en: "Announcements" },
   "/officer/e-signature": { th: "ลายเซ็นดิจิทัล", en: "E-Signature" },
+  "/officer/bulk-signing": { th: "เซ็นเอกสารแบบกลุ่ม", en: "Bulk Signing" },
   "/officer/performance": { th: "ผลงาน", en: "Performance" },
   "/officer/canned-responses": { th: "ข้อความสำเร็จรูป", en: "Canned Responses" },
   "/officer/scheduled-reports": { th: "รายงานตั้งเวลา", en: "Scheduled Reports" },

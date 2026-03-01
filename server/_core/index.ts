@@ -72,6 +72,14 @@ async function startServer() {
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
   });
+
+  // Start certificate renewal scheduler (daily checks)
+  try {
+    const { startCertificateRenewalScheduler } = await import("../certificateRenewalScheduler");
+    startCertificateRenewalScheduler();
+  } catch (e) {
+    console.warn("[CertRenewal] Failed to start scheduler:", e);
+  }
 }
 
 startServer().catch(console.error);

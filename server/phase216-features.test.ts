@@ -140,7 +140,8 @@ describe("Phase 216: CA Integration Enhancement, Certificate Renewal, Document S
     });
 
     it("should send notifications for expiring certificates", () => {
-      expect(routers).toContain("Certificate Expiring Soon");
+      const scheduler = readFile("server/certificateRenewalScheduler.ts");
+      expect(scheduler).toContain("Certificate Expiring Soon");
     });
   });
 

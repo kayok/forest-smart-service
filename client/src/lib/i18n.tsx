@@ -35,6 +35,7 @@ const translations: TranslationMap = {
   "nav.verificationDashboard": { th: "แดชบอร์ดการตรวจสอบ", en: "Verification Dashboard" },
   "nav.permitTemplates": { th: "แม่แบบเงื่อนไขใบอนุญาต", en: "Permit Condition Templates" },
   "nav.eSignature": { th: "ลายเซ็นดิจิทัล", en: "E-Signature" },
+  "nav.bulkSigning": { th: "เซ็นเอกสารแบบกลุ่ม", en: "Bulk Signing" },
   "nav.caConfig": { th: "จัดการ CA / คีย์ลายเซ็น", en: "CA & Key Management" },
   "nav.emailTemplates": { th: "เทมเพลตอีเมล", en: "Email Templates" },
   "nav.settings": { th: "ตั้งค่าระบบ", en: "System Settings" },

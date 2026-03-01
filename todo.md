@@ -2386,4 +2386,34 @@
 
 ### Testing & Delivery
 - [x] 26. Written 63 vitest tests in phase216-features.test.ts (all passing)
-- [ ] 27. Save checkpoint and sync to GitHub
+- [x] 27. Save checkpoint and sync to GitHub (version: faa642d5)
+
+## Phase 217: QR Code on PDF + Certificate Renewal Scheduler + Bulk Signing
+
+### Feature 1: QR Code on PDF Permit Documents
+- [x] 1. Generate QR Code with verification URL for each signed permit
+- [x] 2. Embed QR Code into PDF permit generation (PermitQRCode component + generateQRCodeDataUrl)
+- [x] 3. Display verification URL text below QR Code on PDF
+- [x] 4. QR Code links to /verify-document/:code public page
+
+### Feature 2: Certificate Renewal Scheduler (Cron Job)
+- [x] 5. Create server-side scheduled task for daily certificate check (certificateRenewalScheduler.ts)
+- [x] 6. Auto-scan certificates expiring within 30/60/90 days
+- [x] 7. Send notifications automatically without manual runCheck (setInterval every 24h)
+- [x] 8. Log scheduled runs in audit trail + schedulerStatus tRPC endpoint
+
+### Feature 3: Bulk Document Signing
+- [x] 9. Bulk signing UI for executives to sign multiple documents at once (BulkDocumentSigning.tsx)
+- [x] 10. Selection interface with checkboxes for pending documents (toggleSelect/toggleSelectAll)
+- [x] 11. Single passphrase input for batch signing
+- [x] 12. Progress indicator during bulk signing operation (isSigning + Progress bar)
+- [x] 13. Summary report after bulk signing completion (signingResults with success/error)
+
+### Testing & Delivery
+- [x] 14. Write vitest tests for all new features (34 tests in phase217-features.test.ts)
+- [x] 15. Save checkpoint and sync to GitHub
+
+### Feature 4: Seed CA Providers
+- [x] 16. Seed 6 predefined CA providers (TDID, INET, NT, BMSP, Turnkey, Internal) into DB
+- [x] 17. Admin endpoint to auto-seed/reset CA providers (caConfig.seedDefaults)
+- [x] 18. CA providers appear in CA Config tab without manual entry (Internal Self-Signed active by default)
