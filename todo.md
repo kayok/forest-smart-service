@@ -2559,3 +2559,10 @@
 - [x] 8. UI: 3-tab layout (Profile / Activity / Notifications) with LINE Notify, Push, email settings
 - [x] 9. Write vitest tests (75 tests passed)
 - [x] 10. Save checkpoint and sync to GitHub
+
+## Phase 228: Fix Verify All Button Count
+- [x] 1. Fix "ตรวจผ่านทั้งหมด" button count to only count items with uploaded documents (removed legal_checks auto-pass from hasUploadedDoc, added separate canVerifyItem for individual verify)
+- [x] 2. Fix batch verify to only change status for items with uploaded documents
+- [x] 3. Individual verify still works for legal_checks (via canVerifyItem)
+- [x] 4. Write tests (15 tests passed)
+- [x] 5. Save checkpoint and sync to GitHub

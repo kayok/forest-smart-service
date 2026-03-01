@@ -236,10 +236,8 @@ export function VerificationChecklist({
     maintenance_plan: ["supplementary"],
   };
 
-  // Check if a checklist item has a corresponding uploaded document
+  // Check if a checklist item has a corresponding uploaded document (strict check)
   const hasUploadedDoc = useCallback((checkItemKey: string, category: string) => {
-    // Legal checks are not document-based, always allow verification
-    if (category === "legal_checks") return true;
     // Check direct match first
     if (uploadedDocTypes.has(checkItemKey)) return true;
     // Check mapped document types
@@ -254,6 +252,12 @@ export function VerificationChecklist({
     }
     return false;
   }, [uploadedDocTypes]);
+
+  // Check if a checklist item can be individually verified (legal_checks can always be verified one-by-one)
+  const canVerifyItem = useCallback((checkItemKey: string, category: string) => {
+    if (category === "legal_checks") return true;
+    return hasUploadedDoc(checkItemKey, category);
+  }, [hasUploadedDoc]);
 
   // Comment mutations
   const addCommentMutation = trpc.documentComment.add.useMutation({
@@ -1083,7 +1087,7 @@ export function VerificationChecklist({
                           ) : (
                           <>
                           {!isVerified && !isActive && (() => {
-                            const docAvailable = hasUploadedDoc(item.checkItemKey, item.category);
+                            const docAvailable = canVerifyItem(item.checkItemKey, item.category);
                             return docAvailable ? (
                               <Button
                                 size="sm"
