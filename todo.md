@@ -2500,3 +2500,11 @@
 - [ ] 17. Save checkpoint and sync to GitHub
 
 - [x] 18. Move field inspection panel above workflow progress in ApplicationDetail
+
+## Phase 221: Field Inspection Enhancements
+- [x] 1. Quick schedule inspection button in WorkflowProgress at pending_inspection step
+- [x] 2. Push notification reminder 1 day before scheduled inspection date
+- [x] 3. Google Maps pin in FieldInspectionPanel showing inspection location
+- [x] 4. Write vitest tests for all 3 new features
+- [x] 5. Save checkpoint and sync to GitHub
+- [x] 6. Fix document preview dialog scrolling to top-left when expanded to fullscreen

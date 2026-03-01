@@ -80,6 +80,14 @@ async function startServer() {
   } catch (e) {
     console.warn("[CertRenewal] Failed to start scheduler:", e);
   }
+
+  // Start inspection reminder scheduler (every 6 hours)
+  try {
+    const { startInspectionReminderScheduler } = await import("../inspectionReminderScheduler");
+    startInspectionReminderScheduler();
+  } catch (e) {
+    console.warn("[InspectionReminder] Failed to start scheduler:", e);
+  }
 }
 
 startServer().catch(console.error);

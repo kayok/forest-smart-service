@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
@@ -12,7 +14,7 @@ import {
   CreditCard, ArrowRight, Loader2, Shield, ChevronDown, ChevronUp,
   CircleDot, Circle, Ban, RotateCcw, RefreshCw, Clock, Timer, AlertCircle,
   Building2, TreePine, Fingerprint, MapPin, Scale, Eye, PlayCircle,
-  ShieldCheck, ExternalLink, Pause, ArrowRightLeft,
+  ShieldCheck, ExternalLink, Pause, ArrowRightLeft, Calendar, Plus,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ServiceType } from "../../../shared/services";
@@ -491,6 +493,21 @@ export function WorkflowProgress({
     { enabled: applicationId > 0 }
   );
 
+  // Inspection queries for quick schedule
+  const { data: inspections, refetch: refetchInspections } = trpc.inspection.byApplication.useQuery(
+    { applicationId },
+    { enabled: applicationId > 0 }
+  );
+  const scheduleInspectionMut = trpc.inspection.create.useMutation({
+    onSuccess: () => {
+      refetchInspections();
+      setQuickScheduleDialog(false);
+      setQuickScheduleForm({ inspectorName: "", scheduledDate: "", scheduledTime: "09:00", location: "" });
+      toast.success(isTh ? "นัดหมายตรวจสอบพื้นที่สำเร็จ" : "Field inspection scheduled");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
   // Step duration analytics
   const { data: stepDurations } = trpc.stepDuration.getForApplication.useQuery(
     { applicationId },
@@ -542,6 +559,13 @@ export function WorkflowProgress({
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [waiveDialog, setWaiveDialog] = useState<{ gateType: string } | null>(null);
   const [waiveReason, setWaiveReason] = useState("");
+  const [quickScheduleDialog, setQuickScheduleDialog] = useState(false);
+  const [quickScheduleForm, setQuickScheduleForm] = useState({
+    inspectorName: "",
+    scheduledDate: "",
+    scheduledTime: "09:00",
+    location: "",
+  });
 
   const toggleNode = (nodeKey: string) => {
     setExpandedNodes(prev => {
@@ -1177,15 +1201,27 @@ export function WorkflowProgress({
 
                       {/* Hop-out panel: Field Inspection */}
                       {isHopOutStep && hopOutDef?.type === "field_inspection" && (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                          <div className="flex items-center gap-2">
-                            <ArrowRightLeft className="h-3.5 w-3.5 text-emerald-600" />
-                            <span className="text-xs font-medium text-emerald-700">
-                              {isTh ? "ส่งเจ้าหน้าที่ตรวจสอบพื้นที่" : "Field Inspection Required"}
-                            </span>
+                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <TreePine className="h-3.5 w-3.5 text-emerald-600" />
+                              <span className="text-xs font-medium text-emerald-700">
+                                {isTh ? "ตรวจสอบพื้นที่" : "Field Inspection"}
+                              </span>
+                            </div>
+                            {showOfficerControls && gate && gate.status !== "passed" && gate.status !== "waived" && (
+                              <Button
+                                variant="outline" size="sm"
+                                onClick={(e) => { e.stopPropagation(); setQuickScheduleDialog(true); }}
+                                className="h-6 px-2 text-[10px] gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                              >
+                                <Plus className="h-3 w-3" />
+                                {isTh ? "นัดตรวจสอบ" : "Schedule"}
+                              </Button>
+                            )}
                           </div>
                           {gate && (
-                            <div className="mt-2 flex items-center gap-2">
+                            <div className="flex items-center gap-2">
                               <Badge variant="outline" className={`text-[10px] gap-0.5 ${(GATE_STATUS_INFO[gate.status] || GATE_STATUS_INFO.pending).color}`}>
                                 {gate.status === "passed" ? <CheckCircle2 className="h-2.5 w-2.5" /> :
                                  gate.status === "waived" ? <Ban className="h-2.5 w-2.5" /> :
@@ -1200,6 +1236,37 @@ export function WorkflowProgress({
                                 >
                                   {isTh ? "ยกเว้น" : "Waive"}
                                 </Button>
+                              )}
+                            </div>
+                          )}
+                          {/* Show existing inspections summary */}
+                          {inspections && inspections.length > 0 && (
+                            <div className="space-y-1">
+                              {inspections.slice(0, 2).map((insp: any) => (
+                                <div key={insp.id} className="flex items-center justify-between p-1.5 rounded bg-white border border-emerald-100">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <Calendar className="h-3 w-3 text-emerald-500 flex-shrink-0" />
+                                    <span className="text-[10px] truncate">
+                                      {new Date(insp.scheduledDate).toLocaleDateString(isTh ? "th-TH" : "en-US", { day: "numeric", month: "short" })}
+                                    </span>
+                                  </div>
+                                  <Badge variant="outline" className={`text-[9px] py-0 px-1 ${
+                                    insp.status === "completed" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                                    insp.status === "scheduled" ? "bg-blue-50 text-blue-700 border-blue-200" :
+                                    insp.status === "cancelled" ? "bg-red-50 text-red-700 border-red-200" :
+                                    "bg-gray-50 text-gray-700 border-gray-200"
+                                  }`}>
+                                    {insp.status === "completed" ? (isTh ? "เสร็จ" : "Done") :
+                                     insp.status === "scheduled" ? (isTh ? "นัดแล้ว" : "Scheduled") :
+                                     insp.status === "cancelled" ? (isTh ? "ยกเลิก" : "Cancelled") :
+                                     (isTh ? "รอ" : "Pending")}
+                                  </Badge>
+                                </div>
+                              ))}
+                              {inspections.length > 2 && (
+                                <p className="text-[10px] text-muted-foreground text-center">
+                                  {isTh ? `+${inspections.length - 2} รายการเพิ่มเติม` : `+${inspections.length - 2} more`}
+                                </p>
                               )}
                             </div>
                           )}
@@ -1340,6 +1407,82 @@ export function WorkflowProgress({
               disabled={waiveMut.isPending}
             >
               {waiveMut.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "ยืนยันยกเว้น" : "Confirm Waive")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Quick Schedule Inspection Dialog */}
+      <Dialog open={quickScheduleDialog} onOpenChange={setQuickScheduleDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-emerald-600" />
+              {isTh ? "นัดหมายตรวจสอบพื้นที่" : "Schedule Field Inspection"}
+            </DialogTitle>
+            <DialogDescription>
+              {isTh ? "กรอกข้อมูลการนัดหมายตรวจสอบพื้นที่" : "Fill in field inspection details"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>{isTh ? "ชื่อผู้ตรวจสอบ" : "Inspector Name"} <span className="text-red-500">*</span></Label>
+              <Input
+                value={quickScheduleForm.inspectorName}
+                onChange={e => setQuickScheduleForm(p => ({ ...p, inspectorName: e.target.value }))}
+                placeholder={isTh ? "ชื่อ-นามสกุล ผู้ตรวจสอบ" : "Inspector full name"}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>{isTh ? "วันที่" : "Date"} <span className="text-red-500">*</span></Label>
+                <Input
+                  type="date"
+                  value={quickScheduleForm.scheduledDate}
+                  onChange={e => setQuickScheduleForm(p => ({ ...p, scheduledDate: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>{isTh ? "เวลา" : "Time"}</Label>
+                <Input
+                  type="time"
+                  value={quickScheduleForm.scheduledTime}
+                  onChange={e => setQuickScheduleForm(p => ({ ...p, scheduledTime: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>{isTh ? "สถานที่ตรวจสอบ" : "Location"}</Label>
+              <Input
+                value={quickScheduleForm.location}
+                onChange={e => setQuickScheduleForm(p => ({ ...p, location: e.target.value }))}
+                placeholder={isTh ? "ระบุสถานที่ตรวจสอบ" : "Inspection location"}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setQuickScheduleDialog(false)}>
+              {isTh ? "ยกเลิก" : "Cancel"}
+            </Button>
+            <Button
+              onClick={() => {
+                if (!quickScheduleForm.inspectorName || !quickScheduleForm.scheduledDate) {
+                  toast.error(isTh ? "กรุณากรอกชื่อผู้ตรวจสอบและวันที่" : "Please fill inspector name and date");
+                  return;
+                }
+                const scheduledDate = new Date(`${quickScheduleForm.scheduledDate}T${quickScheduleForm.scheduledTime}:00`);
+                scheduleInspectionMut.mutate({
+                  applicationId,
+                  applicationNumber: `APP-${applicationId}`,
+                  applicantId: 0,
+                  applicantName: quickScheduleForm.inspectorName,
+                  scheduledDate,
+                  location: quickScheduleForm.location || undefined,
+                });
+              }}
+              disabled={scheduleInspectionMut.isPending}
+              className="bg-emerald-600 hover:bg-emerald-700"
+            >
+              {scheduleInspectionMut.isPending ? (isTh ? "กำลังบันทึก..." : "Saving...") : (isTh ? "นัดหมาย" : "Schedule")}
             </Button>
           </DialogFooter>
         </DialogContent>

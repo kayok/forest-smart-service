@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,8 +12,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { toast } from "sonner";
 import {
   TreePine, Calendar, User, MapPin, CheckCircle2, XCircle, Clock,
-  AlertTriangle, Loader2, Plus, FileText, Camera, Navigation,
+  AlertTriangle, Loader2, Plus, FileText, Camera, Navigation, Map as MapIcon,
 } from "lucide-react";
+import { MapView } from "@/components/Map";
+
 
 const INSPECTION_STATUS: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   scheduled: { label: "นัดหมายแล้ว", color: "bg-blue-100 text-blue-700", icon: <Calendar className="h-3.5 w-3.5" /> },
@@ -200,6 +202,24 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
                 </div>
               )}
 
+              {/* Mini Map for inspections with GPS coordinates */}
+              {insp.locationLat && insp.locationLng && (
+                <div className="rounded-lg overflow-hidden border border-emerald-200">
+                  <MapView
+                    className="h-36 w-full"
+                    initialCenter={{ lat: insp.locationLat, lng: insp.locationLng }}
+                    initialZoom={14}
+                    onMapReady={(map) => {
+                      new google.maps.marker.AdvancedMarkerElement({
+                        map,
+                        position: { lat: insp.locationLat, lng: insp.locationLng },
+                        title: insp.location || `${language === "th" ? "จุดตรวจสอบ" : "Inspection Point"}`,
+                      });
+                    }}
+                  />
+                </div>
+              )}
+
               {/* Action buttons */}
               {isOfficer && insp.status === "scheduled" && (
                 <div className="flex gap-2 pt-1">
@@ -226,6 +246,55 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
             </div>
           );
         })}
+        {/* Overview Map showing all inspection locations */}
+        {inspections && inspections.some((i: any) => i.locationLat && i.locationLng) && (
+          <div className="mt-3 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+              <MapIcon className="h-4 w-4" />
+              {language === "th" ? "แผนที่จุดตรวจสอบทั้งหมด" : "All Inspection Locations"}
+            </div>
+            <div className="rounded-lg overflow-hidden border border-emerald-200">
+              <MapView
+                className="h-48 w-full"
+                initialCenter={{
+                  lat: inspections.find((i: any) => i.locationLat)?.locationLat || 13.7563,
+                  lng: inspections.find((i: any) => i.locationLng)?.locationLng || 100.5018,
+                }}
+                initialZoom={10}
+                onMapReady={(map) => {
+                  const bounds = new google.maps.LatLngBounds();
+                  let hasMarkers = false;
+                  inspections.forEach((insp: any) => {
+                    if (insp.locationLat && insp.locationLng) {
+                      const pos = { lat: insp.locationLat, lng: insp.locationLng };
+                      const statusColors: Record<string, string> = {
+                        scheduled: "#3b82f6", confirmed: "#22c55e", in_progress: "#f59e0b",
+                        completed: "#10b981", cancelled: "#ef4444",
+                      };
+                      const pinColor = statusColors[insp.status] || "#6b7280";
+                      const pin = new google.maps.marker.PinElement({
+                        background: pinColor,
+                        borderColor: pinColor,
+                        glyphColor: "white",
+                      });
+                      new google.maps.marker.AdvancedMarkerElement({
+                        map,
+                        position: pos,
+                        title: `${insp.applicationNumber} - ${insp.inspectorName || ""}`,
+                        content: pin.element,
+                      });
+                      bounds.extend(pos);
+                      hasMarkers = true;
+                    }
+                  });
+                  if (hasMarkers) {
+                    map.fitBounds(bounds, 40);
+                  }
+                }}
+              />
+            </div>
+          </div>
+        )}
       </CardContent>
 
       {/* Schedule Dialog */}

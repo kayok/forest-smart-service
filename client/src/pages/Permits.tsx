@@ -458,7 +458,7 @@ ${selected.map((p: any, i: number) => {
 
       {/* Permit Preview Dialog — with Zoom & Full Page */}
       <Dialog open={!!previewPermit} onOpenChange={() => { setPreviewPermit(null); setPreviewFullPage(false); }}>
-        <DialogContent className={`bg-white ${previewFullPage ? "fixed inset-0 max-w-none w-screen h-screen max-h-screen rounded-none m-0 p-0 z-[100]" : "max-w-[95vw] w-[95vw] xl:max-w-[1200px] max-h-[95vh]"} overflow-hidden flex flex-col`}>
+        <DialogContent className={`bg-white ${previewFullPage ? "!fixed !inset-0 !max-w-none !w-screen !h-screen !max-h-screen !rounded-none !m-0 !p-0 !translate-x-0 !translate-y-0 !top-0 !left-0 !gap-0 z-[100]" : "max-w-[95vw] w-[95vw] xl:max-w-[1200px] max-h-[95vh]"} overflow-hidden flex flex-col`}>
           {/* Header with title + controls */}
           <div className={`flex items-center justify-between gap-3 shrink-0 border-b ${previewFullPage ? "px-6 py-3 bg-gray-50" : "px-6 pt-5 pb-3"}`}>
             <div className="flex items-center gap-2">
