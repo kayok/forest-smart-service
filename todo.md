@@ -2515,3 +2515,9 @@
 - [x] 3. Camera photo attachment in inspection result recording (capture from mobile + upload to S3)
 - [x] 4. Write vitest tests for all Phase 222 features (43 tests passed)
 - [x] 5. Save checkpoint and sync to GitHub
+
+## Phase 223: Gallery & Digital Signature
+- [x] 1. Inspection photo gallery with lightbox (view all photos per inspection, fullscreen viewer with zoom/swipe)
+- [x] 2. Digital signature pad in inspection result recording (canvas-based signature, save as image to S3)
+- [x] 3. Write vitest tests for both features (27 tests passed)
+- [x] 4. Save checkpoint and sync to GitHub

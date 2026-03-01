@@ -1997,9 +1997,13 @@ export const appRouter = router({
       location: z.string().optional(),
       locationLat: z.number().optional(),
       locationLng: z.number().optional(),
+      signatureUrl: z.string().optional(),
+      signedByName: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
-      await updateSiteInspection(id, data);
+      // Auto-set signedAt when signature is provided
+      const updateData = data.signatureUrl ? { ...data, signedAt: new Date() } : data;
+      await updateSiteInspection(id, updateData);
       // If completed, notify applicant
       if (data.status === "completed") {
         const inspection = await getSiteInspectionById(id);

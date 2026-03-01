@@ -12,9 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { toast } from "sonner";
 import {
   TreePine, Calendar, User, MapPin, CheckCircle2, XCircle, Clock,
-  AlertTriangle, Loader2, Plus, FileText, Camera, Navigation, Map as MapIcon,
+  AlertTriangle, Loader2, Plus, FileText, Camera, Navigation, Map as MapIcon, Pen,
 } from "lucide-react";
+import SignaturePad from "@/components/SignaturePad";
 import { MapView } from "@/components/Map";
+import { InspectionGallery } from "@/components/InspectionGallery";
 
 
 const INSPECTION_STATUS: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
@@ -70,6 +72,10 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
   const [pendingPhotos, setPendingPhotos] = useState<{ file: File; preview: string; label: string }[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Digital signature state
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
 
   const compressImage = useCallback(async (file: File, maxWidth = 1920, quality = 0.8): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -208,11 +214,29 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
     });
   };
 
-  const handleRecordResult = () => {
+  const handleRecordResult = async () => {
     if (!resultDialog) return;
     if (!resultForm.findings.trim()) {
       toast.error("กรุณากรอกผลการตรวจสอบ");
       return;
+    }
+    // Upload signature to S3 if provided
+    let signatureUrl: string | undefined;
+    if (signatureDataUrl) {
+      try {
+        // Convert base64 to blob and upload via attachment
+        const resp = await uploadAttachmentMut.mutateAsync({
+          inspectionId: resultDialog,
+          fileName: `signature-${Date.now()}.png`,
+          fileBase64: signatureDataUrl,
+          fileType: "image/png",
+          fileSize: Math.round(signatureDataUrl.length * 0.75),
+        });
+        signatureUrl = (resp as any)?.url || signatureDataUrl;
+      } catch {
+        // Fallback: store data URL directly
+        signatureUrl = signatureDataUrl;
+      }
     }
     updateMut.mutate({
       id: resultDialog,
@@ -221,6 +245,8 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
       resultNotes: `${resultForm.findings}${resultForm.conditions ? `\nเงื่อนไข: ${resultForm.conditions}` : ""}${resultForm.recommendations ? `\nข้อเสนอแนะ: ${resultForm.recommendations}` : ""}`,
       locationLat: resultForm.gpsLat ? parseFloat(resultForm.gpsLat) : undefined,
       locationLng: resultForm.gpsLng ? parseFloat(resultForm.gpsLng) : undefined,
+      signatureUrl,
+      signedByName: signatureUrl ? (inspections?.find((i: any) => i.id === resultDialog)?.inspectorName || "") : undefined,
     });
   };
 
@@ -310,6 +336,35 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
                   GPS: {insp.gpsLat}, {insp.gpsLng}
                 </div>
               )}
+
+              {/* Digital Signature Display */}
+              {(insp as any).signatureUrl && (
+                <div className="bg-emerald-50/50 border border-emerald-200 rounded-lg p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <Pen className="h-3 w-3" />
+                    ลายเซ็นผู้ตรวจสอบ
+                  </div>
+                  <div className="bg-white rounded border p-2">
+                    <img
+                      src={(insp as any).signatureUrl}
+                      alt="ลายเซ็น"
+                      className="max-h-16 mx-auto"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>ลงนามโดย: {(insp as any).signedByName || insp.inspectorName || "-"}</span>
+                    {(insp as any).signedAt && (
+                      <span>{new Date((insp as any).signedAt).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Photo Gallery */}
+              <InspectionGallery
+                inspectionId={insp.id}
+                inspectionLabel={`นัดตรวจสอบ #${insp.id}`}
+              />
 
               {/* Mini Map for inspections with GPS coordinates */}
               {insp.locationLat && insp.locationLng && (
@@ -734,8 +789,59 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
               )}
             </div>
           </div>
+
+          {/* Digital Signature Section */}
+          <div className="space-y-2 border-t pt-4">
+            <Label className="flex items-center gap-2">
+              <Pen className="h-4 w-4 text-emerald-600" />
+              ลายเซ็นเจ้าหน้าที่ผู้ตรวจสอบ
+            </Label>
+            {signatureDataUrl ? (
+              <div className="space-y-2">
+                <div className="border rounded-lg p-3 bg-white">
+                  <img src={signatureDataUrl} alt="ลายเซ็น" className="max-h-24 mx-auto" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-emerald-600 border-emerald-200 bg-emerald-50">
+                    <CheckCircle2 className="h-3 w-3 mr-1" /> ลงลายเซ็นแล้ว
+                  </Badge>
+                  <Button
+                    type="button" variant="ghost" size="sm"
+                    onClick={() => { setSignatureDataUrl(null); setShowSignaturePad(true); }}
+                    className="text-xs"
+                  >
+                    เปลี่ยนลายเซ็น
+                  </Button>
+                </div>
+              </div>
+            ) : showSignaturePad ? (
+              <SignaturePad
+                onSave={(dataUrl) => {
+                  setSignatureDataUrl(dataUrl);
+                  setShowSignaturePad(false);
+                  toast.success("บันทึกลายเซ็นเรียบร้อย");
+                }}
+                onCancel={() => setShowSignaturePad(false)}
+                width={460}
+                height={200}
+              />
+            ) : (
+              <Button
+                type="button" variant="outline" size="sm"
+                onClick={() => setShowSignaturePad(true)}
+                className="gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+              >
+                <Pen className="h-3.5 w-3.5" />
+                เพิ่มลายเซ็น
+              </Button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              ลายเซ็นจะถูกบันทึกพร้อมผลการตรวจสอบเพื่อรับรองความถูกต้อง
+            </p>
+          </div>
+
           <DialogFooter>
-            <Button variant="outline" onClick={() => setResultDialog(null)}>ยกเลิก</Button>
+            <Button variant="outline" onClick={() => { setResultDialog(null); setSignatureDataUrl(null); setShowSignaturePad(false); }}>ยกเลิก</Button>
             <Button onClick={handleRecordResult} disabled={updateMut.isPending || uploadingPhotos}>
               {updateMut.isPending || uploadingPhotos ? "กำลังบันทึก..." : "บันทึกผล"}
             </Button>

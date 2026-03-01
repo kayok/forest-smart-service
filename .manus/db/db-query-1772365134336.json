@@ -1,0 +1,9 @@
+{
+  "query": "ALTER TABLE `site_inspections` ADD `signatureUrl` text;\nALTER TABLE `site_inspections` ADD `signedByName` varchar(255);\nALTER TABLE `site_inspections` ADD `signedAt` timestamp;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2tKCTPg2En5GC1n.36b68979c658 --database jbAZKHw9xsH8p5sxoMdbN3 --execute ALTER TABLE `site_inspections` ADD `signatureUrl` text;\nALTER TABLE `site_inspections` ADD `signedByName` varchar(255);\nALTER TABLE `site_inspections` ADD `signedAt` timestamp;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 4005
+}

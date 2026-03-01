@@ -1129,6 +1129,7 @@ export async function updateSiteInspection(id: number, data: {
   scheduledDate?: Date; scheduledEndDate?: Date;
   notes?: string; location?: string;
   locationLat?: number; locationLng?: number;
+  signatureUrl?: string; signedByName?: string; signedAt?: Date;
 }) {
   const db = await getDb(); if (!db) return;
   const updateData: any = { ...data };
