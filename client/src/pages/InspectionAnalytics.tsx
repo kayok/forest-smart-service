@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,9 @@ import {
 import {
   TrendingUp, CheckCircle, XCircle, Clock, CalendarDays, Users, MapPin,
   BarChart3, PieChart as PieChartIcon, Activity, Target, Timer, ArrowUpRight, ArrowDownRight,
+  Download, Map as MapIcon,
 } from "lucide-react";
+import { MapView } from "@/components/Map";
 
 const STATUS_COLORS: Record<string, string> = {
   scheduled: "#3b82f6",
@@ -229,6 +231,48 @@ export default function InspectionAnalytics() {
 
   const s = data?.summary || { total: 0, completed: 0, scheduled: 0, inProgress: 0, cancelled: 0, passRate: 0, avgPerMonth: 0, avgCompletionDays: 0 };
 
+  const handleExportCSV = useCallback(() => {
+    if (!data) return;
+    const rows: string[][] = [];
+    // Summary
+    rows.push(["=== สรุปภาพรวม ==="]);
+    rows.push(["รายการทั้งหมด", String(s.total)]);
+    rows.push(["เสร็จสิ้น", String(s.completed)]);
+    rows.push(["อัตราผ่าน (%)", String(s.passRate)]);
+    rows.push(["เฉลี่ยต่อเดือน", String(s.avgPerMonth)]);
+    rows.push(["เวลาเฉลี่ย (วัน)", String(s.avgCompletionDays)]);
+    rows.push([]);
+    // Monthly trend
+    rows.push(["=== แนวโน้มรายเดือน ==="]);
+    rows.push(["เดือน", "ทั้งหมด", "เสร็จสิ้น", "ผ่าน", "ไม่ผ่าน", "มีเงื่อนไข", "ยกเลิก"]);
+    for (const m of data.monthlyTrend) {
+      rows.push([m.month, String(m.total), String(m.completed), String(m.passed), String(m.failed), String(m.conditional), String(m.cancelled)]);
+    }
+    rows.push([]);
+    // Province
+    rows.push(["=== การกระจายตามจังหวัด ==="]);
+    rows.push(["จังหวัด", "ทั้งหมด", "เสร็จสิ้น", "ผ่าน", "ไม่ผ่าน"]);
+    for (const p of data.provinceDistribution) {
+      rows.push([p.province, String(p.total), String(p.completed), String(p.passed), String(p.failed)]);
+    }
+    rows.push([]);
+    // Inspector workload
+    rows.push(["=== ภาระงานเจ้าหน้าที่ ==="]);
+    rows.push(["ชื่อเจ้าหน้าที่", "ทั้งหมด", "เสร็จสิ้น", "ผ่าน", "ไม่ผ่าน", "รอดำเนินการ"]);
+    for (const w of data.inspectorWorkload) {
+      rows.push([w.inspectorName, String(w.total), String(w.completed), String(w.passed), String(w.failed), String(w.pending)]);
+    }
+    // Build CSV with BOM for Thai encoding
+    const csvContent = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `inspection-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [data, s]);
+
   return (
     <div className="p-6 space-y-6 max-w-[1600px] mx-auto">
       {/* Header */}
@@ -243,6 +287,10 @@ export default function InspectionAnalytics() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={!data} className="gap-1.5">
+            <Download className="h-4 w-4" />
+            {language === "th" ? "ส่งออก CSV" : "Export CSV"}
+          </Button>
           <Select value={timeRange} onValueChange={(v) => setTimeRange(v as TimeRange)}>
             <SelectTrigger className="w-[160px]">
               <SelectValue />
@@ -521,6 +569,69 @@ export default function InspectionAnalytics() {
           )}
         </CardContent>
       </Card>
+
+      {/* GPS Heatmap */}
+      {data?.gpsLocations && data.gpsLocations.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <MapIcon className="h-4 w-4 text-green-600" />
+              {language === "th" ? "แผนที่จุดตรวจสอบ" : "Inspection Locations Map"}
+              <span className="text-xs font-normal text-muted-foreground ml-2">
+                ({data.gpsLocations.length} {language === "th" ? "จุด" : "locations"})
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[400px] rounded-lg overflow-hidden border">
+              <MapView
+                initialCenter={{
+                  lat: data.gpsLocations[0]?.lat || 13.7563,
+                  lng: data.gpsLocations[0]?.lng || 100.5018,
+                }}
+                initialZoom={6}
+                onMapReady={(map) => {
+                  const bounds = new google.maps.LatLngBounds();
+                  const RESULT_PIN_COLORS: Record<string, string> = {
+                    passed: "#10b981",
+                    failed: "#ef4444",
+                    conditional: "#f59e0b",
+                    pending: "#3b82f6",
+                  };
+                  for (const loc of data.gpsLocations) {
+                    const pos = { lat: loc.lat, lng: loc.lng };
+                    bounds.extend(pos);
+                    const pinColor = RESULT_PIN_COLORS[loc.result || "pending"] || "#3b82f6";
+                    const pinEl = document.createElement("div");
+                    pinEl.style.cssText = `width:14px;height:14px;border-radius:50%;background:${pinColor};border:2px solid white;box-shadow:0 1px 3px rgba(0,0,0,0.3);cursor:pointer;`;
+                    const marker = new google.maps.marker.AdvancedMarkerElement({
+                      map,
+                      position: pos,
+                      content: pinEl,
+                      title: `${loc.applicationNumber} - ${loc.inspectorName}`,
+                    });
+                    const infoWindow = new google.maps.InfoWindow({
+                      content: `<div style="font-size:13px;padding:4px;"><b>${loc.applicationNumber}</b><br/>${loc.inspectorName}<br/><span style="color:${pinColor};font-weight:600;">${RESULT_LABELS[loc.result || "pending"] || loc.result}</span></div>`,
+                    });
+                    marker.addListener("click", () => infoWindow.open({ anchor: marker, map }));
+                  }
+                  if (data.gpsLocations.length > 1) {
+                    map.fitBounds(bounds, 40);
+                  }
+                }}
+              />
+            </div>
+            <div className="flex flex-wrap gap-4 mt-3 justify-center">
+              {Object.entries(RESULT_COLORS).map(([key, color]) => (
+                <div key={key} className="flex items-center gap-1.5 text-xs">
+                  <div className="w-3 h-3 rounded-full border border-white shadow-sm" style={{ backgroundColor: color }} />
+                  <span>{RESULT_LABELS[key] || key}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Charts Row 4: Province Distribution */}
       <Card>

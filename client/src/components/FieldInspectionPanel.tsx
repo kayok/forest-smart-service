@@ -48,7 +48,15 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
     scheduledTime: "09:00",
     location: "",
     notes: "",
+    locationLat: "",
+    locationLng: "",
   });
+  const [showScheduleMap, setShowScheduleMap] = useState(false);
+  const [showResultMap, setShowResultMap] = useState(false);
+  const scheduleMapRef = useRef<google.maps.Map | null>(null);
+  const scheduleMarkerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
+  const resultMapRef = useRef<google.maps.Map | null>(null);
+  const resultMarkerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
   const [resultForm, setResultForm] = useState({
     result: "passed" as "passed" | "failed" | "conditional",
     findings: "",
@@ -58,6 +66,95 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
     gpsLng: "",
   });
 
+  // Photo capture state
+  const [pendingPhotos, setPendingPhotos] = useState<{ file: File; preview: string; label: string }[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const compressImage = useCallback(async (file: File, maxWidth = 1920, quality = 0.8): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          let w = img.width, h = img.height;
+          if (w > maxWidth) { h = (h * maxWidth) / w; w = maxWidth; }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) { reject(new Error("Canvas not supported")); return; }
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          resolve(dataUrl.split(",")[1]); // Return base64 without prefix
+        };
+        img.onerror = reject;
+        img.src = e.target?.result as string;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }, []);
+
+  const handlePhotoCapture = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newPhotos = Array.from(files).map(file => ({
+      file,
+      preview: URL.createObjectURL(file),
+      label: "ภาพประกอบ",
+    }));
+    setPendingPhotos(prev => [...prev, ...newPhotos]);
+    // Auto-capture GPS when taking photo
+    if (navigator.geolocation && !resultForm.gpsLat) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setResultForm(p => ({
+            ...p,
+            gpsLat: pos.coords.latitude.toFixed(6),
+            gpsLng: pos.coords.longitude.toFixed(6),
+          }));
+        },
+        () => {}, // Silently fail
+        { enableHighAccuracy: true, timeout: 5000 }
+      );
+    }
+    // Reset input so same file can be selected again
+    e.target.value = "";
+  }, [resultForm.gpsLat]);
+
+  const removePhoto = useCallback((index: number) => {
+    setPendingPhotos(prev => {
+      const removed = prev[index];
+      if (removed) URL.revokeObjectURL(removed.preview);
+      return prev.filter((_, i) => i !== index);
+    });
+  }, []);
+
+  const uploadPhotosForInspection = useCallback(async (inspectionId: number) => {
+    if (pendingPhotos.length === 0) return;
+    setUploadingPhotos(true);
+    try {
+      for (const photo of pendingPhotos) {
+        const base64 = await compressImage(photo.file);
+        await uploadAttachmentMut.mutateAsync({
+          inspectionId,
+          fileName: photo.file.name || `photo-${Date.now()}.jpg`,
+          fileBase64: base64,
+          fileType: "image/jpeg",
+          fileSize: photo.file.size,
+        });
+      }
+      toast.success(`อัปโหลดรูปภาพ ${pendingPhotos.length} รูปสำเร็จ`);
+      pendingPhotos.forEach(p => URL.revokeObjectURL(p.preview));
+      setPendingPhotos([]);
+    } catch (err: any) {
+      toast.error(`อัปโหลดรูปภาพล้มเหลว: ${err.message || "Unknown error"}`);
+    } finally {
+      setUploadingPhotos(false);
+    }
+  }, [pendingPhotos, compressImage]);
+
   // Queries
   const { data: inspections, refetch } = trpc.inspection.byApplication.useQuery({ applicationId });
 
@@ -66,17 +163,27 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
     onSuccess: () => {
       refetch();
       setScheduleDialog(false);
-      setScheduleForm({ inspectorName: "", inspectorTitle: "", scheduledDate: "", scheduledTime: "09:00", location: "", notes: "" });
+      setScheduleForm({ inspectorName: "", inspectorTitle: "", scheduledDate: "", scheduledTime: "09:00", location: "", notes: "", locationLat: "", locationLng: "" });
+      setShowScheduleMap(false);
+      scheduleMarkerRef.current = null;
       toast.success("นัดหมายตรวจสอบพื้นที่สำเร็จ");
     },
     onError: (e: any) => toast.error(e.message),
   });
 
+  const uploadAttachmentMut = trpc.inspection.uploadAttachment.useMutation();
+
   const updateMut = trpc.inspection.update.useMutation({
-    onSuccess: () => {
+    onSuccess: async (_data, variables) => {
+      // Upload pending photos after successful result recording
+      if (pendingPhotos.length > 0 && variables.id) {
+        await uploadPhotosForInspection(variables.id);
+      }
       refetch();
       setResultDialog(null);
       setResultForm({ result: "passed", findings: "", conditions: "", recommendations: "", gpsLat: "", gpsLng: "" });
+      setPendingPhotos([]);
+      setShowResultMap(false);
       toast.success("บันทึกสำเร็จ");
     },
     onError: (e: any) => toast.error(e.message),
@@ -96,6 +203,8 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
       scheduledDate,
       location: scheduleForm.location || undefined,
       notes: scheduleForm.notes || undefined,
+      locationLat: scheduleForm.locationLat ? parseFloat(scheduleForm.locationLat) : undefined,
+      locationLng: scheduleForm.locationLng ? parseFloat(scheduleForm.locationLng) : undefined,
     });
   };
 
@@ -299,7 +408,7 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
 
       {/* Schedule Dialog */}
       <Dialog open={scheduleDialog} onOpenChange={setScheduleDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5 text-emerald-600" />
@@ -350,6 +459,129 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
                 placeholder="ระบุสถานที่ตรวจสอบ"
               />
             </div>
+
+            {/* GPS Map Pin Picker */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                  พิกัดสถานที่ (GPS)
+                </Label>
+                <div className="flex gap-1.5">
+                  <Button
+                    type="button" variant="outline" size="sm"
+                    className="h-7 text-xs gap-1"
+                    onClick={() => {
+                      if (!navigator.geolocation) { toast.error("เบราว์เซอร์ไม่รองรับ GPS"); return; }
+                      navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                          const lat = pos.coords.latitude.toFixed(6);
+                          const lng = pos.coords.longitude.toFixed(6);
+                          setScheduleForm(p => ({ ...p, locationLat: lat, locationLng: lng }));
+                          toast.success("ได้รับตำแหน่ง GPS แล้ว");
+                          // Update map marker if map is open
+                          if (scheduleMapRef.current) {
+                            const position = { lat: parseFloat(lat), lng: parseFloat(lng) };
+                            scheduleMapRef.current.panTo(position);
+                            scheduleMapRef.current.setZoom(15);
+                            if (scheduleMarkerRef.current) {
+                              scheduleMarkerRef.current.position = position;
+                            }
+                          }
+                        },
+                        (err) => toast.error(`ไม่สามารถรับตำแหน่ง: ${err.message}`),
+                        { enableHighAccuracy: true, timeout: 10000 }
+                      );
+                    }}
+                  >
+                    <Navigation className="h-3 w-3" /> ตำแหน่งปัจจุบัน
+                  </Button>
+                  <Button
+                    type="button" variant="outline" size="sm"
+                    className="h-7 text-xs gap-1"
+                    onClick={() => setShowScheduleMap(p => !p)}
+                  >
+                    <MapIcon className="h-3 w-3" /> {showScheduleMap ? "ซ่อนแผนที่" : "ปักหมุดบนแผนที่"}
+                  </Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">ละติจูด</Label>
+                  <Input
+                    type="number" step="any"
+                    value={scheduleForm.locationLat}
+                    onChange={e => setScheduleForm(p => ({ ...p, locationLat: e.target.value }))}
+                    placeholder="13.7563"
+                    className="h-8 text-sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">ลองจิจูด</Label>
+                  <Input
+                    type="number" step="any"
+                    value={scheduleForm.locationLng}
+                    onChange={e => setScheduleForm(p => ({ ...p, locationLng: e.target.value }))}
+                    placeholder="100.5018"
+                    className="h-8 text-sm"
+                  />
+                </div>
+              </div>
+              {showScheduleMap && (
+                <div className="rounded-lg overflow-hidden border border-border h-[200px] relative">
+                  <MapView
+                    onMapReady={(map) => {
+                      scheduleMapRef.current = map;
+                      const defaultCenter = {
+                        lat: scheduleForm.locationLat ? parseFloat(scheduleForm.locationLat) : 13.7563,
+                        lng: scheduleForm.locationLng ? parseFloat(scheduleForm.locationLng) : 100.5018,
+                      };
+                      map.setCenter(defaultCenter);
+                      map.setZoom(scheduleForm.locationLat ? 15 : 6);
+
+                      // Create draggable marker
+                      google.maps.importLibrary("marker").then((lib: any) => {
+                        const { AdvancedMarkerElement } = lib;
+                        const marker = new AdvancedMarkerElement({
+                          position: scheduleForm.locationLat ? defaultCenter : null,
+                          map,
+                          gmpDraggable: true,
+                          title: "ลากเพื่อปรับตำแหน่ง",
+                        });
+                        scheduleMarkerRef.current = marker;
+
+                        // Update coords on drag end
+                        marker.addListener("dragend", () => {
+                          const pos = marker.position as google.maps.LatLng;
+                          if (pos) {
+                            const lat = typeof pos.lat === "function" ? pos.lat() : (pos as any).lat;
+                            const lng = typeof pos.lng === "function" ? pos.lng() : (pos as any).lng;
+                            setScheduleForm(p => ({ ...p, locationLat: lat.toFixed(6), locationLng: lng.toFixed(6) }));
+                          }
+                        });
+
+                        // Click on map to place/move marker
+                        map.addListener("click", (e: google.maps.MapMouseEvent) => {
+                          if (e.latLng) {
+                            marker.position = e.latLng;
+                            marker.map = map;
+                            setScheduleForm(p => ({
+                              ...p,
+                              locationLat: e.latLng!.lat().toFixed(6),
+                              locationLng: e.latLng!.lng().toFixed(6),
+                            }));
+                          }
+                        });
+                      });
+                    }}
+                  />
+                  <div className="absolute bottom-2 left-2 bg-background/90 backdrop-blur-sm rounded px-2 py-1 text-[10px] text-muted-foreground">
+                    คลิกบนแผนที่เพื่อปักหมุด หรือลากหมุดเพื่อปรับตำแหน่ง
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1.5">
               <Label>หมายเหตุ</Label>
               <Textarea
@@ -454,11 +686,58 @@ export default function FieldInspectionPanel({ applicationId, isOfficer, isAdmin
                 />
               </div>
             </div>
+            {/* Photo Capture Section */}
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1">
+                <Camera className="h-3.5 w-3.5" /> รูปภาพประกอบการตรวจสอบ
+              </Label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                multiple
+                className="hidden"
+                onChange={handlePhotoCapture}
+              />
+              <div className="flex flex-wrap gap-2">
+                {pendingPhotos.map((photo, idx) => (
+                  <div key={idx} className="relative group">
+                    <img
+                      src={photo.preview}
+                      alt={photo.label}
+                      className="h-16 w-16 object-cover rounded-lg border"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(idx)}
+                      className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      ×
+                    </button>
+                    <p className="text-[10px] text-center text-muted-foreground truncate w-16 mt-0.5">{photo.label}</p>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-16 w-16 border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-0.5 text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+                >
+                  <Camera className="h-5 w-5" />
+                  <span className="text-[10px]">ถ่ายรูป</span>
+                </button>
+              </div>
+              {pendingPhotos.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {pendingPhotos.length} รูป พร้อมอัปโหลดเมื่อบันทึกผล
+                </p>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setResultDialog(null)}>ยกเลิก</Button>
-            <Button onClick={handleRecordResult} disabled={updateMut.isPending}>
-              {updateMut.isPending ? "กำลังบันทึก..." : "บันทึกผล"}
+            <Button onClick={handleRecordResult} disabled={updateMut.isPending || uploadingPhotos}>
+              {updateMut.isPending || uploadingPhotos ? "กำลังบันทึก..." : "บันทึกผล"}
             </Button>
           </DialogFooter>
         </DialogContent>

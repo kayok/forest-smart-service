@@ -3957,6 +3957,7 @@ export async function getInspectionAnalytics(startDate?: Date, endDate?: Date) {
     provinceDistribution: [],
     inspectorWorkload: [],
     weekdayDistribution: [],
+    gpsLocations: [],
   };
 
   const conditions = [];
@@ -4058,6 +4059,17 @@ export async function getInspectionAnalytics(startDate?: Date, endDate?: Date) {
     })),
     inspectorWorkload: Array.from(inspectorMap.values()).sort((a, b) => b.total - a.total),
     weekdayDistribution: weekdayRaw.map(r => ({ weekday: Number(r.weekday), count: Number(r.count) })),
+    gpsLocations: allInspections
+      .filter(i => i.locationLat && i.locationLng)
+      .map(i => ({
+        lat: i.locationLat!,
+        lng: i.locationLng!,
+        status: i.status,
+        result: i.result,
+        applicationNumber: i.applicationNumber,
+        inspectorName: i.inspectorName || "",
+        scheduledDate: i.scheduledDate,
+      })),
   };
 }
 

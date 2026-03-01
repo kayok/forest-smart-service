@@ -2508,3 +2508,10 @@
 - [x] 4. Write vitest tests for all 3 new features
 - [x] 5. Save checkpoint and sync to GitHub
 - [x] 6. Fix document preview dialog scrolling to top-left when expanded to fullscreen
+
+## Phase 222: Inspection Enhancements Part 2
+- [x] 1. GPS map pin picker in inspection scheduling forms (FieldInspectionPanel + WorkflowProgress quick schedule)
+- [x] 2. Inspection statistics dashboard with charts (pass/fail/conditional by province and time) + GPS heatmap + CSV export
+- [x] 3. Camera photo attachment in inspection result recording (capture from mobile + upload to S3)
+- [x] 4. Write vitest tests for all Phase 222 features (43 tests passed)
+- [x] 5. Save checkpoint and sync to GitHub
