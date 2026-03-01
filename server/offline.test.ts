@@ -483,13 +483,16 @@ describe("CitizenLayout Offline Navigation", () => {
     );
   });
 
-  it("should include saved drafts in citizen navigation", () => {
-    expect(layoutContent).toContain("/saved-drafts");
-    expect(layoutContent).toContain("nav.savedDrafts");
+  // After Phase 212 sidebar reorganization, saved-drafts is accessible via SubNavTabs
+  // on the /applications page, not as a direct sidebar item in CitizenLayout
+  it("should include applications in citizen navigation (saved drafts accessible via SubNavTabs)", () => {
+    expect(layoutContent).toContain("/applications");
+    expect(layoutContent).toContain("nav.myDocuments");
   });
 
-  it("should import CloudOff icon for saved drafts nav item", () => {
-    expect(layoutContent).toContain("CloudOff");
+  it("should include mobile bottom navigation support", () => {
+    expect(layoutContent).toContain("MobileBottomNav");
+    expect(layoutContent).toContain("useIsMobile");
   });
 });
 

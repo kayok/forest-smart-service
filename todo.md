@@ -2266,3 +2266,52 @@
 - [x] 6. Added SubNavTabs to 10 citizen pages (Applications, SavedDrafts, Payments, DigitalLicense, Chat, Complaints, Feedback, FAQ, MyTemplates, QueueBooking)
 - [x] 7. Role-based filtering: OFFICER_DASHBOARD_ROLES, PERMIT_ROLES, INSPECTION_ROLES, AUTO_ASSIGN_ROLES, SLA_MONITOR_ROLES, BATCH_VERIFY_ROLES, REPORT_ROLES, COMMUNICATION_ROLES, USER_MANAGEMENT_ROLES, AUDIT_ROLES, ADMIN_SETTINGS_ROLES
 - [x] 8. Written 24 vitest tests, all 1,573 tests passing across 64 files
+
+## Phase 213: UX Improvements - Breadcrumb + Keyboard Shortcuts + Mobile Bottom Nav ✅
+- [x] 1. AppBreadcrumb component with auto-generated route-to-label mapping (50+ routes, Thai/English)
+- [x] 2. Service type breadcrumb labels for /apply/:serviceType
+- [x] 3. Dynamic ID segment handling with truncated display
+- [x] 4. Integrated AppBreadcrumb into DashboardLayout (officer) and CitizenLayout (citizen)
+- [x] 5. useKeyboardShortcuts hook with 10 shortcuts (Alt+H/P/L/I/D/A, Ctrl+N, Ctrl+/, Esc, Shift+?)
+- [x] 6. KeyboardShortcutsHelp dialog with categorized shortcut display
+- [x] 7. Input field filtering (shortcuts disabled when typing)
+- [x] 8. Integrated keyboard shortcuts into DashboardLayout
+- [x] 9. MobileBottomNav component with 6 items (Home, Apply, Applications, Payments, Notifications, Chat)
+- [x] 10. Active state indicator with animated bar
+- [x] 11. Unread chat badge on mobile bottom nav
+- [x] 12. Safe-area-bottom CSS for notch devices
+- [x] 13. Integrated MobileBottomNav into CitizenLayout (lg:hidden)
+- [x] 14. Floating chat button hidden on mobile (replaced by bottom nav chat)
+- [x] 15. Bottom padding on mobile main content to prevent overlap
+- [x] 16. Fixed offline.test.ts (2 tests updated for Phase 212 sidebar reorganization)
+- [x] 17. Written 86 vitest tests in phase213-ux-features.test.ts
+
+## Phase 214: Seed Email Templates + Broken Link Audit + Digital Signature Compliance
+
+### Feature 1: Seed Default Email Templates
+- [ ] 1. Create seed script for default email templates
+- [ ] 2. State change notification template (Thai/English)
+- [ ] 3. Document revision request template
+- [ ] 4. Payment confirmation template
+- [ ] 5. Permit issuance template
+- [ ] 6. Templates ready to use immediately after seeding
+
+### Feature 2: Broken Link Audit
+- [ ] 7. Audit all navigation links in CitizenLayout
+- [ ] 8. Audit all navigation links in DashboardLayout
+- [ ] 9. Audit all route definitions in App.tsx
+- [ ] 10. Fix any broken or dead-end links
+- [ ] 11. Verify all CTA buttons navigate correctly
+
+### Feature 3: Digital Signature Compliance (Thai Electronic Transactions Act)
+- [ ] 12. Research พ.ร.บ. ธุรกรรมอิเล็กทรอนิกส์ requirements
+- [ ] 13. Personal digital signature creation for each user
+- [ ] 14. Signature key pair generation (RSA/ECDSA)
+- [ ] 15. External CA / key binding configuration
+- [ ] 16. Document signing with digital signature
+- [ ] 17. Signature verification and display in documents
+- [ ] 18. Compliance with Thai law requirements
+
+### Testing & Delivery
+- [ ] 19. Write vitest tests for all new features
+- [ ] 20. Save checkpoint and sync to GitHub

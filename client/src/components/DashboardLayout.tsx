@@ -29,6 +29,9 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { NotificationBell } from "./NotificationBell";
 import { HelpGuide } from "./HelpGuide";
+import AppBreadcrumb from "@/components/AppBreadcrumb";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import KeyboardShortcutsHelp from "@/components/KeyboardShortcutsHelp";
 import {
   LayoutDashboard, FileText, CreditCard, Bell, Users, Shield,
   ScrollText, Settings, LogOut, TreePine, ClipboardCheck, Home,
@@ -247,6 +250,7 @@ function DashboardLayoutContent({
   const sidebarRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
   const { t, language } = useI18n();
+  const { shortcuts, helpOpen, setHelpOpen } = useKeyboardShortcuts();
 
   // Collapsible groups state for mobile
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -656,8 +660,12 @@ function DashboardLayoutContent({
             </div>
           </div>
         )}
-        <main ref={mainRef} className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+        <main ref={mainRef} className="flex-1 overflow-y-auto p-4 md:p-6">
+          <AppBreadcrumb className="mb-4" />
+          {children}
+        </main>
       </SidebarInset>
+      <KeyboardShortcutsHelp open={helpOpen} onOpenChange={setHelpOpen} shortcuts={shortcuts} />
     </>
   );
 }

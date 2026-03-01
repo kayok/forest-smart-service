@@ -162,4 +162,9 @@
       max-width: 1400px;
     }
   }
+
+  /* Safe area for mobile bottom navigation (notch devices) */
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 }
