@@ -2346,4 +2346,44 @@
 
 ### Testing & Delivery
 - [x] 20. Written 57 vitest tests in phase215-features.test.ts (all passing)
-- [ ] 21. Save checkpoint and sync to GitHub
+- [x] 21. Save checkpoint and sync to GitHub (version: bea5261f)
+
+## Phase 216: CA Integration Audit + Certificate Renewal + Signing Workflow + Audit Trail
+
+### Feature 1: CA Provider Integration Audit & Enhancement (Type 3 Compliance)
+- [x] 1. Audited caProviderIntegration.ts — found CSR/cert were JSON mocks, no OCSP/CRL/timestamp
+- [x] 2. Rewrote with node-forge: proper PKCS#10 CSR (forge.pki.createCertificationRequest)
+- [x] 3. Added OCSP checking (checkOcspStatus) with DER encoding
+- [x] 4. Added CRL support (checkCrl) with revocation list parsing
+- [x] 5. Added RFC 3161 timestamping (requestTimestamp) with TSA integration
+- [x] 6. Added X.509 certificate parsing (parseCertificate) with subject/issuer/serial/validity
+- [x] 7. Enhanced CA test with provider-specific health checks (Thai Digital ID, NRCA, INET)
+- [x] 8. Added certificate chain verification with forge.pki.verifyCertificateChain
+
+### Feature 2: Automated Certificate Renewal
+- [x] 9. DB helpers: getExpiringCertificates, getExpiredCertificates, markCertificateExpired
+- [x] 10. certificateRenewal.runCheck route — scans all keys, notifies expiring/expired
+- [x] 11. Notification to officers: "Digital Certificate Expiring Soon" with key alias
+- [x] 12. Notification to admins: "Digital Certificate Expired" with key details
+- [x] 13. certificateRenewal.getExpiring/getExpired/markExpired routes for admin workflow
+- [x] 14. Audit log entries for mark_certificate_expired actions
+
+### Feature 3: Document Signing Workflow Integration
+- [x] 15. Enhanced documentSignature.sign route with useDigitalKey + signingKeyId + passphrase
+- [x] 16. Crypto signing: crypto.createSign('SHA256') with user's private key
+- [x] 17. DigitalSignaturePad enhanced: key selection dropdown, passphrase input, compliance badge
+- [x] 18. ApplicationDetail handleSignDocument updated to pass digital key params
+- [x] 19. Compliance level (type_1/type_2/type_3) stored with each signature
+- [x] 20. Verification code (DS-{nanoid}) generated for each signed document
+
+### Feature 4: Audit Trail Dashboard
+- [x] 21. AuditTrailDashboard.tsx: timeline, charts, table tabs
+- [x] 22. Filters: category (signing/keys/ca/certificates), date range (7d/30d/90d/all), search
+- [x] 23. Timeline view with action icons, user info, resource details
+- [x] 24. CSV export with downloadable file generation
+- [x] 25. Summary stats: total actions, compliance %, daily activity chart with stacked bars
+- [x] Route /admin/audit-trail, DashboardLayout nav (History icon), breadcrumb, i18n
+
+### Testing & Delivery
+- [x] 26. Written 63 vitest tests in phase216-features.test.ts (all passing)
+- [ ] 27. Save checkpoint and sync to GitHub

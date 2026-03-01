@@ -104,6 +104,8 @@ import {
   reviewSigningKeyRequest, completeSigningKeyRequest, getSigningKeyRequestStats,
   createDocumentDigitalSignature, getDocumentDigitalSignatures, getDigitalSignatureByVerificationCode,
   getDigitalSignaturesByApplication, revokeDigitalSignature,
+  getExpiringCertificates, getExpiredCertificates, markCertificateExpired,
+  getAuditTrail, getAuditTrailStats, exportAuditTrailCsv,
 } from "./db";
 import { storagePut } from "./storage";
 import { sendStatusChangeNotification, sendPaymentConfirmNotification, sendPermitIssuedNotification, sendNewMessageNotification } from "./emailNotification";
@@ -3945,6 +3947,9 @@ export const appRouter = router({
       signerPosition: z.string().optional(),
       signatureImageDataUrl: z.string().optional(),
       baseUrl: z.string(),
+      useDigitalKey: z.boolean().default(false),
+      signingKeyId: z.number().optional(),
+      passphrase: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
       const user = ctx.user as any;
       if (!isOfficerRole(user.role) && !isAdminRole(user.role)) {
@@ -3971,6 +3976,65 @@ export const appRouter = router({
         applicationNumber: app.applicationNumber,
       });
 
+      // Digital key signing (Type 2/3 compliance)
+      let cryptoSignature: string | undefined;
+      let signingKeyFingerprint: string | undefined;
+      let complianceLevel = "type1_section9";
+      let certificateSerial: string | undefined;
+      let timestampInfo: any;
+
+      if (input.useDigitalKey && input.signingKeyId) {
+        const signingKey = await getSigningKeyById(input.signingKeyId);
+        if (!signingKey || signingKey.userId !== ctx.user.id) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Invalid signing key" });
+        }
+        if (signingKey.status !== "active") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Signing key is not active" });
+        }
+
+        try {
+          // Decrypt private key with passphrase
+          const crypto = await import("crypto");
+          let privateKeyPem = signingKey.encryptedPrivateKey;
+          if (input.passphrase) {
+            try {
+              const decipher = crypto.createDecipheriv(
+                "aes-256-cbc",
+                crypto.scryptSync(input.passphrase, "salt", 32),
+                Buffer.alloc(16, 0)
+              );
+              privateKeyPem = decipher.update(signingKey.encryptedPrivateKey, "base64", "utf8") + decipher.final("utf8");
+            } catch {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid passphrase" });
+            }
+          }
+
+          // Sign the document hash with the private key
+          const { signDocumentHash } = await import("./caProviderIntegration");
+          const signResult = signDocumentHash(signatureHash, privateKeyPem);
+          cryptoSignature = signResult.signature;
+          signingKeyFingerprint = signingKey.fingerprint;
+          certificateSerial = signingKey.certificateSerial || undefined;
+
+          // Determine compliance level based on CA
+          if (signingKey.caConfigId) {
+            const ca = await getCaConfigurationById(signingKey.caConfigId);
+            if (ca) {
+              complianceLevel = ca.complianceLevel || "type2_section26";
+            }
+          } else {
+            complianceLevel = "type2_section26";
+          }
+
+          // Request RFC 3161 timestamp
+          const { requestTimestamp } = await import("./caProviderIntegration");
+          timestampInfo = await requestTimestamp(signatureHash);
+        } catch (e: any) {
+          if (e.code) throw e; // Re-throw TRPCErrors
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `Signing failed: ${e.message}` });
+        }
+      }
+
       // Upload signature image to S3 if provided
       let signatureImageUrl: string | undefined;
       if (input.signatureImageDataUrl) {
@@ -3985,7 +4049,7 @@ export const appRouter = router({
         }
       }
 
-      // Generate QR code
+      // Generate QR code with verification URL
       const verifyUrl = `${input.baseUrl}/verify-document/${verificationCode}`;
       const qrCodeDataUrl = await QRCode.toDataURL(verifyUrl, {
         width: 200,
@@ -3993,13 +4057,21 @@ export const appRouter = router({
         color: { dark: "#1a5632", light: "#ffffff" },
       });
 
-      // Build document summary
+      // Build document summary with crypto info
       const documentSummary = JSON.stringify({
         applicationNumber: app.applicationNumber,
         serviceType: app.serviceType,
         applicantName: app.applicantName,
         status: app.status,
         signedAt: new Date().toISOString(),
+        ...(cryptoSignature ? {
+          cryptoSigned: true,
+          complianceLevel,
+          signingKeyFingerprint,
+          certificateSerial,
+          timestamp: timestampInfo?.timestamp?.toISOString(),
+          tsaName: timestampInfo?.tsaName,
+        } : {}),
       });
 
       // Save to DB
@@ -5666,6 +5738,33 @@ export const appRouter = router({
       }
       return result;
     }),
+    // OCSP check
+    checkOcsp: adminProcedure.input(z.object({ certPem: z.string(), issuerCertPem: z.string().optional(), ocspUrl: z.string().optional() })).mutation(async ({ input }) => {
+      const { checkOcspStatus } = await import("./caProviderIntegration");
+      return checkOcspStatus(input.certPem, input.issuerCertPem || input.certPem, input.ocspUrl);
+    }),
+    // CRL check
+    checkCrl: adminProcedure.input(z.object({ certPem: z.string(), crlUrl: z.string().optional() })).mutation(async ({ input }) => {
+      const { checkCrl } = await import("./caProviderIntegration");
+      return checkCrl(input.certPem, input.crlUrl);
+    }),
+    // RFC 3161 Timestamp
+    requestTimestamp: adminProcedure.input(z.object({ documentHash: z.string(), tsaUrl: z.string().optional() })).mutation(async ({ input }) => {
+      const { requestTimestamp } = await import("./caProviderIntegration");
+      return requestTimestamp(input.documentHash, input.tsaUrl);
+    }),
+    // Parse certificate info
+    parseCertificate: adminProcedure.input(z.object({ certPem: z.string() })).query(async ({ input }) => {
+      const { parseCertificate } = await import("./caProviderIntegration");
+      const info = parseCertificate(input.certPem);
+      if (!info) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid certificate" });
+      return info;
+    }),
+    // Validate certificate chain
+    validateChain: adminProcedure.input(z.object({ certChain: z.string(), rootCert: z.string().optional() })).mutation(async ({ input }) => {
+      const { validateCertificateChain } = await import("./caProviderIntegration");
+      return validateCertificateChain(input.certChain, input.rootCert);
+    }),
   }),
   // ─── Signing Keys (Officer) ───
   signingKeys: router({
@@ -5894,6 +5993,98 @@ export const appRouter = router({
       await revokeDigitalSignature(input.id, ctx.user.id, input.reason);
       await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "revoke_digital_signature", resource: "digital_signature", resourceId: String(input.id), details: { reason: input.reason } });
       return { success: true };
+    }),
+  }),
+  // ─── Certificate Renewal ───
+  certificateRenewal: router({
+    getExpiring: adminProcedure.input(z.object({ daysAhead: z.number().default(30) })).query(async ({ input }) => {
+      return getExpiringCertificates(input.daysAhead);
+    }),
+    getExpired: adminProcedure.query(async () => {
+      return getExpiredCertificates();
+    }),
+    markExpired: adminProcedure.input(z.object({ keyId: z.number() })).mutation(async ({ input, ctx }) => {
+      await markCertificateExpired(input.keyId);
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "mark_certificate_expired", resource: "signing_key", resourceId: String(input.keyId), details: {} });
+      return { success: true };
+    }),
+    runCheck: adminProcedure.mutation(async ({ ctx }) => {
+      // Check for expired certificates and mark them
+      const expired = await getExpiredCertificates();
+      let markedCount = 0;
+      for (const key of expired) {
+        await markCertificateExpired(key.id);
+        markedCount++;
+        // Notify the key owner
+        await createNotification({
+          userId: key.userId,
+          type: "system",
+          titleTh: "ใบรับรองดิจิทัลหมดอายุ",
+          titleEn: "Digital Certificate Expired",
+          messageTh: `ใบรับรอง "${key.keyAlias}" หมดอายุแล้ว กรุณาขอใบรับรองใหม่`,
+          messageEn: `Certificate "${key.keyAlias}" has expired. Please request a new certificate.`,
+        });
+      }
+      // Check for expiring certificates (30 days)
+      const expiring = await getExpiringCertificates(30);
+      let notifiedCount = 0;
+      for (const key of expiring) {
+        if (key.status === "active" && key.certificateExpiry) {
+          const daysLeft = Math.ceil((key.certificateExpiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+          await createNotification({
+            userId: key.userId,
+            type: "system",
+            titleTh: "ใบรับรองดิจิทัลใกล้หมดอายุ",
+            titleEn: "Digital Certificate Expiring Soon",
+            messageTh: `ใบรับรอง "${key.keyAlias}" จะหมดอายุใน ${daysLeft} วัน`,
+            messageEn: `Certificate "${key.keyAlias}" will expire in ${daysLeft} days.`,
+          });
+          notifiedCount++;
+        }
+      }
+      await createAuditLog({ userId: ctx.user.id, userName: ctx.user.name || "", action: "run_certificate_renewal_check", resource: "system", resourceId: "0", details: { markedExpired: markedCount, notifiedExpiring: notifiedCount } });
+      return { markedExpired: markedCount, notifiedExpiring: notifiedCount };
+    }),
+  }),
+  // ─── Audit Trail ───
+  auditTrail: router({
+    list: adminProcedure.input(z.object({
+      resource: z.string().optional(),
+      action: z.string().optional(),
+      userId: z.number().optional(),
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+      limit: z.number().default(50),
+      offset: z.number().default(0),
+    })).query(async ({ input }) => {
+      return getAuditTrail({
+        ...input,
+        startDate: input.startDate ? new Date(input.startDate) : undefined,
+        endDate: input.endDate ? new Date(input.endDate) : undefined,
+      });
+    }),
+    stats: adminProcedure.input(z.object({
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+    })).query(async ({ input }) => {
+      return getAuditTrailStats(
+        input.startDate ? new Date(input.startDate) : undefined,
+        input.endDate ? new Date(input.endDate) : undefined,
+      );
+    }),
+    exportCsv: adminProcedure.input(z.object({
+      resource: z.string().optional(),
+      action: z.string().optional(),
+      userId: z.number().optional(),
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+    })).mutation(async ({ input }) => {
+      const csv = await exportAuditTrailCsv({
+        ...input,
+        startDate: input.startDate ? new Date(input.startDate) : undefined,
+        endDate: input.endDate ? new Date(input.endDate) : undefined,
+      });
+      return { csv };
     }),
   }),
 });

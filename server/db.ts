@@ -4865,3 +4865,138 @@ export async function getSigningKeyRequestStats() {
     completed: all.filter(r => r.status === "completed").length,
   };
 }
+
+// ─── Certificate Renewal Helpers ───
+export async function getExpiringCertificates(daysAhead: number = 30) {
+  const db = await getDb(); if (!db) return [];
+  const futureDate = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000);
+  return db.select()
+    .from(userSigningKeys)
+    .where(
+      and(
+        eq(userSigningKeys.status, "active"),
+        isNotNull(userSigningKeys.certificateExpiry),
+        lte(userSigningKeys.certificateExpiry, futureDate)
+      )
+    );
+}
+
+export async function getExpiredCertificates() {
+  const db = await getDb(); if (!db) return [];
+  return db.select()
+    .from(userSigningKeys)
+    .where(
+      and(
+        eq(userSigningKeys.status, "active"),
+        isNotNull(userSigningKeys.certificateExpiry),
+        lte(userSigningKeys.certificateExpiry, new Date())
+      )
+    );
+}
+
+export async function markCertificateExpired(keyId: number) {
+  const db = await getDb(); if (!db) return;
+  await db.update(userSigningKeys)
+    .set({ status: "expired", updatedAt: new Date() })
+    .where(eq(userSigningKeys.id, keyId));
+}
+
+// ─── Audit Trail Helpers ───
+export async function getAuditTrail(options: {
+  resource?: string;
+  action?: string;
+  userId?: number;
+  startDate?: Date;
+  endDate?: Date;
+  limit?: number;
+  offset?: number;
+}) {
+  const db = await getDb(); if (!db) return { items: [], total: 0 };
+  const conditions = [];
+  if (options.resource) conditions.push(eq(auditLogs.resource, options.resource));
+  if (options.action) conditions.push(eq(auditLogs.action, options.action));
+  if (options.userId) conditions.push(eq(auditLogs.userId, options.userId));
+  if (options.startDate) conditions.push(gte(auditLogs.createdAt, options.startDate));
+  if (options.endDate) conditions.push(lte(auditLogs.createdAt, options.endDate));
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [items, countResult] = await Promise.all([
+    db.select()
+      .from(auditLogs)
+      .where(whereClause)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(options.limit || 50)
+      .offset(options.offset || 0),
+    db.select({ count: sql<number>`count(*)` })
+      .from(auditLogs)
+      .where(whereClause),
+  ]);
+
+  return { items, total: countResult[0]?.count || 0 };
+}
+
+export async function getAuditTrailStats(startDate?: Date, endDate?: Date) {
+  const db = await getDb(); if (!db) return { byAction: [], byResource: [], byUser: [] };
+  const conditions = [];
+  if (startDate) conditions.push(gte(auditLogs.createdAt, startDate));
+  if (endDate) conditions.push(lte(auditLogs.createdAt, endDate));
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [byAction, byResource, byUser] = await Promise.all([
+    db.select({
+      action: auditLogs.action,
+      count: sql<number>`count(*)`,
+    }).from(auditLogs).where(whereClause).groupBy(auditLogs.action).orderBy(desc(sql`count(*)`)),
+    db.select({
+      resource: auditLogs.resource,
+      count: sql<number>`count(*)`,
+    }).from(auditLogs).where(whereClause).groupBy(auditLogs.resource).orderBy(desc(sql`count(*)`)),
+    db.select({
+      userId: auditLogs.userId,
+      userName: auditLogs.userName,
+      count: sql<number>`count(*)`,
+    }).from(auditLogs).where(whereClause).groupBy(auditLogs.userId, auditLogs.userName).orderBy(desc(sql`count(*)`)).limit(20),
+  ]);
+
+  return { byAction, byResource, byUser };
+}
+
+export async function exportAuditTrailCsv(options: {
+  resource?: string;
+  action?: string;
+  userId?: number;
+  startDate?: Date;
+  endDate?: Date;
+}) {
+  const db = await getDb(); if (!db) return "";
+  const conditions = [];
+  if (options.resource) conditions.push(eq(auditLogs.resource, options.resource));
+  if (options.action) conditions.push(eq(auditLogs.action, options.action));
+  if (options.userId) conditions.push(eq(auditLogs.userId, options.userId));
+  if (options.startDate) conditions.push(gte(auditLogs.createdAt, options.startDate));
+  if (options.endDate) conditions.push(lte(auditLogs.createdAt, options.endDate));
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const items = await db.select()
+    .from(auditLogs)
+    .where(whereClause)
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(10000);
+
+  const headers = ["ID", "Timestamp", "User ID", "User Name", "Action", "Resource", "Resource ID", "Details", "IP Address"];
+  const rows = items.map(item => [
+    item.id,
+    item.createdAt?.toISOString() || "",
+    item.userId,
+    item.userName || "",
+    item.action,
+    item.resource || "",
+    item.resourceId || "",
+    JSON.stringify(item.details || {}),
+    item.ipAddress || "",
+  ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+
+  return [headers.join(","), ...rows].join("\n");
+}

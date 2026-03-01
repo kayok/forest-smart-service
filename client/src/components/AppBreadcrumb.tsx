@@ -55,6 +55,7 @@ const routeLabels: Record<string, { th: string; en: string }> = {
   "/admin/api-integrations": { th: "การเชื่อมต่อภายนอก", en: "API Integrations" },
   "/admin/ca-config": { th: "จัดการ CA / คีย์ลายเซ็น", en: "CA & Key Management" },
   "/admin/email-templates": { th: "เทมเพลตอีเมล", en: "Email Templates" },
+  "/admin/audit-trail": { th: "Audit Trail ลายเซ็นดิจิทัล", en: "Signature Audit Trail" },
   "/admin/verification-dashboard": { th: "ตรวจสอบเอกสาร", en: "Verification" },
 
   "/officer/auto-assign": { th: "Auto Assign", en: "Auto Assign" },

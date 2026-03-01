@@ -38,7 +38,7 @@ import {
   ChevronRight, ChevronDown, Briefcase, BarChart3, Bot, Sun, Moon, Map, MapPin,
   User as UserIcon, MessageCircle, Megaphone, Zap, Clock, CheckSquare,
   TrendingUp, CalendarClock, ShieldAlert, FileCheck, MessageSquareWarning, Plug, ShieldCheck,
-  Calendar as CalendarIcon, RefreshCw, PenTool, Activity, KeyRound, Mail,
+  Calendar as CalendarIcon, RefreshCw, PenTool, Activity, KeyRound, Mail, History,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -143,6 +143,7 @@ const menuGroups: MenuGroup[] = [
         children: [
           { icon: FileText, labelKey: "nav.auditLog", path: "/admin/audit-log", roles: AUDIT_ROLES },
           { icon: ShieldAlert, labelKey: "nav.securityAudit", path: "/admin/security-audit", roles: AUDIT_ROLES },
+          { icon: History, labelKey: "nav.auditTrail", path: "/admin/audit-trail", roles: AUDIT_ROLES },
         ],
       },
       {

@@ -5,8 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PenLine, RotateCcw, Check, Shield, Loader2, Type, Upload, AlertTriangle } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { PenLine, RotateCcw, Check, Shield, Loader2, Type, Upload, AlertTriangle, KeyRound, Lock, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { trpc } from "@/lib/trpc";
 
 interface DigitalSignaturePadProps {
   open: boolean;
@@ -14,7 +17,14 @@ interface DigitalSignaturePadProps {
   permitId: number;
   permitNumber: string;
   language: string;
-  onSign: (data: { permitId: number; signerName: string; signatureImage?: string }) => Promise<void>;
+  onSign: (data: {
+    permitId: number;
+    signerName: string;
+    signatureImage?: string;
+    useDigitalKey?: boolean;
+    signingKeyId?: number;
+    passphrase?: string;
+  }) => Promise<void>;
   isLoading?: boolean;
 }
 
@@ -40,21 +50,30 @@ export function DigitalSignaturePad({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastPoint = useRef<{ x: number; y: number } | null>(null);
 
+  // Digital key signing state
+  const [useDigitalKey, setUseDigitalKey] = useState(false);
+  const [selectedKeyId, setSelectedKeyId] = useState<string>("");
+  const [passphrase, setPassphrase] = useState("");
+
+  // Fetch user's signing keys
+  const { data: signingKeys } = trpc.signingKeys.myKeys.useQuery(undefined, {
+    enabled: open,
+  });
+
+  const activeKeys = signingKeys?.filter((k: any) => k.status === "active") || [];
+
   // Initialize canvas
   useEffect(() => {
     if (open && canvasRef.current) {
       const canvas = canvasRef.current;
       const ctx = canvas.getContext("2d");
       if (ctx) {
-        // Set canvas size
         const rect = canvas.getBoundingClientRect();
         canvas.width = rect.width * 2;
         canvas.height = rect.height * 2;
         ctx.scale(2, 2);
-        // Clear
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, rect.width, rect.height);
-        // Draw signature line
         ctx.strokeStyle = "#d1d5db";
         ctx.lineWidth = 1;
         ctx.setLineDash([5, 5]);
@@ -63,12 +82,10 @@ export function DigitalSignaturePad({
         ctx.lineTo(rect.width - 30, rect.height - 40);
         ctx.stroke();
         ctx.setLineDash([]);
-        // Label
         ctx.fillStyle = "#9ca3af";
         ctx.font = "12px Sarabun, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(isTh ? "ลงนามที่นี่" : "Sign here", rect.width / 2, rect.height - 20);
-        // Set drawing style
         ctx.strokeStyle = "#1a1a1a";
         ctx.lineWidth = 2.5;
         ctx.lineCap = "round";
@@ -89,10 +106,7 @@ export function DigitalSignaturePad({
       clientX = e.clientX;
       clientY = e.clientY;
     }
-    return {
-      x: clientX - rect.left,
-      y: clientY - rect.top,
-    };
+    return { x: clientX - rect.left, y: clientY - rect.top };
   }, []);
 
   const startDrawing = useCallback((e: React.MouseEvent | React.TouchEvent) => {
@@ -110,7 +124,6 @@ export function DigitalSignaturePad({
     const ctx = canvasRef.current.getContext("2d");
     const point = getCanvasPoint(e);
     if (!ctx || !point) return;
-
     ctx.strokeStyle = "#1a1a1a";
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
@@ -135,7 +148,6 @@ export function DigitalSignaturePad({
     const rect = canvas.getBoundingClientRect();
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, rect.width, rect.height);
-    // Redraw line
     ctx.strokeStyle = "#d1d5db";
     ctx.lineWidth = 1;
     ctx.setLineDash([5, 5]);
@@ -156,7 +168,6 @@ export function DigitalSignaturePad({
       return canvasRef.current.toDataURL("image/png");
     }
     if (signMethod === "type" && typedSignature) {
-      // Create a canvas with typed text
       const canvas = document.createElement("canvas");
       canvas.width = 600;
       canvas.height = 200;
@@ -169,7 +180,6 @@ export function DigitalSignaturePad({
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(typedSignature, 300, 90);
-        // Line
         ctx.strokeStyle = "#d1d5db";
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -206,17 +216,29 @@ export function DigitalSignaturePad({
       toast.error(isTh ? "กรุณาอัปโหลดลายเซ็น" : "Please upload a signature image");
       return;
     }
+    if (useDigitalKey && !selectedKeyId) {
+      toast.error(isTh ? "กรุณาเลือก Signing Key" : "Please select a signing key");
+      return;
+    }
 
     try {
       const signatureImage = getSignatureImage();
-      await onSign({ permitId, signerName: signerName.trim(), signatureImage });
+      await onSign({
+        permitId,
+        signerName: signerName.trim(),
+        signatureImage,
+        useDigitalKey,
+        signingKeyId: useDigitalKey ? Number(selectedKeyId) : undefined,
+        passphrase: useDigitalKey ? passphrase : undefined,
+      });
       onOpenChange(false);
-      // Reset
       setSignerName("");
       setSignerPosition("");
       setTypedSignature("");
       setConfirmChecked(false);
       setHasSignature(false);
+      setPassphrase("");
+      setSelectedKeyId("");
     } catch (err) {
       // Error handled by parent
     }
@@ -224,8 +246,17 @@ export function DigitalSignaturePad({
 
   const canSign = signerName.trim() && confirmChecked && (
     (signMethod === "draw" && hasSignature) ||
-    (signMethod === "type" && typedSignature.trim())
+    (signMethod === "type" && typedSignature.trim()) ||
+    (signMethod === "upload" && uploadedSignature)
   );
+
+  const selectedKey = activeKeys.find((k: any) => String(k.id) === selectedKeyId);
+
+  const getComplianceLabel = (key: any) => {
+    if (key?.source === "ca_issued") return { label: isTh ? "Type 3 (ม.26+28)" : "Type 3 (§26+28)", color: "bg-green-100 text-green-800" };
+    if (key?.certificate) return { label: isTh ? "Type 2 (ม.26)" : "Type 2 (§26)", color: "bg-blue-100 text-blue-800" };
+    return { label: isTh ? "Type 2 (ม.26)" : "Type 2 (§26)", color: "bg-blue-100 text-blue-800" };
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -233,7 +264,7 @@ export function DigitalSignaturePad({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-green-600" />
-            {isTh ? "ลงนามดิจิทัลในใบอนุญาต" : "Digital Signature for Permit"}
+            {isTh ? "ลงนามดิจิทัลในเอกสาร" : "Digital Document Signing"}
           </DialogTitle>
         </DialogHeader>
 
@@ -246,17 +277,109 @@ export function DigitalSignaturePad({
               </div>
               <div>
                 <p className="text-sm font-semibold text-green-800">
-                  {isTh ? "ใบอนุญาตเลขที่" : "Permit No."}: {permitNumber}
+                  {isTh ? "เอกสารเลขที่" : "Document No."}: {permitNumber}
                 </p>
                 <p className="text-xs text-green-600">
                   {isTh
-                    ? "การลงนามดิจิทัลจะสร้าง hash เฉพาะสำหรับยืนยันความถูกต้อง"
-                    : "Digital signing creates a unique hash for verification"}
+                    ? "การลงนามดิจิทัลจะสร้าง hash และ QR Code สำหรับยืนยันความถูกต้อง"
+                    : "Digital signing creates a hash and QR Code for verification"}
                 </p>
               </div>
             </div>
           </CardContent>
         </Card>
+
+        {/* Digital Key Signing Option */}
+        {activeKeys.length > 0 && (
+          <Card className={`border transition-colors ${useDigitalKey ? "border-blue-300 bg-blue-50/50" : "border-gray-200"}`}>
+            <CardContent className="p-4 space-y-3">
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useDigitalKey}
+                  onChange={(e) => setUseDigitalKey(e.target.checked)}
+                  className="w-4 h-4 rounded border-blue-400 text-blue-600 focus:ring-blue-500"
+                />
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-blue-600" />
+                  <span className="text-sm font-medium">
+                    {isTh ? "ใช้ Digital Signing Key (ยกระดับเป็น Type 2/3)" : "Use Digital Signing Key (upgrade to Type 2/3)"}
+                  </span>
+                </div>
+              </label>
+
+              {useDigitalKey && (
+                <div className="space-y-3 pl-7">
+                  <div className="space-y-2">
+                    <Label className="text-sm">{isTh ? "เลือก Signing Key" : "Select Signing Key"}</Label>
+                    <Select value={selectedKeyId} onValueChange={setSelectedKeyId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder={isTh ? "เลือก key..." : "Select key..."} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {activeKeys.map((key: any) => {
+                          const compliance = getComplianceLabel(key);
+                          return (
+                            <SelectItem key={key.id} value={String(key.id)}>
+                              <div className="flex items-center gap-2">
+                                <KeyRound className="h-3.5 w-3.5" />
+                                <span>{key.keyAlias}</span>
+                                <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 ${compliance.color}`}>
+                                  {compliance.label}
+                                </Badge>
+                              </div>
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {selectedKey && (
+                    <div className="bg-white rounded-lg p-3 border text-xs space-y-1">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-3.5 w-3.5 text-green-600" />
+                        <span className="font-medium">{selectedKey.keyAlias}</span>
+                        <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 ${getComplianceLabel(selectedKey).color}`}>
+                          {getComplianceLabel(selectedKey).label}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground">
+                        {isTh ? "อัลกอริทึม:" : "Algorithm:"} {selectedKey.keyAlgorithm} | Fingerprint: {selectedKey.fingerprint?.slice(0, 16)}...
+                      </p>
+                      {selectedKey.certificateExpiry && (
+                        <p className="text-muted-foreground">
+                          {isTh ? "ใบรับรองหมดอายุ:" : "Certificate expires:"} {new Date(selectedKey.certificateExpiry).toLocaleDateString(isTh ? "th-TH" : "en-US")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Label className="text-sm flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5" />
+                      {isTh ? "Passphrase (ถ้ามี)" : "Passphrase (if set)"}
+                    </Label>
+                    <Input
+                      type="password"
+                      value={passphrase}
+                      onChange={(e) => setPassphrase(e.target.value)}
+                      placeholder={isTh ? "ใส่ passphrase สำหรับถอดรหัส private key" : "Enter passphrase to decrypt private key"}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {!useDigitalKey && (
+                <p className="text-xs text-muted-foreground pl-7">
+                  {isTh
+                    ? "ไม่ใช้ Digital Key = ลงนามแบบ Type 1 (มาตรา 9) — ลายเซ็นภาพอย่างเดียว"
+                    : "Without Digital Key = Type 1 signing (§9) — visual signature only"}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Signer Info */}
         <div className="grid grid-cols-2 gap-4">
@@ -287,7 +410,7 @@ export function DigitalSignaturePad({
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="draw" className="flex items-center gap-2">
               <PenLine className="h-4 w-4" />
-              {isTh ? "วาดลายเซ็น" : "Draw Signature"}
+              {isTh ? "วาดลายเซ็น" : "Draw"}
             </TabsTrigger>
             <TabsTrigger value="type" className="flex items-center gap-2">
               <Type className="h-4 w-4" />
@@ -357,7 +480,7 @@ export function DigitalSignaturePad({
           <TabsContent value="upload" className="mt-4">
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                {isTh ? "อัปโหลดไฟล์ลายเซ็น (PNG, JPG) หรือเลือกจากลายเซ็นที่บันทึกไว้" : "Upload signature file (PNG, JPG) or select from saved signatures"}
+                {isTh ? "อัปโหลดไฟล์ลายเซ็น (PNG, JPG)" : "Upload signature file (PNG, JPG)"}
               </p>
               <input
                 ref={fileInputRef}
@@ -372,9 +495,7 @@ export function DigitalSignaturePad({
                     return;
                   }
                   const reader = new FileReader();
-                  reader.onload = () => {
-                    setUploadedSignature(reader.result as string);
-                  };
+                  reader.onload = () => setUploadedSignature(reader.result as string);
                   reader.readAsDataURL(file);
                 }}
               />
@@ -413,23 +534,25 @@ export function DigitalSignaturePad({
                 <ul className="text-xs text-amber-700 space-y-1.5">
                   <li>
                     {isTh
-                      ? "• ข้าพเจ้ายืนยันว่าได้ตรวจสอบเอกสารและข้อมูลทั้งหมดในใบอนุญาตนี้แล้ว"
-                      : "• I confirm that I have reviewed all documents and information in this permit"}
+                      ? "• ข้าพเจ้ายืนยันว่าได้ตรวจสอบเอกสารและข้อมูลทั้งหมดแล้ว"
+                      : "• I confirm that I have reviewed all documents and information"}
                   </li>
                   <li>
                     {isTh
-                      ? "• การลงนามดิจิทัลนี้มีผลผูกพันทางกฎหมายเทียบเท่าลายมือชื่อ ตาม พ.ร.บ.ว่าด้วยธุรกรรมทางอิเล็กทรอนิกส์ พ.ศ. 2544"
+                      ? "• การลงนามดิจิทัลนี้มีผลผูกพันทางกฎหมาย ตาม พ.ร.บ.ว่าด้วยธุรกรรมทางอิเล็กทรอนิกส์ พ.ศ. 2544"
                       : "• This digital signature is legally binding under the Electronic Transactions Act B.E. 2544"}
                   </li>
+                  {useDigitalKey && (
+                    <li className="text-blue-700 font-medium">
+                      {isTh
+                        ? "• ใช้ Cryptographic Signing Key — ยกระดับเป็นลายเซ็นดิจิทัลตามมาตรา 26 (Type 2/3)"
+                        : "• Using Cryptographic Signing Key — upgraded to digital signature per §26 (Type 2/3)"}
+                    </li>
+                  )}
                   <li>
                     {isTh
-                      ? "• ระบบจะสร้างรหัสยืนยัน (Verification Code) และ QR Code สำหรับตรวจสอบความถูกต้อง"
-                      : "• The system will generate a Verification Code and QR Code for authenticity verification"}
-                  </li>
-                  <li>
-                    {isTh
-                      ? "• การลงนามจะถูกบันทึกในระบบ Audit Trail พร้อมวันเวลาและข้อมูลผู้ลงนาม"
-                      : "• The signature will be recorded in the Audit Trail with timestamp and signer details"}
+                      ? "• ระบบจะสร้างรหัสยืนยัน (Verification Code) และ QR Code สำหรับตรวจสอบ"
+                      : "• The system will generate a Verification Code and QR Code for verification"}
                   </li>
                 </ul>
                 <label className="flex items-center gap-2 cursor-pointer mt-3">
@@ -441,8 +564,8 @@ export function DigitalSignaturePad({
                   />
                   <span className="text-sm font-medium text-amber-900">
                     {isTh
-                      ? "ข้าพเจ้ายืนยันและยินยอมลงนามดิจิทัลในใบอนุญาตฉบับนี้"
-                      : "I confirm and consent to digitally sign this permit"}
+                      ? "ข้าพเจ้ายืนยันและยินยอมลงนามดิจิทัลในเอกสารฉบับนี้"
+                      : "I confirm and consent to digitally sign this document"}
                   </span>
                 </label>
               </div>
@@ -461,10 +584,14 @@ export function DigitalSignaturePad({
           >
             {isLoading ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : useDigitalKey ? (
+              <KeyRound className="h-4 w-4 mr-2" />
             ) : (
               <PenLine className="h-4 w-4 mr-2" />
             )}
-            {isTh ? "ลงนามดิจิทัล" : "Sign Digitally"}
+            {useDigitalKey
+              ? (isTh ? "ลงนามด้วย Digital Key" : "Sign with Digital Key")
+              : (isTh ? "ลงนามดิจิทัล" : "Sign Digitally")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -493,12 +620,29 @@ export function SignatureVerificationBadge({
             {isTh ? "ยังไม่ได้ลงนามดิจิทัล" : "Not yet digitally signed"}
           </p>
           <p className="text-[10px] text-amber-600/70">
-            {isTh ? "ใบอนุญาตนี้ยังไม่ผ่านการลงนามอิเล็กทรอนิกส์" : "This permit has not been electronically signed"}
+            {isTh ? "เอกสารนี้ยังไม่ผ่านการลงนามอิเล็กทรอนิกส์" : "This document has not been electronically signed"}
           </p>
         </div>
       </div>
     );
   }
+
+  // Parse document summary for crypto info
+  let cryptoSigned = false;
+  let complianceLevel = "";
+  try {
+    const summary = typeof permit.documentSummary === "string" ? JSON.parse(permit.documentSummary) : permit.documentSummary;
+    cryptoSigned = summary?.cryptoSigned || false;
+    complianceLevel = summary?.complianceLevel || "";
+  } catch {}
+
+  const getComplianceBadge = () => {
+    if (complianceLevel?.includes("type3")) return { label: isTh ? "Type 3 (ม.26+28)" : "Type 3 (§26+28)", color: "bg-green-600" };
+    if (complianceLevel?.includes("type2") || cryptoSigned) return { label: isTh ? "Type 2 (ม.26)" : "Type 2 (§26)", color: "bg-blue-600" };
+    return { label: isTh ? "Type 1 (ม.9)" : "Type 1 (§9)", color: "bg-gray-500" };
+  };
+
+  const badge = getComplianceBadge();
 
   return (
     <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
@@ -508,6 +652,9 @@ export function SignatureVerificationBadge({
           {isTh ? "ลงนามดิจิทัลแล้ว" : "Digitally Signed"}
         </span>
         <Check className="h-3.5 w-3.5 text-green-600" />
+        <Badge className={`text-[10px] px-1.5 py-0 text-white ${badge.color}`}>
+          {badge.label}
+        </Badge>
       </div>
       <div className="grid grid-cols-2 gap-2 text-[10px]">
         {permit.signedBy && (
@@ -539,6 +686,11 @@ export function SignatureVerificationBadge({
           </div>
         )}
       </div>
+      {permit.qrCodeDataUrl && (
+        <div className="mt-2 flex justify-center">
+          <img src={permit.qrCodeDataUrl} alt="QR Code" className="w-20 h-20 rounded" />
+        </div>
+      )}
       {onVerify && (
         <Button
           variant="ghost"

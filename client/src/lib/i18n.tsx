@@ -29,6 +29,7 @@ const translations: TranslationMap = {
   "nav.roles": { th: "สิทธิ์และบทบาท", en: "Roles & Permissions" },
   "nav.auditLog": { th: "บันทึกการใช้งาน", en: "Audit Log" },
   "nav.securityAudit": { th: "ตรวจสอบความปลอดภัย", en: "Security Audit" },
+  "nav.auditTrail": { th: "Audit Trail ลายเซ็น", en: "Signature Audit Trail" },
   "nav.faqManagement": { th: "จัดการ FAQ Bot", en: "FAQ Bot Management" },
   "nav.apiIntegrations": { th: "เชื่อมต่อระบบภายนอก", en: "API Integrations" },
   "nav.verificationDashboard": { th: "แดชบอร์ดการตรวจสอบ", en: "Verification Dashboard" },

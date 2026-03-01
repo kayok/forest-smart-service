@@ -69,6 +69,7 @@ import PermitConditionTemplates from "./pages/PermitConditionTemplates";
 import ESignatureManagement from "./pages/ESignatureManagement";
 import AnalyticsDashboard from "./pages/AnalyticsDashboard";
 import ThaIDCallback from "./pages/ThaIDCallback";
+import AuditTrailDashboard from "./pages/AuditTrailDashboard";
 import { OfflineBanner } from "./components/OfflineBanner";
 import DashboardLayout from "./components/DashboardLayout";
 import CitizenLayout from "./components/CitizenLayout";
@@ -152,6 +153,7 @@ function Router() {
       <Route path={"/admin/api-integrations"}>{() => <OfficerRoute component={ApiIntegrations} />}</Route>
       <Route path={"/admin/ca-config"}>{() => <OfficerRoute component={CaConfig} />}</Route>
       <Route path={"/admin/email-templates"}>{() => <OfficerRoute component={EmailTemplateEditor} />}</Route>
+      <Route path="/admin/audit-trail">{() => <OfficerRoute component={AuditTrailDashboard} />}</Route>
       <Route path={"/admin/verification-dashboard"}>{() => <OfficerRoute component={VerificationDashboard} />}</Route>
       <Route path={"/inspections"}>{() => <OfficerRoute component={SiteInspections} />}</Route>
       <Route path={"/inspections/dashboard"}>{() => <OfficerRoute component={ReportsHub} />}</Route>

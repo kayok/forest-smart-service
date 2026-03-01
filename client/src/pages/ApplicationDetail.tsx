@@ -104,13 +104,16 @@ export default function ApplicationDetail() {
     generatePdfMutation.mutate({ applicationId: appId });
   };
 
-  const handleSignDocument = async (data: { permitId: number; signerName: string; signatureImage?: string }) => {
+  const handleSignDocument = async (data: { permitId: number; signerName: string; signatureImage?: string; useDigitalKey?: boolean; signingKeyId?: number; passphrase?: string }) => {
     await signDocMutation.mutateAsync({
       applicationId: appId,
       documentType: "verification_report",
       signerName: data.signerName,
       signatureImageDataUrl: data.signatureImage,
       baseUrl: window.location.origin,
+      useDigitalKey: data.useDigitalKey || false,
+      signingKeyId: data.signingKeyId,
+      passphrase: data.passphrase,
     });
   };
 
